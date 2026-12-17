@@ -2,9 +2,10 @@
   "name": "dragon-lab",
   "version": "1.0.0",
   "scripts": {
-    "test": "node --test test/*.test.js",
+    "test": "tsx --test test/*.test.js",
     "dev": "vite",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "capture": "node test/browse.js"
   },
   "type": "module",
   "private": true,
@@ -17,7 +18,9 @@
     "@playwright/test": "^1.65.2",
     "@types/three": "^0.187.0",
     "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "vite-plugin-singlefile": "^2.3.4"
   }
 }
