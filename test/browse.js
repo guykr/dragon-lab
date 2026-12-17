@@ -1,0 +1,112 @@
+import { chromium } from '@playwright/test'
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1320, height: 852 },
+    reducedMotion: 'reduce',
+  })
+  const errors = []
+  page.on('pageerror', (e) => {
+    console.error(e)
+    errors.push(e)
+  })
+  page.on('console', (m) => {
+    if (['error', 'warning'].includes(m.type())) console.log(m.text().slice(0, 320))
+  })
+  await page.goto(process.env.LAB_URL || 'http://127.0.0.1:5188/')
+  const capture = async (name) => {
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await page.screenshot({ path: 'previews/' + name + '.png', fullPage: true })
+  }
+  await page.waitForFunction(() => document.querySelectorAll('#lineup img[src]').length === 6, null, {
+    timeout: 20000,
+  })
+  await capture('studio')
+  // Verify the initial WebGL frame survives a resize with reduced motion.
+  assert.ok(
+    await page.evaluate(() => {
+      const c = document.querySelector('canvas'),
+        tmp = document.createElement('canvas')
+      tmp.width = 32
+      tmp.height = 32
+      const ctx = tmp.getContext('2d')
+      ctx.drawImage(c, 0, 0, 32, 32)
+      return ctx.getImageData(0, 0, 32, 32).data.filter((x, i) => i % 4 === 3 && x > 128).length > 120
+    }),
+  )
+  for (const [x, view] of [
+    [590, 'front'],
+    [1120, 'back'],
+  ]) {
+    await page.mouse.move(450, 420)
+    await page.mouse.down()
+    await page.mouse.move(x, 420, { steps: 6 })
+    await page.mouse.up()
+    await page.evaluate(
+      () =>
+        new Promise((r) => {
+          let n = 40
+          function done() {
+            if (n-- <= 0) r()
+            else requestAnimationFrame(done)
+          }
+          done()
+        }),
+    )
+    await capture(view)
+  }
+  await page.locator('#fit').click()
+  await page.locator('#compare').click()
+  await page.waitForFunction(() => document.querySelectorAll('#collection img[src]').length === 12)
+  await page.mouse.move(8, 8)
+  await page.locator('dialog').screenshot({ path: 'previews/gallery.png' })
+  await page.locator('#more').click()
+  await page.waitForFunction(() => document.querySelectorAll('#collection img[src]').length === 12)
+  await page.mouse.move(8, 8)
+  await page.locator('dialog').screenshot({ path: 'previews/random.png' })
+  await page.locator('#close').click()
+  await page.reload()
+  await page.waitForFunction(() => document.querySelectorAll('#lineup img[src]').length === 6)
+  const list = page.locator('#lineup button')
+  for (let i = 1; i <= 5; i++) {
+    await list.nth(i).click()
+    await capture('form-' + i)
+  }
+  await page.locator('#save').click()
+  await page.reload()
+  await page.locator('#saved').click()
+  await page.locator('#collection button').click()
+  assert.equal(await page.locator('h1').innerText(), await list.nth(5).getAttribute('title'))
+  await page.locator('#silhouette').click()
+  await capture('ink')
+  await page.locator('#silhouette').click()
+  await page.locator('#generate').click()
+  await page.locator('#shuffle').click()
+  await page.locator('#wings').selectOption('5')
+  assert.equal(await page.locator('#span').isDisabled(), true)
+  await page.locator('#reset').click()
+  const png = page.waitForEvent('download')
+  await page.locator('#download').click()
+  assert.match((await png).suggestedFilename(), /\.png$/)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  await page.waitForFunction(() => document.querySelectorAll('#lineup img[src]').length === 6)
+  await capture('mobile')
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.locator('#rotate').click()
+  await page.locator('#face').selectOption('2')
+  await page.locator('#crown').selectOption('1')
+  await page.locator('#size').fill('125')
+  await page.locator('#save').click()
+  await page.reload()
+  await page.locator('#saved').click()
+  await page.locator('#collection button').first().click()
+  assert.equal(await page.locator('#face').inputValue(), '2')
+  assert.equal(await page.locator('#size').inputValue(), '125')
+  assert.equal(errors.length, 0)
+  console.log('Studio interactions passed')
+} finally {
+  await browser.close()
+}

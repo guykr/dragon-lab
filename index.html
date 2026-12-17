@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#10111a" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23b49aff' d='M4 27 14 12 10 3 24 10 39 4 31 15 45 12 35 22 43 24 35 32Q26 28 19 36L31 33 18 45 7 41 14 31 26 25 17 22 10 29 5 30Z'/%3E%3C/svg%3E"
+    />
+    <title>Dragon Lab</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="40" height="40" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
+          <path
+            fill-rule="evenodd"
+            d="M4 27 14 12 10 3 24 10 39 4 31 15 45 12 35 22 43 24 35 32Q26 28 19 36L31 33 18 45 7 41 14 31 26 25 17 22 10 29 5 30ZM14 18 21 19 21 15Z"
+          />
+        </svg>
+        Dragon Lab
+      </div>
+      <nav>
+        <button id="tab" class="chosen"><i data-lucide="box"></i>Studio</button
+        ><button id="saved"><i data-lucide="heart"></i>Saved <span id="count">0</span></button>
+      </nav>
+      <div class="actions">
+        <button id="download" title="Download transparent PNG" aria-label="Download PNG">
+          <i data-lucide="download"></i><span>Export PNG</span>
+        </button>
+        <button id="save"><i data-lucide="heart"></i><span>Save</span></button>
+      </div>
+    </header>
+    <main>
+      <div id="work">
+        <section id="viewer" aria-label="Interactive 3D dragon">
+          <div id="stage"></div>
+          <div class="identity">
+            <div id="code"></div>
+            <h1></h1>
+            <div id="subtitle"></div>
+          </div>
+          <div class="tools">
+            <button id="rotate" aria-label="Auto rotate" title="Auto rotate" aria-pressed="false">
+              <i data-lucide="rotate-3d"></i>
+            </button>
+            <button id="fit" aria-label="Reset view" title="Reset view">
+              <i data-lucide="scan"></i>
+            </button>
+            <button id="silhouette" aria-label="Silhouette" title="Silhouette" aria-pressed="false">
+              <i data-lucide="contrast"></i>
+            </button>
+          </div>
+        </section>
+        <section class="tray">
+          <div class="bar">
+            <h2>Explore</h2>
+            <div class="actions">
+              <button id="compare"><i data-lucide="layout-grid"></i>Gallery</button
+              ><button id="shuffle"><i data-lucide="shuffle"></i>New lineup</button>
+            </div>
+          </div>
+          <div id="lineup"></div>
+        </section>
+      </div>
+      <aside>
+        <div class="bar">
+          <h2><i data-lucide="sliders-horizontal"></i>Traits</h2>
+          <button id="reset" aria-label="Reset traits" title="Reset traits">
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+        </div>
+        <div id="fields"></div>
+        <button id="generate"><i data-lucide="dices"></i>Generate dragon</button>
+      </aside>
+    </main>
+    <dialog>
+      <div class="bar">
+        <h2 id="dialog-title">Saved dragons</h2>
+        <div class="actions">
+          <button id="more"><i data-lucide="shuffle"></i>New batch</button
+          ><button id="close" aria-label="Close"><i data-lucide="x"></i></button>
+        </div>
+      </div>
+      <div id="collection"></div>
+    </dialog>
+    <div id="status" role="status"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

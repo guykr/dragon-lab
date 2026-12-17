@@ -1,2 +1,7 @@
-import {defineConfig} from 'vite'
-export default defineConfig({base:'./',build:{cssCodeSplit:false,rollupOptions:{output:{inlineDynamicImports:true}}}})
+import { defineConfig } from 'vite'
+import { viteSingleFile } from 'vite-plugin-singlefile'
+export default defineConfig({
+  base: './',
+  plugins: [viteSingleFile()],
+  server: { host: '127.0.0.1', port: 5188, strictPort: true },
+})
