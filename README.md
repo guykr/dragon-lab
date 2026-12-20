@@ -54,13 +54,14 @@ npm run build
 
 The dev server uses http://127.0.0.1:5188. Run `npm run capture`, `node test/combine.js`, `node test/evolution.js` and `node test/maturity.js` with the server active and Google Chrome installed to run the browser smoke test and generate ignored desktop, phone, gallery and orbit captures in `previews/`. On macOS the offline test can also run from the project root with `LAB_URL="file://$PWD/dist/index.html" npm run capture`.
 
-Run `node test/hatchlings.js` with the Vite server active for front, side, rear and close-up views of the level 1 trio. Add `--fidelity` for the corresponding high-fidelity renders. Run `node test/fidelity.js` to exercise the mode, camera changes and transparent export with the server or the same `LAB_URL` override. Run `node test/expression.js` with the Vite server active to capture portraits, side profiles, three timed expressions per adult and exact blink frames using the live generator and studio lights.
+Run `node test/hatchlings.js` with the Vite server active for front, side, rear, face, paw and closed-eye views of the level 1 trio. Add `--fidelity` for the corresponding high-fidelity renders. Run `node test/fidelity.js` to exercise the mode, camera changes and transparent export with the server or the same `LAB_URL` override. Run `node test/expression.js` with the Vite server active to capture portraits, side profiles, three timed expressions per adult and exact blink frames using the live generator and studio lights.
 
 ## Generator
 
 - `src/dna.ts` defines the trait vocabulary, starter specimens, palettes and deterministic random stream.
 - `src/mesh.ts` builds tapered sweeps using transported frames. It batches the colored geometry by material for each independently posed part.
 - `src/anatomy.ts` and `src/sculpt.ts` combine the spine, shoulders, limbs and feet into a smooth distance field and extract its surface. The skull uses the same technique. Thumbnails use a coarser grid.
+- `src/limbs.ts` blends knuckles and toes into each starter body and shapes Skipper’s bent forearms. Paw spread and claw length grow with age.
 - `src/eyes.ts` shapes the orbital sockets and curved eyelids in the same local frame as the cornea. Each dragon has seeded glance and blink timing. Prismantis keeps its compound eyes. Reduced motion holds the neutral expression. `src/face.ts` adds nostrils on the generated muzzle or bill, horns and the opening jaws. The head, feet, shoulder positions, spinal curve and wing spread develop at different rates. Age is derived from the existing generation field, so saved dragons use the new shapes automatically.
 - `src/mature.ts` builds upper and lower jaws around a shared lip curve and adds teeth, facial plates, fin membranes and feather fans. The skull, lids and facial plates share the adult scale shader.
 - `src/species.ts` grows short fur or feathers into longer locks around the ruff and breast. It also builds species anatomy, rare features and animated appendages on the sculpted frame.

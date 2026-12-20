@@ -312,3 +312,31 @@ test('bat membranes keep their vein coordinates and fur combines locks with sepa
   assert.ok(hairs > 0)
   dispose(root)
 })
+
+test('starter bodies plant a separate sole at each foot through growth', () => {
+  const materials = finishes()
+  for (const d of hatchlings) {
+    const { root, c } = dragon(d, materials, true)
+    dispose(root)
+    for (const generation of [0, 3, 7]) {
+      const body = new Part()
+      const plan = anatomy({ ...d, generation }, body, c, false)
+      const positions = body.batches.get('hide')[0].attributes.position
+      const pads = new Map()
+      for (let i = 0; i < positions.count; i++) {
+        const y = positions.getY(i)
+        assert.ok(y >= 0)
+        if (y > 0.01) continue
+        const x = positions.getX(i),
+          z = positions.getZ(i)
+        const foot = (d.body === 11 ? 'hind' : x < 0 ? 'front' : 'hind') + Math.sign(z)
+        pads.set(foot, (pads.get(foot) ?? 0) + 1)
+      }
+      const label = traits.body[d.body] + ' level ' + (generation + 1)
+      assert.equal(pads.size, d.body === 11 ? 2 : 4, label)
+      for (const [foot, count] of pads) assert.ok(count > 10, label + ' ' + foot)
+      dispose(body.finish(materials))
+      dispose(plan.claws.finish(materials))
+    }
+  }
+})

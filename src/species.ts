@@ -78,6 +78,14 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
       col.multiplyScalar(rootShade * (0.921 + (0.232 * stream + 0.182 * tuft) * (1 - 0.58 * short)))
       if (!brush) len *= face ? 1.057 + 0.324 * tuft : 1.007 + 0.191 * tuft
     }
+    // Shorten the coat toward the wrists, ankles and underside. Let
+    // the breast stay full while keeping the lower leg silhouette clear.
+    const limb =
+      face || brush ? 0 : (1 - smooth(a.y, 0.36, 0.92 + age * 0.25)) * smooth(cheek, 0.295, 0.622)
+    if (!face && !brush) {
+      const tucked = smooth(-n.y, 0.23, 0.86) * (1 - smooth(a.y, 0.63, 1.16))
+      len *= (1 - 0.43 * limb) * (1 - 0.49 * tucked)
+    }
     const fan = face ? 1 - smooth(a.x, -0.65, 0.24) : 0
     const wave = 0.31 * stream + 0.39 * (rng() - 0.5)
     flow.set(
@@ -87,6 +95,7 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
     )
     if (baby && face) flow.y = flow.y * 0.77 + 0.461 * tuft + 0.336 * stream
     if (baby && !face) flow.x *= 0.59
+    flow.x *= 1 - 0.74 * limb
     if (brush) flow.set(0.38 + 0.2 * wave, 1, 0.21 * stream)
     flow.addScaledVector(n, -flow.dot(n)).normalize()
     side.crossVectors(flow, n).normalize()
