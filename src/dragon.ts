@@ -56,6 +56,9 @@ function flower(p: Part, o: V, w: number, s: number, c: Style) {
 function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   const { dark, skin, light, belly, accent, iris, ink, gold, white } = c
   const h = new Part(),
+    brows = [new Part(), new Part()],
+    jaw = new Part(),
+    pores = new Part(),
     blink = new Part(),
     rng = random(d.seed + 29)
   const age = maturity(d),
@@ -75,7 +78,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   // Scooped lower jaw, dark lip and a soft muzzle.
   if (d.body === 7 && !beak && !cat) {
     h.oval([-0.89, -0.19, 0], [0.75, 0.285, 0.72], [dark, light])
-  } else if (grow) matureSnout(h, d, c, nose, preview)
+  } else if (grow) matureSnout(h, jaw, pores, d, c, nose, preview)
   else if (beak) bill(h, c)
   else muzzle(h, d, c, nose)
   for (const s of sides) {
@@ -315,7 +318,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
     h.oval([-0.841, 0.414, 0], [0.038, 0.088, 0.069], accent, [0, 0, -0.53], 'gloss', 10)
   }
   if (grow) {
-    facePlates(h, d, c, preview)
+    facePlates(h, brows, d, c, preview)
     const a = h.batches.get('armor')!
     a.push(...h.batches.get('hide')!)
     h.batches.delete('hide')
@@ -326,7 +329,27 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   }
   const head = h.finish(materials)
   if (d.body === 5) head.add(blink.finish(materials))
-  const emote = d.body === 5 ? () => {} : eyes(head, d, c, materials, preview)
+  function control(part: Part, name: string) {
+    const group = part.finish(materials)
+    group.name = name
+    head.add(group)
+    const weights = group.children.map((mesh) => (mesh as T.Mesh).morphTargetInfluences!)
+    return (value: number) => {
+      for (const target of weights) target[0] = value
+    }
+  }
+  const bite = grow && control(jaw, 'Bite')
+  const flare = grow && control(pores, 'Nostrils')
+  const arches = grow ? brows.map((part, i) => control(part, i ? 'Right brow' : 'Left brow')) : []
+  const look = d.body === 5 ? () => {} : eyes(head, d, c, materials, preview)
+  function emote(mood: ReturnType<ReturnType<typeof expression>>) {
+    look(mood)
+    if (bite && flare) {
+      bite(mood.bite)
+      flare(mood.flare)
+      arches.forEach((lift, i) => lift(mood.raise - mood.squint * 0.46 + sides[i] * mood.asym))
+    }
+  }
   return { head, emote }
 }
 
@@ -753,6 +776,10 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   )
   if (d.face === 3) head.scale.multiply(new T.Vector3(1.13, 0.91, 0.966))
   if (d.face === 2) head.scale.multiplyScalar(1.025)
+  const adult = jawGrowth(d)
+  head.scale.y *= 1 + adult * [-0.032, 0.133, -0.067, 0.052][d.face]
+  head.scale.z *= 1 + adult * [-0.058, -0.079, 0.088, -0.09][d.face]
+  head.scale.x *= 1 + adult * [0, -0.18, 0, -0.08][d.face]
   const wings = sides.map((s) => {
     const g = wing(
       d,
@@ -799,8 +826,10 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     head.rotation.set(
       mood.roll + 0.032 * sin(t * 0.86),
       (d.body >= 10 ? 0.373 - 0.023 * age : wyvern ? 0.262 : 0.4 - age * 0.181) +
+        mood.yaw +
         0.071 * sin(t * 0.763),
-      0.021 * b -
+      mood.pitch +
+        0.021 * b -
         0.033 +
         age * (d.body === 12 ? 0.159 : d.body === 10 ? 0.227 : d.body === 11 ? 0.063 : 0.112),
     )

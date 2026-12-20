@@ -90,10 +90,26 @@ export function scaledHide(nap = false, armor = false) {
    ${
      armor
        ? `
-   vec3 q=skinP*vec3(14.,19.,17.)+.11*sin(27.*skinP.zxy)+.22*sin(12.*skinP.yzx);
-   vec2 detail=plates(q.xy)*weights.z+plates(q.zy)*weights.x+plates(q.xz)*weights.y;
-   detail.x+=.204*hair(q.xy*4.7);
-   detail.y*=.937+.207*hair(q.xy*.29);
+   // Separate fixed grids avoid stretching the scales at the jaw hinge.
+   // Broader shields on the orbital arch give way to fine, soft lip scales.
+   vec3 q=skinP+.006*sin(27.*skinP.zxy)+.013*sin(12.*skinP.yzx);
+   float brow=smoothstep(.11,.39,q.y)*(1.-smoothstep(.71,1.06,q.y))
+             *smoothstep(.04,.41,-q.x)*(1.-smoothstep(.91,1.25,-q.x));
+   float lip=(1.-smoothstep(-.36,.04,q.y))*smoothstep(.46,1.11,-q.x);
+   vec3 shield=q*vec3(8.6,10.4,9.4);
+   vec3 fine=q*vec3(29.,36.,32.);
+   vec3 mid=q*vec3(14.,19.,17.);
+   vec2 detail=plates(mid.xy)*weights.z+plates(mid.zy)*weights.x+plates(mid.xz)*weights.y;
+   vec2 large=plates(shield.xy)*weights.z+plates(shield.zy)*weights.x+plates(shield.xz)*weights.y;
+   vec2 small=plates(fine.xy)*weights.z+plates(fine.zy)*weights.x+plates(fine.xz)*weights.y;
+   detail=mix(detail,large*vec2(1.43,1.04),brow);
+   detail=mix(detail,small*vec2(.38,.83)+vec2(0.,.15),lip);
+   float grain=hair(q.xy*58.+q.z);
+   float fold=q.y+.29+.24*(q.x+.92)+.022*sin(19.*q.x)+.013*grain;
+   float crease=exp(-fold*fold*1100.)*smoothstep(.41,.72,-q.x)*(1.-smoothstep(.87,1.14,-q.x))
+                *smoothstep(.27,.6,abs(q.z));
+   detail.x+=.126*grain-.541*crease;
+   detail.y*= (.946+.189*hair(q.xy*4.2))*(1.-.52*crease);
    `
        : `vec2 detail=scute(texP.xy)*weights.z+scute(texP.zy)*weights.x+scute(texP.xz)*weights.y;`
    }

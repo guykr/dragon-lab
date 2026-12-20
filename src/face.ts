@@ -1,4 +1,4 @@
-import { adultJaw } from './mature.ts'
+import { adultJaw, flex } from './mature.ts'
 import { MathUtils, Color, Vector3, Ray, type BufferGeometry } from 'three'
 import { type V, Part, grad, lerp, plus } from './mesh.ts'
 import { maturity, type DNA } from './dna.ts'
@@ -38,11 +38,16 @@ function nostril(
       if (dist < near) {
         near = dist
         o.copy(hit)
+        if (slit) {
+          // Align the rim to the actual triangle, even on a flared muzzle.
+          n.crossVectors(b.sub(a), e.sub(a)).normalize()
+          if (n.dot(ray.direction) > 0) n.negate()
+        }
       }
     }
   }
   const across = new Vector3().crossVectors(n, new Vector3(0, 1, 0)).normalize()
-  if (slit) across.applyAxisAngle(n, Math.sign(at[2]) * 0.527)
+  if (slit) across.applyAxisAngle(n, Math.sign(at[2]) * 0.419)
   const up = new Vector3().crossVectors(across, n)
   const radii = [0, 0.42, 0.63, 0.77, 0.93, 1.16, 1.54]
   const lift = [0.087, 0.095, 0.16, 0.341, 0.367, 0.237, -0.31]
@@ -59,7 +64,7 @@ function nostril(
       const q = o
         .clone()
         .addScaledVector(across, x * r * (1 - 0.17 * y))
-        .addScaledVector(up, (y * (slit ? 0.371 : 0.63) + 0.156 * x * x) * r)
+        .addScaledVector(up, (y * (slit ? 0.422 : 0.63) + 0.156 * x * x) * r)
         .addScaledVector(n, w * (lift[j] + 0.077 * y))
       const k = xyz.length / 3
       xyz.push(q.x, q.y, q.z)
@@ -67,19 +72,40 @@ function nostril(
       if (i * j) tri.push(k - 26, k - 25, k, k - 26, k, k - 1)
     }
   p.surface(xyz, uv, tri, palette, 'satin')
+  if (slit) {
+    const delta = new Vector3()
+    flex(p.batches.get('satin')!.at(-1)!, (i, x, y, z) => {
+      delta.set(x, y, z).sub(o)
+      const spread = 1 - MathUtils.smoothstep(i / 25, 4, 6)
+      return up
+        .clone()
+        .multiplyScalar(0.58 * delta.dot(up) * spread)
+        .addScaledVector(across, 0.19 * delta.dot(across) * spread)
+        .addScaledVector(n, 0.11 * w * spread)
+        .toArray()
+    })
+  }
 }
 
-export function matureSnout(p: Part, d: DNA, c: Style, nose: number, preview: boolean) {
-  const { length, shell } = adultJaw(p, d, c, nose, preview)
+export function matureSnout(
+  p: Part,
+  jaw: Part,
+  pores: Part,
+  d: DNA,
+  c: Style,
+  nose: number,
+  preview: boolean,
+) {
+  const { pore, shell } = adultJaw(jaw, p, d, c, nose, preview)
   const beak = d.face === 1
   for (const [i, s] of sides.entries()) {
     nostril(
-      p,
+      pores,
       shell[i],
-      [-length * (beak ? 0.808 : 0.87), beak ? -0.136 : -0.066, (beak ? 0.196 : 0.33) * s],
-      [-0.42, 0.531, s * 0.703],
-      beak ? 0.055 : 0.083,
-      c.skin,
+      [pore[0], pore[1], pore[2] * s],
+      [-0.28, 0.56, s * 0.78],
+      beak ? 0.061 : d.face === 2 ? 0.089 : 0.072,
+      beak ? c.gold.clone().lerp(c.dark, 0.5) : c.skin.clone().lerp(c.dark, 0.29),
       c,
       true,
     )

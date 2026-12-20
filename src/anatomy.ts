@@ -555,9 +555,22 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
 export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean) {
   const f = new Sculpt([-3.32, -1.08, -1.197], [1.172, 1.095, 1.197], preview ? 0.056 : 0.032)
   const growth = jawGrowth(d)
-  f.oval([0, 0, 0], [0.914, 0.834, 0.919], 0.13)
+  const blunt = d.face === 2,
+    bill = d.face === 1,
+    long = d.face === 3
+  const vault = growth * (bill ? 0.156 : blunt ? -0.127 : long ? 0.075 : -0.068)
+  const jowl = growth * (blunt ? 0.104 : bill ? -0.074 : -0.043)
+  f.oval(
+    [0, vault * 0.28, 0],
+    [0.914 + growth * (long ? 0.105 : bill ? -0.102 : 0), 0.834 + vault * 0.66, 0.919 + jowl * 0.6],
+    0.13,
+  )
   for (const side of [-1, 1])
-    f.oval([-0.253, -0.215, side * (0.606 - 0.07 * growth)], [0.449, 0.345, 0.316], 0.16)
+    f.oval(
+      [-0.253, -0.215, side * (0.606 - 0.07 * growth)],
+      [0.449, 0.345 + jowl * 0.69, 0.316 + jowl],
+      0.16,
+    )
   if (d.body !== 5)
     for (const side of [-1, 1]) {
       // Cushion the orbital rim with a cheekbone and a continuous brow.
@@ -570,17 +583,17 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
     for (const s of [-1, 1]) {
       f.stroke(
         [
-          [-0.936, 0.187, 0.438 * s],
+          [-0.893, 0.193, 0.429 * s],
           [-0.554, 0.329, 0.641 * s],
           [-0.14, 0.477, 0.653 * s],
           [0.33, 0.599, 0.517 * s],
         ],
-        [0.094, 0.179, 0.23, 0.188],
+        [0.069 + jowl * 0.16, 0.134 + jowl * 0.31, 0.188 + jowl * 0.41, 0.17],
         0.114,
       )
-      f.oval([-0.165, -0.282, 0.555 * s], [0.53, 0.296, 0.281], 0.129)
+      f.oval([-0.165, -0.282, 0.555 * s], [0.53, 0.296 + jowl * 0.88, 0.281 + jowl], 0.129)
     }
-    f.oval([-0.481, 0.19, 0], [0.475, 0.408, 0.523], 0.148)
+    f.oval([-0.481, 0.19, 0], [0.475, 0.408 + vault * 0.76, 0.523 + jowl * 0.7], 0.148)
   }
   const lipHeight = (x: number) => {
     const t = clamp((-x - 0.44) / (1.416 * nose - 0.44))
@@ -623,6 +636,10 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
     const orbit = (x + 0.673) ** 2 + (abs(z) - 0.61) ** 2 + (y - 0.052) ** 2
     core.lerp(c.ink, 0.948 * Math.exp(-orbit / 0.116))
     if (growth) {
+      const stripe = y - 0.097 - (x + 0.68) * (blunt ? 0.47 : bill ? 0.34 : 0.12)
+      const mask =
+        Math.exp((-stripe * stripe) / 0.013) * clamp((x + 0.71) * 6) * clamp((abs(z) - 0.49) * 4)
+      core.lerp(c.ink, growth * mask * (bill ? 0.84 : blunt ? 0.67 : 0.42))
       core.lerp(c.dark, 0.41 * growth * clamp(0.74 - y))
       core.lerp(c.ink, growth * clamp((0.46 - orbit) * 2.4) * 0.37)
     }

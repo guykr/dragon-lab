@@ -159,3 +159,52 @@ test('adult studies keep level one DNA and support every inherited face at both 
       }
   }
 })
+
+test('adult jaws, nostrils and brows move independently and return to rest', () => {
+  const materials = finishes()
+  const proportions = []
+  for (const face of [0, 1, 2, 3]) {
+    const d = { ...portraitStudies[1], face, generation: 7 }
+    const { root, head, pose } = dragon(d, materials)
+    const groups = ['Bite', 'Nostrils', 'Left brow', 'Right brow'].map((name) =>
+      head.getObjectByName(name),
+    )
+    const weights = () => groups.map((group) => group.children[0].morphTargetInfluences[0])
+    for (const group of groups) {
+      assert.ok(group.children.length)
+      for (const mesh of group.children) {
+        const g = mesh.geometry
+        assert.ok(g.morphTargetsRelative)
+        const delta = g.morphAttributes.position[0]
+        assert.equal(delta.count, g.attributes.position.count)
+        assert.ok(delta.array.every(Number.isFinite))
+        assert.ok(delta.array.some((v) => v !== 0))
+      }
+    }
+    const jaw = groups[0].children[0].geometry.attributes.position
+    let length = 0,
+      breadth = 0
+    for (let i = 0; i < jaw.count; i++) {
+      length = Math.max(length, -jaw.getX(i))
+      if (jaw.getX(i) < -1.21) breadth = Math.max(breadth, Math.abs(jaw.getZ(i)))
+    }
+    proportions.push({ length: length * head.scale.x, breadth: breadth * head.scale.z })
+    const neutral = weights()
+    pose(0.78)
+    assert.ok(weights()[1] > weights()[0])
+    pose(1.36)
+    const active = weights()
+    assert.ok(active[0] > neutral[0])
+    assert.notEqual(active[2], active[3])
+    pose(0)
+    assert.deepEqual(weights(), neutral)
+    pose(1.36)
+    assert.deepEqual(weights(), active)
+    dispose(root)
+  }
+  const [classic, bill, broad, eastern] = proportions
+  assert.ok(broad.breadth > classic.breadth * 1.2)
+  assert.ok(bill.length < broad.length)
+  assert.ok(classic.length > broad.length)
+  assert.ok(eastern.length > classic.length)
+})

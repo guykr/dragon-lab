@@ -30,7 +30,7 @@ export function cornea() {
       float age=aim.z;
       p.y*=1.-.29*age;
       float r=length(p), phi=atan(p.y,p.x+.00001);
-      float pupil=length(p/vec2(.473-.317*age,.535+.059*age));
+      float pupil=length(p/vec2(.473-.239*age,.535+.059*age));
       float ray=phi*41.+2.6*sin(phi*12.+r*4.);
       float lines=.13*sin(ray)+.09*sin(ray*2.7+r*6.)+.076*cos(phi*113.-3.*r);
       float light=clamp(.45-.78*lens.y,.062,1.15)+age*.108;
@@ -42,7 +42,7 @@ export function cornea() {
       // Skylight, softbox, and two pin reflections on the wet surface.
       vec2 box=(lens-vec2(-.1,.46)+vec2(.0,lens.x*lens.x*.31))/vec2(.56,.19);
       eye+=vec3(.42,.58,.83)*((.33-.223*age)*exp(-dot(box,box))+.04*smoothstep(.02,.76,lens.y));
-      eye+=vec3(1.,.95,.86)*(1.-smoothstep(.088,.117,length(lens-vec2(-.312,.32))));
+      eye+=vec3(1.,.95,.86)*(1.-smoothstep(.088,.117+.028*age,length(lens-vec2(-.312,.32))));
       eye+=vec3(.88,.91,1.)*(1.-smoothstep(.029,.05,length(lens-vec2(-.09,.423))));
       eye+=vec3(.81,.69,.57)*.46*(1.-smoothstep(.016,.04,length(lens-vec2(.35,-.46))));
       diffuseColor.rgb=eye;
@@ -57,22 +57,60 @@ export function expression(d: DNA) {
     age = maturity(d)
   const curious = d.face === 0,
     proud = d.face === 1
+  const ageFactor = jawGrowth(d),
+    fierce = d.face === 2,
+    wise = d.face === 3
+  // Variations in tempo, strength and favored side are stable across reloads.
+  const temperament = random(d.seed + 9281)
+  const strength = 0.79 + 0.19 * temperament() + (d.element === 1 ? 0.07 : 0)
+  const side = temperament() < 0.5 ? -1 : 1
+  const tempo = 1 + ageFactor * ((temperament() - 0.5) * 0.23 + (curious ? 0.063 : proud ? -0.047 : 0))
+  const attentive = temperament()
   const period = (curious ? 3.35 : proud ? 5.13 : 4.22) + rng() * 0.54 + age * 0.78
   const speed = 0.93 + 0.26 * rng() + age * 0.16
   const tilt = (proud ? 0.032 : curious ? -0.052 : 0.074) * (1 - 0.69 * age)
   const glance = (0.119 + rng() * 0.074) * (1 - 0.42 * age)
   return (time: number) => {
-    const phase = time % period
+    const phase = (time * tempo) % period
     const blink = (t: number) =>
       smooth(t, -0.088 * speed, 0) * (1 - smooth(t, 0.023 * speed, 0.171 * speed))
     const closed = Math.max(blink(phase - 2.2), curious ? blink(phase - 2.52) * 0.8 : 0)
     const look = smooth(phase, 0.68, 0.81) - smooth(phase, 1.79, 2.02)
     const back = smooth(phase, 2.62, 2.8) - smooth(phase, period - 0.54, period - 0.11)
+    // Gaze leads the gesture. A lifted muzzle anticipates a snarl, the
+    // nostrils lead the bite and the lower lid tightens on the release.
+    const beat = (a: number, b: number, c: number, d: number) =>
+      smooth(phase, a, b) - smooth(phase, c, d)
+    const focus = beat(0.73, 1.11, 1.55, 2.13) * ageFactor * strength
+    const after = beat(2.63, 3.05, period - 0.75, period - 0.19) * ageFactor
+    const breath = ageFactor * (0.5 - 0.5 * cos(time * 1.83))
+    const snap = beat(0.93, 1.32, 1.51, 2.08) * ageFactor
+    const squint = fierce ? 0.193 * focus : proud ? 0.21 * after : wise ? 0.22 * focus : 0.095 * after
     return {
       closed,
-      roll: tilt * look,
-      x: glance * (look - 0.6 * back),
-      y: (curious ? 0.114 : 0.064) * look - 0.047 * back,
+      squint,
+      raise: (curious ? 0.18 : proud ? 0.159 : wise ? 0.083 : -0.022) * focus,
+      asym:
+        side * (focus * (proud ? 0.27 : curious ? 0.12 : 0.066) - after * (0.078 + 0.119 * attentive)),
+      pitch:
+        ageFactor * (fierce ? 0.028 : proud ? -0.079 : curious ? -0.038 : 0) +
+        focus * (fierce ? -0.113 : proud ? 0.083 : curious ? -0.095 : 0.092) +
+        after * (wise ? -0.126 : 0.046),
+      yaw:
+        side * (focus * (proud ? 0.202 : fierce ? 0.083 : 0.151) - after * (0.048 + 0.11 * attentive)),
+      bite:
+        breath * (fierce ? 0.22 : 0.106) +
+        snap * strength * (fierce ? 0.79 : curious ? 0.58 : proud ? 0.24 : 0.37) +
+        after * (wise ? 0.52 : 0.04),
+      flare: breath * 0.32 + beat(0.57, 0.97, 1.38, 1.96) * ageFactor * 0.68,
+      roll:
+        tilt * look +
+        side * (focus * (curious ? 0.19 : proud ? -0.094 : fierce ? 0.046 : 0.062) - after * 0.055),
+      x: glance * (look - 0.6 * back) + side * (focus * 0.146 - after * 0.104),
+      y:
+        (curious ? 0.114 : 0.064) * look -
+        0.047 * back +
+        (proud ? -0.147 : curious ? 0.086 : 0) * focus,
     }
   }
 }
@@ -82,8 +120,8 @@ function eyeFrame(d: DNA) {
   const age = maturity(d),
     brow = d.face === 1 ? 0.102 : d.face === 2 ? -0.019 : 0.012
   const adult = jawGrowth(d)
-  const width = 0.269 - 0.033 * age - 0.063 * adult,
-    height = 0.273 - 0.109 * age - 0.029 * adult
+  const width = 0.269 - 0.033 * age - [0.038, 0.032, 0.037, 0.029][d.face] * adult,
+    height = 0.273 - 0.109 * age - [-0.008, 0.011, 0.012, 0.028][d.face] * adult
 
   const slope = d.face === 0 || d.face === 3 ? 0.062 : 0
   const matrix = new T.Matrix4().set(
@@ -91,7 +129,7 @@ function eyeFrame(d: DNA) {
     0,
     -0.729,
     -0.68 + 0.018 * adult,
-    0.067 * age + brow * 0.212 * (1 - age),
+    0.067 * age + adult * [-0.047, -0.011, -0.012, -0.016][d.face] + brow * 0.212 * (1 - age),
     height,
     0,
     0.083 + 0.012 * age,
@@ -205,11 +243,14 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
   rim.name = 'Eyelids'
   head.add(new T.Mesh(lensGeo, m.cornea), rim)
   let prev = -1,
+    lastSquint = 0,
+    lastRaise = 0,
+    lastAsym = 0,
     lastX = Infinity,
     lastY = Infinity
   const radial = [0, 0.04, 0.077, 0.137, 0.21, 0.31, 0.44, 0.62, 0.82]
   const relief = [0.011, 0.019, 0.022, 0.023, 0.022, 0.019, 0.011, -0.018, -0.115]
-  return ({ closed, x, y }: ReturnType<ReturnType<typeof expression>>) => {
+  return ({ closed, x, y, squint, raise, asym }: ReturnType<ReturnType<typeof expression>>) => {
     if (x !== lastX || y !== lastY) {
       lastX = x
       lastY = y
@@ -217,7 +258,10 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
         look.setXY(i, -0.115 + (i < look.count / 2 ? -x : x), y + 0.026)
       look.needsUpdate = true
     }
-    if (prev === closed) return
+    if (prev === closed && squint === lastSquint && raise === lastRaise && asym === lastAsym) return
+    lastSquint = squint
+    lastRaise = raise
+    lastAsym = asym
     prev = closed
     for (let i = 0; i < coords.length; i++) {
       const [s, u, v, j] = coords[i]
@@ -225,11 +269,13 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
       const rest = upper
         ? 0.927 - brow - 0.106 * age + (0.041 * u - 0.142 * u * u) * (1 - age)
         : 0.906 - 0.102 * age - (0.118 * u * u + 0.037 * u) * (1 - age)
+      const gesture = upper ? raise + asym * s * (1 - 0.45 * u) - squint : -0.56 * squint + 0.33 * raise
+      const aperture = Math.min(0.977, rest + gesture * (1 - j / 8))
       const fold = closed * (1 - (j / 8) ** 1.85)
       const r = radial[j]
       const px = u * (1 + r)
-      const py = v * ((rest + r) * (1 - fold) + (upper ? -0.23 : 0.205) * fold)
-      const ridge = 0.91 + abs(v) * (upper ? 0.23 + 1.62 * age : -0.19)
+      const py = v * ((aperture + r) * (1 - fold) + (upper ? -0.23 : 0.205) * fold)
+      const ridge = 0.91 + abs(v) * (upper ? 0.23 + 1.62 * age + 2 * squint + 0.58 * asym * s : -0.19)
       const z =
         depth(px, py) + relief[j] * ridge + 0.02 * r * (1 - fold) + closed * 0.044 * smooth(j, 4, 7)
       lids.setXYZ(i, ...lens(s, px, py, z))
