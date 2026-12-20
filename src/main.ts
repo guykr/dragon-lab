@@ -42,6 +42,7 @@ import {
   valid,
   type DNA,
 } from './dna.ts'
+import { comparison } from './comparison.ts'
 import { studio } from './stage.ts'
 
 const el = (id: string) => document.getElementById(id)!
@@ -411,13 +412,35 @@ el('growth').onclick = () => {
     el('portraits').append(card)
   })
 }
+const comparisons = comparison(el('comparison'), view.study, (v, age, face) => {
+  dialog.close()
+  loadInStudio(v)
+  ages.value = age === 1 ? '0' : String(age)
+  update()
+  for (const [id, on] of [
+    ['light', true],
+    ['portrait', face],
+    ['silhouette', false],
+  ] as const) {
+    if (el(id).getAttribute('aria-pressed') !== String(on)) el(id).click()
+  }
+})
+el('growth-gallery').onclick = () => {
+  el('dialog-title').textContent = 'Growth gallery'
+  el('more').hidden = el('collection').hidden = true
+  dialog.classList.add('comparing')
+  dialog.showModal()
+  comparisons.open()
+}
 dialog.addEventListener('close', () => {
+  comparisons.close()
+  dialog.classList.remove('comparing')
   el('collection').hidden = false
   el('progression').hidden = true
   el('portraits').replaceChildren()
   dialog.classList.remove('atlas')
   el('guide').hidden = true
-  if (location.hash === '#atlas') location.hash = ''
+  if (location.hash === '#atlas' || location.hash === '#growth-gallery') location.hash = ''
 })
 el('atlas').onclick = () => {
   el('guide').hidden = false
@@ -699,6 +722,7 @@ gallery('lineup', batch)
 
 if (location.hash === '#combine') el('combine').click()
 if (location.hash === '#atlas') el('atlas').click()
+if (location.hash === '#growth-gallery') el('growth-gallery').click()
 
 if (location.hash === '#hatchlings' || location.hash === '#fidelity') el('light').click()
 if (location.hash === '#fidelity') el('fidelity').click()

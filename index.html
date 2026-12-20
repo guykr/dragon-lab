@@ -121,6 +121,9 @@
             <i data-lucide="rotate-ccw"></i>
           </button>
         </div>
+        <button id="growth-gallery">
+          <i data-lucide="layout-grid"></i>Growth gallery <span>1 · 4 · 8</span>
+        </button>
         <button id="atlas">
           <i data-lucide="layout-grid"></i>Dragon atlas<i data-lucide="chevron-down"></i>
         </button>
@@ -167,6 +170,25 @@
       </div>
       <p id="guide" hidden>Choose a level 1 dragon to inspect in Studio or use as a parent.</p>
       <div id="collection"></div>
+      <section id="comparison" hidden>
+        <div class="study-tools">
+          <select aria-label="Jump to body type"><option value="">Jump to type</option></select>
+          <div role="group" aria-label="Gallery view">
+            <button aria-pressed="true">Full body</button>
+            <button aria-pressed="false">Faces</button>
+            <button aria-pressed="false">Silhouettes</button>
+            <button aria-pressed="false">Shared scale</button>
+          </div>
+        </div>
+        <div class="study-levels">
+          <div>Level 1 <span>Hatchling</span></div>
+          <div>Level 4 <span>Adolescent</span></div>
+          <div>Level 8 <span>Adult</span></div>
+        </div>
+        <div class="study-scroll" tabindex="0" aria-label="Dragon comparisons">
+          <p>Each row follows the same dragon. Portraits fit the frame. Select one to inspect it in 3D.</p>
+        </div>
+      </section>
       <section id="progression" hidden>
         <p>
           Select any portrait to inspect that age in 3D. All portraits use the same scale. Each merge

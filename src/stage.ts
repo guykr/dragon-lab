@@ -350,6 +350,45 @@ export function studio(host: HTMLElement, progress: (completed: number, total: n
     dispose(model.root)
     return url
   }
+  const studyShadow = contactShadow()
+  // Reuse one context and keep only the encoded image between cells.
+  function study(d: DNA, face: boolean) {
+    const { root, head } = dragon(d, mat)
+    // Use the same three-quarter angle at each age of a given lineage.
+    root.rotation.y = d.body === 10 ? 0.54 : d.body === 11 ? 0.37 : d.body === 12 ? 0.014 : 0.15
+    const aspect = 800 / 616
+    scene.add(root)
+    try {
+      small.setSize(800, 616)
+      small.shadowMap.enabled = true
+      const center = frame(lens, root, aspect, false)
+      lens.zoom = 1.106
+      if (face) {
+        const aim = head.localToWorld(new T.Vector3(-0.34, 0.27, 0))
+        lens.position.add(aim.sub(center))
+        lens.zoom =
+          (lens.top - lens.bottom) /
+          ((2.72 + 0.88 * maturity(d)) * head.getWorldScale(new T.Vector3()).z)
+      } else {
+        studyShadow.update(root)
+        scene.add(studyShadow.mesh)
+      }
+      lens.updateProjectionMatrix()
+      small.render(scene, lens)
+      const height = (lens.top - lens.bottom) / lens.zoom
+      const y = center.dot(new T.Vector3(0, 1, 0).applyQuaternion(lens.quaternion))
+      return {
+        url: small.domElement.toDataURL('image/webp', 0.96),
+        above: height / 2 + y,
+        below: height / 2 - y,
+      }
+    } finally {
+      studyShadow.mesh.removeFromParent()
+      dispose(root)
+      small.shadowMap.enabled = false
+      small.setSize(320, 232)
+    }
+  }
   // Fit the union once so all growth portraits use the very same lens
   // and floor line, including long tails and unusual wing spans.
   function portraits(rows: DNA[]) {
@@ -371,6 +410,7 @@ export function studio(host: HTMLElement, progress: (completed: number, total: n
     }
   }
   return {
+    study,
     portraits,
     invalidate,
     fit,
