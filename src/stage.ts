@@ -25,14 +25,14 @@ function lighting(scene: T.Scene) {
 }
 const direction = new T.Vector3(-0.533, 0.258, 0.846).normalize()
 function frame(camera: T.OrthographicCamera, root: T.Group, aspect: number, stage: boolean) {
-  camera.position.copy(direction).multiplyScalar(12)
+  camera.position.copy(direction).multiplyScalar(18)
   camera.lookAt(0, 0, 0)
   camera.updateMatrixWorld()
   root.updateMatrixWorld()
   const v = new T.Vector3(),
     bounds = new T.Box3()
   const modelView = new T.Matrix4()
-  root.traverse((o) => {
+  root.traverseVisible((o) => {
     if (!(o instanceof T.Mesh)) return
     modelView.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld)
     const pos = o.geometry.attributes.position
@@ -46,7 +46,7 @@ function frame(camera: T.OrthographicCamera, root: T.Group, aspect: number, stag
   camera.position.add(target)
   const w = 2 * Math.max(bounds.max.x - x, x - bounds.min.x, stage ? 3.49 + Math.abs(x - 0.13) : 0)
   const h = 2 * Math.max(bounds.max.y - y, stage ? y + 1.217 : y - bounds.min.y)
-  const size = Math.max(w / aspect, h) * (stage ? 1.052 : 1.097)
+  const size = Math.max(w / aspect, h, stage ? 5.97 : 0) * (stage ? 1.052 : 1.097)
   Object.assign(camera, {
     left: (-size * aspect) / 2,
     right: (size * aspect) / 2,
@@ -244,7 +244,28 @@ export function studio(host: HTMLElement) {
     dispose(model.root)
     return url
   }
+  // Fit the union once so all growth portraits use the very same lens
+  // and floor line, including long tails and unusual wing spans.
+  function portraits(rows: DNA[]) {
+    const family = new T.Group()
+    const roots = rows.map((row) => dragon(row, mat, true).root)
+    family.add(...roots)
+    frame(lens, family, 1, false)
+    small.setSize(512, 512)
+    scene.add(family)
+    try {
+      return roots.map((root) => {
+        for (const r of roots) r.visible = r === root
+        small.render(scene, lens)
+        return small.domElement.toDataURL('image/webp', 0.95)
+      })
+    } finally {
+      dispose(family)
+      small.setSize(320, 232)
+    }
+  }
   return {
+    portraits,
     fit,
     show,
     thumb,

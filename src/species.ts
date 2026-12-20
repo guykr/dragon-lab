@@ -1,0 +1,617 @@
+import * as T from 'three'
+import { Part, grad, plus, lerp, type V, type Materials } from './mesh.ts'
+import { level, random, type DNA } from './dna.ts'
+import type { Style } from './dragon.ts'
+import type { anatomy } from './anatomy.ts'
+const { sin, cos, PI } = Math,
+  sides = [-1, 1],
+  zero: V = [0, 0, 0]
+const color = (n: number) => new T.Color(n)
+
+// Grow locks directly on the sculpted skin. Each tapered lock has a raised
+// midrib, a directional sweep and a darker root. Batch all locks in one mesh.
+export function coat(p: Part, d: DNA, face: boolean, preview: boolean) {
+  if (d.body !== 10 && d.body !== 12) return
+  const mesh = p.batches.get('hide')![0]
+  const { position, normal, color } = mesh.attributes
+  const rng = random(d.seed + 119),
+    pos: number[] = [],
+    idx: number[] = [],
+    rgb: number[] = []
+  const feather = d.body === 12
+  for (let i = 0; i < position.count; i++) {
+    const a = new T.Vector3().fromBufferAttribute(position, i),
+      n = new T.Vector3().fromBufferAttribute(normal, i)
+    if (
+      face
+        ? a.x < -0.93 ||
+          a.y < -0.57 ||
+          (a.x < -0.255 && Math.abs(a.z) > 0.29 && a.y < 0.395 && a.y > -0.282)
+        : a.y < 0.32 || a.x > 1.8
+    )
+      continue
+    if (rng() > (preview ? 0.46 : 0.21)) continue
+    const col = new T.Color().fromBufferAttribute(color as T.BufferAttribute, i)
+    const flow = new T.Vector3(face ? 1.06 : 0.71, face ? a.y * 0.87 : -1.18, 0)
+    const tangent = flow.addScaledVector(n, -flow.dot(n)).normalize()
+    const side = n.clone().cross(tangent).normalize()
+    const w = (feather ? 0.072 : 0.042) * (preview ? 1.4 : 1) * (0.66 + rng() * 0.62)
+    const len =
+      (feather ? 0.316 : 0.235) *
+      (0.61 + rng() * 0.84) *
+      (face ? T.MathUtils.smoothstep(a.x, -1, -0.05) * 0.82 + 0.18 : 1)
+    const k = pos.length / 3
+    function vertex(x: number, y: number, z: number, shade: number) {
+      pos.push(
+        ...a
+          .clone()
+          .addScaledVector(side, x * w)
+          .addScaledVector(tangent, y * len)
+          .addScaledVector(n, z * len)
+          .toArray(),
+      )
+      col.clone().multiplyScalar(shade).toArray(rgb, rgb.length)
+    }
+    vertex(0, 0, -0.14, 0.28)
+    vertex(-1, 0.41, 0.2, 0.77)
+    vertex(0, 0.38, 0.32, 1.17)
+    vertex(1, 0.41, 0.2, 0.74)
+    vertex(rng() - 0.5, 1, 0.44, 1.5)
+    idx.push(k, k + 1, k + 2, k, k + 2, k + 3, k + 2, k + 1, k + 4, k + 3, k + 2, k + 4)
+  }
+  const fur = new T.BufferGeometry()
+  fur.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  fur.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+  fur.setIndex(idx)
+  fur.computeVertexNormals()
+  if (!p.batches.has('satin')) p.batches.set('satin', [])
+  p.batches.get('satin')!.push(fur)
+}
+
+export function headTraits(p: Part, d: DNA, c: Style) {
+  const { ink, skin, dark, belly, light, white, gold, accent } = c
+  if (d.body === 3) {
+    p.tube(
+      [
+        [-1.04, 0, 0],
+        [-1.12, 0.27, 0],
+        [-1.2, 0.64, 0],
+        [-1.35, 0.91, 0],
+      ],
+      [0.245, 0.183, 0.092, 0],
+      [ink, gold, belly],
+      1,
+      [0, 0, 1],
+      'facet',
+      10,
+    )
+    p.oval([-0.25, 0.56, 0], [0.73, 0.35, 0.749], [ink, dark, light], zero, 'facet', 10)
+  }
+  if (d.body === 6) {
+    for (let layer = 0; layer < 3; layer++)
+      for (let i = 0; i < 23; i++) {
+        const a = ((i + 0.39 * layer) * 2 * PI) / 23,
+          r = (1.61 - layer * 0.193) * (0.955 + 0.058 * sin(i * 11))
+        const at = (x: number, w: number): V => [x, w * cos(a), w * sin(a)]
+        p.blade(
+          at(0.47 - layer * 0.23, 0.49),
+          at(0.94 - layer * 0.38, r),
+          0.264,
+          [ink, dark, layer === 2 ? belly : skin, layer === 2 ? light : gold],
+          [1, 0, 0],
+          [-0.19, 0, 0],
+          0.64,
+        )
+      }
+  }
+  if (d.body === 7) {
+    p.tube(
+      [
+        [-0.16, 0.66, 0],
+        [-0.41, 1.56, 0],
+        [-1.37, 1.52, 0],
+        [-1.71, 0.88, 0],
+      ],
+      [0.118, 0.058, 0.047, 0.03],
+      [dark, light, white],
+    )
+    p.oval([-1.71, 0.87, 0], [0.145, 0.198, 0.145], color(0x87fff2), zero, 'light')
+    p.oval([-0.89, -0.574, 0], [0.93, 0.32, 0.768], ink, [0, 0, 0.12])
+    p.oval([-0.98, -0.723, 0], [1.018, 0.203, 0.808], [dark, light, belly], [0, 0, 0.13])
+  }
+  if (d.body === 12) {
+    for (const y of [0.78, 0.924])
+      p.add(
+        new T.TorusGeometry(0.422, 0.038, 7, 40).rotateX(PI / 2).translate(-0.17, y, 0),
+        gold,
+        'gold',
+      )
+    p.add(
+      new T.CylinderGeometry(0.426, 0.398, 0.14, 32).translate(-0.17, 0.85, 0),
+      [dark, gold],
+      'gold',
+    )
+    for (let j = 0; j < 10; j++) {
+      const a = (j * PI) / 5
+      const tip: V = [-0.17 - 0.47 * cos(a), j % 2 ? 1.108 : 1.28, 0.47 * sin(a)]
+      p.blade(
+        [-0.17 - 0.39 * cos(a), 0.82, 0.39 * sin(a)],
+        tip,
+        0.147,
+        [gold, belly, gold],
+        [cos(a), 0, -sin(a)],
+        zero,
+        0.28,
+        'gold',
+      )
+      p.oval(tip, [0.046, 0.049, 0.046], gold, zero, 'gold', 8)
+    }
+    p.oval([-0.626, 0.972, 0], [0.058, 0.103, 0.071], color(0xff3152), zero, 'gloss')
+  }
+  for (const s of sides) {
+    const Q = (x: number, y: number, z: number): V => [x, y, s * z]
+    if (d.body === 4)
+      for (const m of [-1, 1]) {
+        p.tube(
+          [
+            Q(-1.27, -0.25, 0.39),
+            Q(-1.34, -0.41, 1.04),
+            Q(-0.69, -0.71, 1.62),
+            Q(0.43, -0.46 + m * 0.51, 1.89),
+            Q(1.46, -0.4 + m * 0.58, 1.69),
+            Q(2.14, 0.24 + m * 0.7, 1.8),
+          ],
+          [0.047, 0.043, 0.034, 0.028, 0.015, 0],
+          [gold, light, white],
+          1,
+          [0, 1, 0],
+        )
+      }
+    if (d.body === 5) {
+      const tip = Q(-0.75, 1.64, 1.21)
+      p.tube(
+        [Q(-0.24, 0.59, 0.31), Q(-0.17, 1.14, 0.69), tip],
+        [0.088, 0.036, 0.016],
+        [dark, accent, light],
+      )
+      p.oval(tip, [0.077, 0.113, 0.084], accent, zero, 'light')
+    }
+    if (d.body === 7)
+      for (let j = 0; j < 9; j++) {
+        const a = 0.11 + j * 0.215
+        const root = Q(-0.98 - 0.935 * cos(a), -0.695 - 0.12 * cos(a), 0.762 * sin(a))
+        p.tube(
+          [
+            root,
+            plus(root, [0.012, 0.186, 0.019 * s]),
+            plus(root, [0.095, 0.25 + (j % 2 ? 0.102 : 0.231), 0]),
+          ],
+          [0.071, 0.044, 0],
+          [light, white],
+        )
+      }
+    if (d.body === 11) {
+      const pole = Q(0.08, 0.025, 0.699)
+      for (let j = 0; j < 3; j++) {
+        const tip = Q(1.1 - 0.119 * j, 0.54 - 0.489 * j, 1.164)
+        p.blade(pole, tip, 0.23, [dark, skin, light], Q(-0.6, 0, 1), Q(0.05, 0.02, 0.114), 0.37)
+      }
+    }
+    if (level(d) >= 4) {
+      for (let j = 0; j < Math.min(6, level(d) - 2); j++) {
+        const o = Q(-0.06, 0.06 - j * 0.073, 0.73)
+        const end = Q(1.125 - 0.106 * j, -0.28 - j * 0.213, 1.41 - j * 0.051)
+        p.blade(
+          o,
+          end,
+          0.181,
+          [ink, dark, accent, light, gold],
+          Q(-0.29, 0, 1),
+          Q(-0.14, -0.082, 0.18),
+          0.54,
+          'gold',
+        )
+      }
+    }
+    // Each early level adds a pair of swept crown branches; later tiers
+    // lengthen them, cap the tips and grow matching dorsal scales.
+    for (let j = 0; j < Math.min(5, level(d) - 1); j++) {
+      const end = Q(0.98 + 0.19 * j, 0.55 + 0.16 * j + 0.29 * Math.log(level(d)), 1.3 - j * 0.156)
+      p.tube(
+        [Q(0.14, 0.38, 0.66), Q(0.53, 0.57, 0.91 - j * 0.057), end],
+        [0.154, 0.115, 0],
+        [ink, skin, gold, white],
+        0.77,
+        [0, 1, 0],
+        'gold',
+      )
+      if (level(d) >= 4) p.oval(end, [0.053, 0.076, 0.051], accent, zero, 'light', 8)
+    }
+  }
+}
+
+// Two curved, translucent, separately veined membranes per shoulder.
+export function lacewings(p: Part, c: Style, s: number) {
+  for (let j = 0; j < 2; j++) {
+    const point = (t: number, u: number): V => {
+      const w = u * (j ? 0.485 : 0.52) * Math.pow(Math.max(0, sin(PI * t)), 0.64)
+      return [
+        (j ? 2.53 : 1.48) * t + w * (j ? 0.31 : 1),
+        (j ? 0.82 : 2.39) * t - w * (j ? 1 : 0.63) + 0.23 * sin(t * PI),
+        s * ((j ? 1.24 : 1.86) * t + 0.16 * sin(PI * t) * (1 - u * u)),
+      ]
+    }
+    const pos: number[] = [],
+      uv: number[] = [],
+      idx: number[] = []
+    for (let i = 0; i <= 28; i++)
+      for (let k = 0; k <= 10; k++) {
+        const t = i / 28,
+          u = k / 5 - 1,
+          n = i * 11 + k
+        pos.push(...point(t, u))
+        uv.push(t, u)
+        if (i * k) idx.push(n - 12, n - 11, n, n - 12, n, n - 1)
+      }
+    p.surface(
+      pos,
+      uv,
+      idx,
+      (t, u) =>
+        grad(
+          [c.skin, c.light, color(0xb3fffc), color(0xa693fc), c.accent],
+          0.5 + 0.46 * cos(t * 6 + u * 1.9),
+        ),
+      'glass',
+    )
+    for (const u of [-1, 0, 1]) {
+      const path = Array.from({ length: 19 }, (_, i) => point(i / 18, u))
+      p.tube(path, [0.05, 0.019, 0.012], [c.ink, c.skin, c.light], 1, [0, 0, 1], 'gold', 6, 24)
+    }
+    for (let m = 2; m < 10; m++)
+      for (const u of sides)
+        p.tube(
+          [point(m * 0.089, 0), point(m * 0.089 + 0.055, u * 0.54), point(m * 0.089 + 0.097, u)],
+          [0.012, 0.007, 0.004],
+          c.light,
+          1,
+          [0, 0, 1],
+          'satin',
+          5,
+          4,
+        )
+  }
+}
+
+type Frame = ReturnType<typeof anatomy>
+export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Materials, root: T.Group) {
+  const { spine, radii, h, bulk, claws } = f
+  const { skin, dark, light, belly, accent, ink, gold, white } = c
+  const floating = new Part(),
+    hammer = new Part(),
+    halo = new Part()
+  const tail = spine.at(-1)!
+  const rng = random(d.seed + 876)
+  if (d.tail === 6) {
+    hammer.tube([zero, [0.11, 0.29, 0], [0.26, 0.6, 0]], [0.134, 0.151, 0.172], [ink, dark, gold])
+    for (let i = -1; i <= 1; i++) {
+      hammer.oval(
+        [0.243, 0.62, i * 0.35],
+        [0.482, 0.43, 0.324],
+        i ? [ink, dark, light] : gold,
+        zero,
+        i ? 'facet' : 'gold',
+        8,
+      )
+      for (let k = 0; k < 5; k++) {
+        const a = k * PI * 0.4
+        hammer.blade(
+          [0.24, 0.62, i * 0.41],
+          [0.24 + 0.677 * cos(a), 0.62 + 0.627 * sin(a), i * 0.53],
+          0.176,
+          [dark, ink, belly],
+          [0, 0, 1],
+          zero,
+          0.87,
+          'facet',
+        )
+      }
+    }
+  }
+  if (d.body === 3 || d.body === 8) {
+    const lava = d.body === 8
+    for (let i = 0; i < 6; i++) {
+      const x = -1.063 + 0.469 * i,
+        y = h + (0.55 - 0.084 * i) * bulk
+      for (const s of sides) {
+        const a: V = [x, y, s * bulk * 0.451]
+        body.oval(
+          a,
+          [0.569, 0.489 * bulk, 0.471 * bulk],
+          lava ? [ink, color(0x2b2039), color(0x675070)] : [ink, dark, light],
+          [0, -s * 0.15, -0.41],
+          'facet',
+          9,
+        )
+        body.blade(
+          a,
+          plus(a, [0.545, 0.83 - i * 0.052, s * 0.2]),
+          0.252,
+          [ink, dark, lava ? accent : belly],
+          [0, 0, 1],
+          zero,
+          0.82,
+          'facet',
+        )
+        if (lava)
+          body.tube(
+            [
+              plus(a, [-0.18, 0.462 * bulk, s * 0.08]),
+              plus(a, [0.062, 0.209, s * 0.436 * bulk]),
+              plus(a, [0.21, -0.142, s * 0.424 * bulk]),
+            ],
+            [0.036, 0.041, 0.012],
+            [color(0xff5316), gold, color(0xff4811)],
+            1,
+            [0, 0, 1],
+            'light',
+            6,
+          )
+      }
+    }
+    if (lava)
+      for (const s of sides) {
+        const core: V = [-0.17, h + 0.27, s * (bulk * 0.84 + 0.14)]
+        body.oval(core, [0.473, 0.458, 0.193], [color(0xfa2210), gold, white], zero, 'light')
+        for (const r of [0.45, 0.53])
+          body.add(
+            new T.TorusGeometry(r, 0.061, 6, 10).translate(...core),
+            r === 0.45 ? gold : ink,
+            'facet',
+          )
+        for (let i = 0; i < 9; i++) {
+          const a = (i * PI * 2) / 9
+          body.blade(
+            plus(core, [0.45 * cos(a), 0.45 * sin(a), 0]),
+            plus(core, [0.24 * cos(a + 0.44), 0.24 * sin(a + 0.44), s * 0.231]),
+            0.13,
+            [ink, dark, ink],
+            [0, 0, 1],
+            zero,
+            0.6,
+            'facet',
+          )
+        }
+      }
+  }
+  if (d.body === 4)
+    for (let i = 1; i < spine.length; i++) {
+      const a = plus(spine[i], [0.019, radii[i] + 0.468, 0]),
+        r = i % 3 ? 0.106 : 0.194
+      floating.tube(
+        [plus(a, [0, -r * 1.53, 0]), a, plus(a, [0.098, r * 2.12, 0])],
+        [0, r, 0],
+        [accent, light, white],
+        1,
+        [0, 0, 1],
+        'facet',
+        5,
+        4,
+      )
+      floating.add(
+        new T.TorusGeometry(r * 1.29, 0.014, 5, 18).rotateX(1.04).translate(...a),
+        gold,
+        'gold',
+      )
+    }
+  if (d.body === 7) {
+    for (const s of sides) {
+      for (let j = 0; j < 9; j++) {
+        const a: V = [-0.87 + 0.09 * j, 1.53, s * 0.48],
+          b: V = [0.21 + j * 0.33, 0.42 + 0.225 * j, s * (2.86 - 0.168 * j)]
+        body.blade(
+          a,
+          b,
+          0.358,
+          [ink, skin, light, accent],
+          [0, 1, 0.34 * s],
+          [0, 0.244, s * 0.25],
+          0.24,
+        )
+        body.tube(
+          [a, plus(lerp(a, b, 0.51), [0, 0.31, s * 0.29]), b],
+          [0.066, 0.042, 0.014],
+          [dark, light, white],
+        )
+      }
+      for (let i = 1; i < spine.length - 1; i++)
+        for (let j = 0; j < 5; j++) {
+          const t = j / 5,
+            r = T.MathUtils.lerp(radii[i], radii[i + 1], t)
+          const a = plus(lerp(spine[i], spine[i + 1], t), [0, 0.48 * r, s * r * 0.884])
+          body.oval(a, [0.05, 0.053, 0.059], j % 2 ? color(0x57ffed) : white, zero, 'light', 8)
+        }
+    }
+    for (let j = 0; j < 8; j++)
+      body.blade(
+        [-0.89 + 0.26 * j, 1.77, 0],
+        [0.06 + 0.36 * j, 3.46 - 0.188 * j, 0],
+        0.36,
+        [dark, skin, light],
+        [0, 0, 1],
+        zero,
+        0.28,
+      )
+  }
+  if (d.body === 9) {
+    const y = h + 0.63 * bulk,
+      moss = color(0x6caf41),
+      leaf = color(0xbcdc52),
+      bark = color(0x643527)
+    body.oval([0.43, y - 0.22, 0], [1.438, 0.71, 1.116], [bark, dark, moss, leaf], zero, 'satin', 28)
+    for (let j = 0; j < 13; j++) {
+      const a = (j * 2 * PI) / 13
+      const o: V = [0.426 + 1.18 * cos(a), y, 0.94 * sin(a)]
+      body.oval(o, [0.35, 0.197, 0.32], [dark, moss, leaf], zero, 'satin', 10)
+      const top = plus(o, [0, 0.28 + 0.135 * rng(), 0])
+      body.tube([o, top], [0.037, 0.06], belly)
+      body.oval(top, [0.141, 0.115, 0.141], [belly, accent, color(0xfa3a37)], zero, 'satin', 10)
+      body.oval(plus(top, [0, 0.082, 0.061]), [0.042, 0.032, 0.033], white, zero, 'satin', 7)
+    }
+    for (const [x, z, k] of [
+      [0.51, -0.18, 1.36],
+      [1.19, 0.35, 0.81],
+      [-0.12, 0.54, 0.64],
+    ]) {
+      const base: V = [x, y + 0.17, z]
+      const Q = (x: number, y: number, z: number) => plus(base, [x * k, y * k, z * k])
+      body.tube(
+        [base, Q(-0.09, 0.39, 0), Q(0.1, 0.74, 0.01), Q(0, 1.32, 0)],
+        [0.205 * k, 0.14 * k, 0.095 * k, 0.04 * k],
+        [bark, bark, gold],
+      )
+      for (let i = 0; i < 7; i++) {
+        const a = i * 2.4,
+          o = Q(0.395 * cos(a), 0.89 + i * 0.091, 0.42 * sin(a))
+        body.tube([Q(0, 0.53, 0), o], [0.081 * k, 0.031 * k], bark)
+        body.oval(
+          o,
+          [0.414 * k, 0.318 * k, 0.369 * k],
+          [dark, i % 2 ? moss : leaf, i % 3 ? leaf : gold],
+          zero,
+          'satin',
+          10,
+        )
+        for (let j = 0; j < 7; j++)
+          body.blade(
+            o,
+            plus(o, [k * 0.56 * cos(j), k * (0.22 + 0.18 * rng()), k * 0.56 * sin(j)]),
+            k * 0.127,
+            [moss, leaf],
+            [0, 1, 0],
+            zero,
+            0.61,
+          )
+      }
+    }
+  }
+  if (d.mutation === 'Twin tails') {
+    const start = spine[5]
+    const end: V = [tail[0] - 0.49, Math.max(0.84, tail[1] * 0.53), tail[2] + 1.79]
+    const fork: V[] = [
+      start,
+      plus(start, [0.23, 0.034, 0.88]),
+      [end[0] - 1.12, 0.36, end[2] - 0.57],
+      [end[0] - 0.52, 0.32, end[2] + 0.035],
+      end,
+    ]
+    body.tube(
+      fork,
+      [radii[5] * 0.8, 0.292, 0.225, 0.161, 0.102],
+      (u, v) => grad([dark, skin, light], v).multiplyScalar(0.86 + 0.14 * Math.cos(v * 68 + u * 7)),
+      1,
+      [0, 0, 1],
+      'hide',
+      20,
+      50,
+    )
+    const path = new T.CatmullRomCurve3(
+      fork.map((p) => new T.Vector3(...p)),
+      false,
+      'catmullrom',
+      0.46,
+    )
+    for (let i = 1; i < 9; i++) {
+      const a = path.getPoint(i * 0.11).toArray()
+      body.blade(
+        a,
+        plus(a, [0.185, 0.52 - i * 0.036, 0.044]),
+        0.099,
+        [ink, light, white],
+        [0, 0, 1],
+        zero,
+        0.58,
+        'facet',
+      )
+    }
+    body.oval(end, [0.148, 0.153, 0.151], gold, zero, 'gold', 10)
+    for (let i = -2; i <= 2; i++)
+      body.blade(end, plus(end, [0.42 + i * 0.22, 0.82 - 0.18 * i, 0.43]), 0.149, [skin, accent, white])
+  }
+  if (d.mutation === 'Solar halo') {
+    for (const r of [1.14, 1.256]) halo.add(new T.TorusGeometry(r, 0.022, 7, 80), gold, 'light')
+    for (let j = 0; j < 24; j++) {
+      const a = (j * PI) / 12
+      const Q = (r: number): V => [r * cos(a), r * sin(a), 0]
+      halo.blade(
+        Q(1.09),
+        Q(j % 3 ? 1.39 : 1.736),
+        0.088,
+        [gold, white, gold],
+        [0, 0, 1],
+        zero,
+        0.44,
+        'gold',
+      )
+      halo.oval(Q(1.2), [0.048, 0.05, 0.057], white, zero, 'light', 8)
+    }
+  }
+  if (d.mutation === 'Seraph wings')
+    for (const s of sides)
+      for (let j = 0; j < 2; j++) {
+        const a: V = [f.socket[0] + j * 0.38, f.socket[1], s * f.socket[2]]
+        for (let i = 0; i < 10; i++) {
+          const b = plus(a, [
+            0.44 + i * 0.251,
+            3.32 - i * 0.125 - j * 2.45,
+            s * (1.11 + i * 0.17 + j * 0.91),
+          ])
+          body.blade(a, b, 0.259, [skin, light, white, gold], [-0.66, 0, s], [0, 0.33, 0], 0.31)
+        }
+      }
+  for (let i = 1; i < Math.min(spine.length - 1, level(d)); i++)
+    for (const s of sides) {
+      const r = radii[i],
+        a = plus(spine[i], [0, r * 0.54, s * r * 0.59])
+      body.blade(
+        a,
+        plus(a, [0.529, 0.19 + 0.071 * Math.log(level(d)), s * 0.395]),
+        0.191,
+        [ink, gold, light],
+        [0, 1, s],
+        zero,
+        0.66,
+        'gold',
+      )
+    }
+  if (level(d) >= 5) {
+    const n = Math.min(level(d) - 3, 6)
+    for (let j = 0; j < n; j++) {
+      const a = plus(tail, [0.026, 0.09, j * 0.018])
+      const tip = plus(a, [0.81 + 0.32 * sin(j * 1.44), 0.42 + j * 0.244, (j % 2 ? 1 : -1) * 0.47])
+      body.tube(
+        [a, plus(a, [0.536, 0.32, 0.062 * j]), plus(tip, [-0.24, -0.28, -0.08]), tip],
+        [0.047, 0.089, 0.049, 0],
+        [gold, skin, accent, belly],
+        0.61,
+        [0, 0, 1],
+        'gold',
+      )
+    }
+  }
+  const bob = floating.finish(materials),
+    mallet = hammer.finish(materials),
+    disk = halo.finish(materials),
+    nails = claws.finish(materials)
+  root.add(bob, mallet, disk, nails)
+  mallet.position.set(...tail)
+  disk.position.set(f.hx + 0.57, f.hy + 0.78, -0.55)
+  disk.rotation.y = -0.56
+  return (t: number) => {
+    mallet.rotation.x = 0.62 * sin(t * 1.72)
+    mallet.rotation.z = -0.32 + 0.32 * cos(t * 1.72)
+    bob.position.y = 0.13 * sin(t * 1.47)
+    disk.rotation.z = t * 0.24
+    nails.position.x = 0.147 * (1 - cos(1.79 * t))
+  }
+}

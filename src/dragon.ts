@@ -1,15 +1,24 @@
+import { coat, headTraits, features, lacewings } from './species.ts'
 import { elemental, mantle, infuseWing } from './elements.ts'
 import { anatomy, skull } from './anatomy.ts'
 import * as T from 'three'
 import { Part, grad, plus, times, lerp, type V, type Materials, type Tint } from './mesh.ts'
-import { random, swatches, type DNA } from './dna.ts'
+import { growth, level, random, swatches, type DNA } from './dna.ts'
 
 const { sin, cos, PI } = Math
 const sides = [-1, 1]
 const hex = (s: string) => new T.Color('#' + s)
 const mix = (a: T.Color, b: T.Color, t: number) => a.clone().lerp(b, t)
 function style(d: DNA) {
-  const [dark, skin, light, belly, accent, iris, ink] = swatches[d.element].map((s) =>
+  const coat =
+    d.body === 10 && d.element === 2
+      ? ['373849', '797782', 'b1afad', 'ede0c9', '948379', 'ff9926', '212331']
+      : d.body === 11 && d.element === 4
+        ? ['154975', '2d8cc1', '73bcdf', 'fff1d9', '92ccec', '2acbfc', '143558']
+        : d.body === 12 && d.element === 1
+          ? ['6c3317', 'b9722e', 'eab45d', 'fff0cd', 'e1a74f', 'ffae21', '43211c']
+          : swatches[d.element]
+  const [dark, skin, light, belly, accent, iris, ink] = coat.map((s) =>
     hex(s).offsetHSL(d.hue / 360, 0, 0),
   )
   const gold = hex('ffbd54'),
@@ -46,18 +55,24 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   const h = new Part(),
     blink = new Part(),
     rng = random(d.seed + 29)
+  const baby = level(d) === 1,
+    soft = baby && d.body >= 10
   const long = d.face === 3,
     beak = d.face === 1,
     cat = d.face === 2,
     raptor = (d.body === 1 && !cat) || beak,
-    M = d.horns / 100
-  const brow = raptor ? 0.14 : long ? 0.03 : 0,
+    M = (d.horns / 100) * (baby ? 0.77 : 1 + 0.145 * Math.log(level(d)))
+  const brow = soft ? -0.045 : raptor ? 0.14 : long ? 0.03 : 0,
     nose = long ? 1.17 : raptor ? 1.05 : 0.93
   const fork = 0.84 + rng() * 0.39,
     sweep = rng() * 0.29
   skull(h, d, c, nose, preview)
+  coat(h, d, true, preview)
+  headTraits(h, d, c)
   // Scooped lower jaw, dark lip and a soft muzzle.
-  if (beak) {
+  if (d.body === 7 && !beak && !cat) {
+    h.oval([-0.89, -0.19, 0], [0.75, 0.285, 0.72], [dark, light])
+  } else if (beak) {
     h.tube(
       [
         [-0.344, -0.24, 0],
@@ -78,7 +93,14 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   } else if (cat) {
     h.oval([-0.644, -0.39, 0], [0.438, 0.26, 0.507], belly)
     for (const s of sides)
-      h.oval([-0.791, -0.246, s * 0.198], [0.373, 0.258, 0.334], [belly, white], [0, 0, 0], 'satin', 30)
+      h.oval(
+        [-0.791, -0.246, s * 0.198],
+        soft ? [0.343, 0.232, 0.314] : [0.373, 0.258, 0.334],
+        soft ? [belly, light] : [belly, white],
+        [0, 0, 0],
+        'satin',
+        30,
+      )
     h.oval([-1.135, -0.113, 0], [0.092, 0.084, 0.148], ink, [0, 0, -0.39], 'gloss', 20)
     h.tube(
       [
@@ -103,7 +125,13 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   for (const s of sides) {
     const P = (x: number, y: number, z: number): V => [x, y, s * z]
 
-    if (cat) {
+    if (cat && soft) {
+      h.tube(
+        [P(-1.112, -0.262, 0), P(-1.082, -0.34, 0.2), P(-0.985, -0.309, 0.44)],
+        [0.011, 0.015, 0.002],
+        ink,
+      )
+    } else if (cat) {
       for (let i = 0; i < 3; i++) {
         const a = P(-1.018, -0.256 - 0.052 * i, 0.407)
         h.tube(
@@ -169,66 +197,121 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         )
     }
     // Glossy, nested iris with a permanent specular catchlight for small previews.
-    const eye = P(-0.59, 0.071, 0.618)
+    const eye = soft ? P(-0.65, 0.022, 0.566) : P(-0.59, 0.071, 0.618)
     const E = (x: number, y: number, z: number) => plus(eye, P(x, y, z))
     const lens = (p: V, r: V, t: Tint) => blink.oval(p, r, t, [0, -s * 0.76, -0.05], 'gloss', 30)
-    lens(eye, [0.302, 0.344 - brow * 0.35, 0.153], ink)
-    lens(
-      E(-0.048, 0.001, 0.047),
-      [0.257, 0.297 - brow * 0.34, 0.128],
-      [iris, iris, mix(iris, ink, 0.26), ink],
-    )
-    lens(
-      E(-0.096, 0.034, 0.072),
-      [long ? 0.107 : raptor ? 0.147 : 0.195, 0.251 - brow * 0.3, 0.108],
-      black,
-    )
-    blink.oval(E(-0.186, 0.142, 0.071), [0.071, 0.072, 0.07], white, [0, 0, 0], 'light', 16)
-    blink.oval(E(-0.12, -0.084, 0.152), [0.028, 0.028, 0.029], white, [0, 0, 0], 'light', 12)
-    h.tube(
-      [
-        P(-0.86, 0.294 - brow, 0.325),
-        P(-0.67, 0.404 - brow, 0.516),
-        P(-0.46, 0.448 - brow * 0.35, 0.707),
-        P(-0.18, 0.421, 0.815),
-        P(0.06, 0.465, 0.87),
-      ],
-      [0.025, 0.094, 0.108, 0.074, 0],
-      [skin, light, light],
-      1,
-      [0, 0, 1],
-    )
-    for (let i = 0; i < 4; i++) {
-      const r = i === 1 ? 0.062 : 0.037
-      h.oval(
-        P(
-          -0.457 + 0.136 * i,
-          -0.241 + 0.08 * (i % 2),
-          0.886 + (i === 1 ? 0.029 : i === 2 ? 0.017 : -0.002),
-        ),
-        [r, r * 0.77, r * 0.55],
-        i === 1 ? accent : belly,
+    if (d.body === 5) {
+      blink.oval(eye, [0.412, 0.439, 0.314], [ink, iris, ink], [0, -s * 0.76, 0], 'facet', 13)
+      for (let j = -3; j <= 3; j++)
+        for (let k = -3; k <= 3; k++) {
+          if (j * j + k * k > 10) continue
+          const a = 0.34 * j,
+            b = k * 0.365 + 0.14 * (j % 2)
+          blink.oval(
+            E(
+              -0.236 * cos(a) * cos(b) + 0.266 * sin(a),
+              0.419 * sin(b),
+              0.23 * cos(a) * cos(b) + 0.269 * sin(a),
+            ),
+            [0.066, 0.068, 0.062],
+            j % 2 ? [ink, iris] : [dark, accent],
+            [0, 0, 0],
+            'facet',
+            6,
+          )
+        }
+    } else {
+      lens(eye, [0.302, 0.344 - brow * 0.35, 0.153], ink)
+      if (soft) {
+        blink.oval(
+          E(-0.051, 0, 0.052),
+          [0.269, 0.301, 0.132],
+          (u, v) => {
+            const streak = 0.88 + 0.093 * sin(140 * v + 81 * u) + 0.045 * sin(386 * u)
+            return grad([ink, iris, iris, dark, ink], v).multiplyScalar(streak)
+          },
+          [0, -s * 0.76, -0.05],
+          'gloss',
+          56,
+        )
+      } else
+        lens(
+          E(-0.048, 0.001, 0.047),
+          [0.257, 0.297 - brow * 0.34, 0.128],
+          [iris, iris, mix(iris, ink, 0.26), ink],
+        )
+      lens(
+        E(-0.096, 0.034, 0.072),
+        [
+          baby ? 0.146 : long ? 0.107 : raptor ? 0.147 : 0.195,
+          baby ? 0.181 : 0.251 - brow * 0.3,
+          0.108,
+        ],
+        black,
+      )
+      blink.oval(
+        E(-0.186, 0.142, 0.071),
+        soft ? [0.044, 0.044, 0.044] : [0.071, 0.072, 0.07],
+        white,
         [0, 0, 0],
-        'satin',
-        14,
+        'light',
+        16,
       )
+      blink.oval(E(-0.12, -0.084, 0.152), [0.028, 0.028, 0.029], white, [0, 0, 0], 'light', 12)
     }
+    if (soft) {
+      h.tube(
+        [P(-0.88, 0.173, 0.39), P(-0.706, 0.363, 0.511), P(-0.45, 0.402, 0.715), P(-0.187, 0.28, 0.85)],
+        [0.024, 0.047, 0.062, 0.016],
+        [skin, light, skin],
+      )
+    } else
+      h.tube(
+        [
+          P(-0.86, 0.294 - brow, 0.325),
+          P(-0.67, 0.404 - brow, 0.516),
+          P(-0.46, 0.448 - brow * 0.35, 0.707),
+          P(-0.18, 0.421, 0.815),
+          P(0.06, 0.465, 0.87),
+        ],
+        [0.025, 0.094, 0.108, 0.074, 0],
+        [skin, light, light],
+        1,
+        [0, 0, 1],
+      )
+    if (!soft)
+      for (let i = 0; i < 4; i++) {
+        const r = i === 1 ? 0.062 : 0.037
+        h.oval(
+          P(
+            -0.457 + 0.136 * i,
+            -0.241 + 0.08 * (i % 2),
+            0.886 + (i === 1 ? 0.029 : i === 2 ? 0.017 : -0.002),
+          ),
+          [r, r * 0.77, r * 0.55],
+          i === 1 ? accent : belly,
+          [0, 0, 0],
+          'satin',
+          14,
+        )
+      }
     // Swallow-shaped cheek fringe
-    for (let j = 0; j < 3; j++) {
-      h.blade(
-        P(0.026, 0.135 - j * 0.165, 0.736),
-        P(
-          (beak ? 1.421 : 1.04) - j * 0.102,
-          0.26 - j * (long ? 0.518 : 0.344),
-          (cat ? 1.13 : 0.96) - j * 0.046,
-        ),
-        0.203 - j * 0.023,
-        [skin, light, beak ? gold : cat ? belly : j === 0 ? belly : light],
-        P(-0.23, 0, 1),
-        P(0, -0.075, 0.085),
-        0.52,
-      )
-    }
+    if (!soft)
+      for (let j = 0; j < 3; j++) {
+        h.blade(
+          P(0.026, 0.135 - j * 0.165, 0.736),
+          P(
+            (beak ? 1.421 : 1.04) - j * 0.102,
+            0.26 - j * (long ? 0.518 : 0.344),
+            (cat ? 1.13 : 0.96) - j * 0.046,
+          ),
+          0.203 - j * 0.023,
+          [skin, light, beak ? gold : cat ? belly : j === 0 ? belly : light],
+          P(-0.23, 0, 1),
+          P(0, -0.075, 0.085),
+          0.52,
+        )
+      }
     if (long) {
       h.blade(
         P(-0.58, -0.559, 0.134),
@@ -254,7 +337,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         'gold',
       )
     }
-    if (d.crown !== 3) {
+    if (d.crown !== 3 && (!soft || d.crown === 5)) {
       const ear = P(cat ? 0.54 : 0.85, d.crown === 5 ? 1.65 : cat ? 1.15 : 0.7, 1.16)
       h.blade(
         P(0.04, 0.15, 0.62),
@@ -357,6 +440,20 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         }
         break
       case 4:
+        if (soft) {
+          const hornColor =
+            d.body === 11
+              ? [dark, skin, light]
+              : d.body === 10
+                ? [dark, ink, dark]
+                : [dark, gold, belly]
+          horn(
+            [C(0, 0, 0), C(0.42, 0.278, 0.18), C(0.904, 0.571, 0.31), C(1.12, 0.984, 0.43)],
+            [0.362, 0.254, 0.138, 0],
+            hornColor,
+          )
+          break
+        }
         horn(
           [C(0, 0, 0), C(0.37, 0.315, 0.145), C(0.91, 0.57, 0.18), C(1.225, 1.04, 0.113)],
           [0.237, 0.185, 0.113, 0],
@@ -376,20 +473,22 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         )
     }
   }
-  mantle(h, d, c)
-  // Forehead gem and layered crest
-  for (let j = 0; j < 3; j++)
-    h.blade(
-      [-0.52 + j * 0.268, 0.58 + j * 0.015, 0],
-      [0.145 + j * 0.37, 1.047 + 0.072 * j, 0],
-      0.177,
-      [skin, light, j === 2 ? accent : belly],
-      [0, 1, 0],
-      [0, 0.103, 0],
-      0.63,
-    )
-  h.oval([-0.796, 0.381, 0], [0.064, 0.154, 0.112], gold, [0, 0, -0.53], 'gold', 8)
-  h.oval([-0.841, 0.414, 0], [0.038, 0.088, 0.069], accent, [0, 0, -0.53], 'gloss', 10)
+  if (!soft && d.body !== 5) {
+    mantle(h, d, c)
+    // Forehead gem and layered crest
+    for (let j = 0; j < 3; j++)
+      h.blade(
+        [-0.52 + j * 0.268, 0.58 + j * 0.015, 0],
+        [0.145 + j * 0.37, 1.047 + 0.072 * j, 0],
+        0.177,
+        [skin, light, j === 2 ? accent : belly],
+        [0, 1, 0],
+        [0, 0.103, 0],
+        0.63,
+      )
+    h.oval([-0.796, 0.381, 0], [0.064, 0.154, 0.112], gold, [0, 0, -0.53], 'gold', 8)
+    h.oval([-0.841, 0.414, 0], [0.038, 0.088, 0.069], accent, [0, 0, -0.53], 'gloss', 10)
+  }
   const head = h.finish(materials),
     eyes = blink.finish(materials)
   head.add(eyes)
@@ -438,7 +537,8 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
       'satin',
     )
   }
-  if (d.wings === 1) {
+  if (d.wings === 6) lacewings(p, c, s)
+  else if (d.wings === 1) {
     const tip = W(1.986, 1.924 * span, 1.69)
     const ribs = [
       tip,
@@ -585,16 +685,85 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
       )
     }
   }
-  infuseWing(p, d, c, s, wrist, edgeTips)
+  if (level(d) > 1 || d.body < 10) infuseWing(p, d, c, s, wrist, edgeTips)
+  if (level(d) >= 3 && edgeTips.length) {
+    // The wrist sprouts a hooked spur, a fan of coverts and finally
+    // long outer flight feathers. Everything follows the wing beat.
+    const maturity = Math.log2(level(d) / 2)
+    const hook = plus(wrist, W(0.27, 0.32 + 0.3 * maturity, 0.29))
+    p.tube(
+      [arm, wrist, plus(wrist, W(0.017, 0.31, 0.16)), hook],
+      [0.117, 0.178, 0.125, 0],
+      [dark, gold, belly, gold],
+      1,
+      N,
+      'gold',
+    )
+    p.oval(plus(wrist, W(-0.047, 0.033, 0.169)), [0.111, 0.148, 0.09], accent, [0, 0, -0.29], 'gloss')
+    for (let i = 0; i < Math.min(10, level(d)); i++) {
+      const a = lerp(arm, base, i / 10)
+      const b = plus(a, W(0.679 + 0.14 * maturity, 0.581 - i * 0.1, 0.742))
+      p.blade(a, b, 0.125, [ink, skin, light, gold], N, W(-0.09, 0, 0.21), 0.53, 'gold')
+    }
+    if (level(d) >= 6) {
+      const tip = edgeTips[0]
+      for (let j = 0; j < 3; j++) {
+        const end = plus(tip, W(0.62 - j * 0.32, 0.92 - 0.25 * j, 0.29 - 0.06 * j))
+        p.blade(
+          lerp(wrist, tip, 0.43 - j * 0.143),
+          end,
+          0.145,
+          [ink, skin, accent, gold, belly],
+          N,
+          W(0.06, -0.18, 0.14),
+          0.56,
+        )
+      }
+    }
+  }
   const g = p.finish(materials)
   const k = (d.span / 100) * (d.body === 1 ? 1.13 : d.body === 2 ? 0.77 : 1)
-  g.scale.setScalar(k)
+  g.scale.setScalar(
+    k *
+      (level(d) === 1 && d.body >= 10 ? (d.body === 11 ? 0.671 : 0.82) : 1) *
+      (d.body === 3 ? 0.49 : 1) *
+      (1 + 0.097 * Math.log(level(d))),
+  )
   return g
 }
 
 function tailTip(p: Part, d: DNA, c: Style, o: V) {
   const { dark, skin, light, belly, accent, gold, ink } = c
   const P = (x: number, y: number, z: number): V => plus(o, [x, y, z])
+  if (level(d) === 1 && d.body >= 10) {
+    if (d.tail === 0) {
+      const wolf = d.body === 10
+      for (let i = 0; i < 38; i++) {
+        const a = i * 2.4,
+          r = Math.sqrt(i / 38)
+        p.blade(
+          P(-0.29, -0.32, 0),
+          P(0.49 + 0.45 * r * cos(a), wolf ? 0.86 - 0.42 * r : 0.34 - 0.58 * r, 0.51 * r * sin(a)),
+          wolf ? 0.151 : 0.146,
+          [dark, skin, light, belly],
+          [0, 0, 1],
+          [0.14, -0.11, 0.19 * r * sin(a)],
+          0.61,
+        )
+      }
+      return
+    }
+    if (d.tail === 2) {
+      for (const s of sides)
+        p.tube(
+          [P(-0.1, -0.23, 0), o, P(0.07 + 0.285 * s, 0.37, 0.03), P(0.16 + 0.627 * s, 0.71, 0.06)],
+          [0.095, 0.117, 0.122, 0],
+          [skin, skin, light],
+          0.53,
+        )
+      return
+    }
+  }
   p.oval(o, [0.151, 0.135, 0.148], gold, [0, 0, 0], 'gold')
   for (let i = -2; i <= 2; i++) {
     const a = i * 0.49,
@@ -662,11 +831,16 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   const wyvern = d.body === 1
   const body = new Part(),
     root = new T.Group()
-  const { hx, hy, spine, radii, headSize, socket } = anatomy(d, body, c, preview)
+  const frame = anatomy(d, body, c, preview)
+  const { hx, hy, spine, radii, headSize, socket } = frame
+  coat(body, d, false, preview)
+  const advance = features(body, d, c, frame, materials, root)
+  root.scale.setScalar(0.86 * growth(d))
   const fx = elemental(d, c, materials, spine, radii, hy, hx, headSize)
   root.add(fx.group)
+  fx.group.visible = level(d) > 1 || d.body < 10
   const secondary = d.echo === undefined ? c : style({ ...d, element: d.echo, hue: 0, echo: undefined })
-  tailTip(body, d, secondary, spine.at(-1)!)
+  if (d.tail !== 6) tailTip(body, d, secondary, spine.at(-1)!)
   const { head, eyes } = face(d, c, materials, preview)
   head.position.set(hx, hy, 0)
   head.scale.setScalar(headSize)
@@ -697,16 +871,22 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
       g.scale.z *= 1.125
       g.scale.y *= 1.084
     }
+    if (level(d) === 1 && d.body >= 10) {
+      g.position.x += 0.276
+      g.position.y += 0.134
+      g.scale.y *= d.body === 12 ? 1.32 : 1.21
+    }
     return g
   })
   root.add(body.finish(materials), head, ...wings)
   function pose(t: number) {
+    advance(t)
     fx.tick(t)
     const b = sin(t * 1.83)
     head.position.y = hy + b * 0.032
     head.rotation.set(
       0.032 * sin(t * 0.86),
-      (wyvern ? 0.294 : 0.412) + 0.071 * sin(t * 0.763),
+      (level(d) === 1 && d.body >= 10 ? 0.528 : wyvern ? 0.294 : 0.412) + 0.071 * sin(t * 0.763),
       0.021 * b - 0.031,
     )
     const closed = Math.min(1, Math.max(0, (cos((t - 2.2) * 1.571) - 0.983) * 61))

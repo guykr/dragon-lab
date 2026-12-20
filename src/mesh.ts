@@ -18,6 +18,15 @@ export function finishes() {
     new T.MeshStandardMaterial({ vertexColors: true, roughness, metalness, side: T.DoubleSide })
   return {
     stone: make(1),
+    glass: new T.MeshPhysicalMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+      transparent: true,
+      opacity: 0.57,
+      depthWrite: false,
+      roughness: 0.2,
+      iridescence: 1,
+    }),
     hide: scaledHide(),
     satin: make(0.59),
     gloss: make(0.22),

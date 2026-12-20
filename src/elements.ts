@@ -318,7 +318,8 @@ export function elemental(
     p.oval(top, [0.117, 0.264, 0.122], c.white, [0, 0, 0], 'facet', 6)
     point(top, 1.31, c.iris)
   }
-  if (tailElement === 1) flame(tail, 1.343, 0.22)
+  if (d.tail === 6) point(plus(tail, [0.24, 0.63, 0]), 1.19, c.light, 0.59)
+  else if (tailElement === 1) flame(tail, 1.343, 0.22)
   else if (tailElement === 0) {
     for (const sign of [-1, 1]) {
       const end = plus(tail, [sign * 0.482, 0.516, 0.153])
@@ -369,6 +370,7 @@ export function elemental(
     }
   }
   for (let i = 2; i < spine.length - 1; i++) {
+    if (d.body === 4 || (d.body >= 3 && d.body <= 9 && i < 6)) continue
     if (d.body === 2 && i >= 8 && i < 11) continue
     const a = spine[i],
       r = radii[i],

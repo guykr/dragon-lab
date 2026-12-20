@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { starters, generate, valid, traits } from '../src/dna.ts'
+import { hatchlings, specimens, mutations, starters, generate, valid, traits } from '../src/dna.ts'
 import { dragon } from '../src/dragon.ts'
 import { finishes, dispose } from '../src/mesh.ts'
 import { Box3 } from 'three'
@@ -32,7 +32,7 @@ test('starter and extreme forms stay finite and within the stage budget', () => 
       horns: 200 - k,
     })
   }
-  for (const dna of [...starters, ...variants]) {
+  for (const dna of [...starters, ...hatchlings, ...specimens, ...variants]) {
     const { root, pose } = dragon(dna, materials)
     pose(2.2)
     let calls = 0,
@@ -50,5 +50,26 @@ test('starter and extreme forms stay finite and within the stage budget', () => 
     assert.ok(box.min.y > -0.6 && box.max.y < 8)
     assert.ok(calls < 28 && faces < 200000)
     dispose(root)
+  }
+})
+
+test('rare meshes stay finite on every atlas body, with growth on the actual model', () => {
+  const materials = finishes()
+  for (const [i, d] of [...hatchlings, ...specimens].entries()) {
+    let prior = 0
+    for (const generation of [0, 1, 2, 3, 9]) {
+      const dna = {
+        ...d,
+        generation,
+        mutation: generation >= 3 ? mutations[(i + generation) % 3] : undefined,
+      }
+      const { root, pose } = dragon(dna, materials, true)
+      assert.ok(root.scale.x > prior)
+      prior = root.scale.x
+      pose(1.4)
+      const box = new Box3().setFromObject(root, true)
+      assert.ok([...box.min.toArray(), ...box.max.toArray()].every(Number.isFinite))
+      dispose(root)
+    }
   }
 })

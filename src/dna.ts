@@ -11,6 +11,9 @@ export const traits = {
     'Leviathan',
     'Caldera',
     'Elderwood',
+    'Wolfkin',
+    'Skipper',
+    'Gryphon',
   ],
   element: ['Bloom', 'Ember', 'Frost', 'Storm', 'Tide'],
   face: ['Classic', 'Griffin', 'Lynx', 'Eastern'],
@@ -49,7 +52,7 @@ export const random = (seed: number) => () => {
   return seed / 4294967296
 }
 export function generate(seed: number): DNA {
-  const rand = random(seed),
+  const rand = random(Math.imul(seed, 2654435761)),
     pick = (n: number) => Math.floor(rand() * n)
   const body = pick(traits.body.length)
   return {
@@ -131,6 +134,25 @@ export const specimens: DNA[] = [
   span,
   horns,
 }))
+export const hatchlings: DNA[] = [
+  [91441, 2, 2, 4, 1, 0, 0, 0, 84],
+  [19255, 4, 0, 4, 1, 2, 2, 0, 78],
+  [36412, 1, 1, 4, 0, 0, 2, 0, 103],
+].map(([seed, element, face, crown, wings, tail, build, hue, span], i) => ({
+  seed,
+  element,
+  face,
+  crown,
+  wings,
+  tail,
+  build,
+  hue,
+  span,
+  body: i + 10,
+  pattern: 3,
+  horns: 92,
+  size: 100,
+}))
 const prefixes = [
   'Briar Fern Thistle Clover Moss Willow Sage',
   'Cinder Ash Pyre Flint Blaze Flare Soot',
@@ -156,6 +178,7 @@ const endings = [
   'light',
 ]
 export function name(d: DNA) {
+  if (hatchlings[d.body - 10]?.seed === d.seed) return ['Ashling', 'Skipper', 'Aurelia'][d.body - 10]
   if (specimens[d.body - 3]?.seed === d.seed) return traits.body[d.body]
   const n = d.seed ^ 21348
   return (
