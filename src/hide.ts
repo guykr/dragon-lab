@@ -205,15 +205,52 @@ export function membrane() {
 
 // Both the long flight feathers and the short coat use longitudinal UVs.
 // A raised rachis divides each vane. Individual barbs leave tapered gaps.
-export function fibers(feather: boolean) {
-  const mat = new T.MeshStandardMaterial({
-    vertexColors: true,
-    side: T.DoubleSide,
-    roughness: feather ? 0.68 : 0.86,
-  })
-  mat.customProgramCacheKey = () => (feather ? 'plume' : 'pelt')
+export function fibers(feather: boolean, physical = false) {
+  const mat = physical
+    ? new T.MeshPhysicalMaterial({
+        vertexColors: true,
+        side: T.DoubleSide,
+        roughness: 0.5,
+        sheen: 0.29,
+        sheenColor: 0xffeddb,
+        sheenRoughness: 0.57,
+        anisotropy: 0.64,
+        anisotropyRotation: Math.PI / 2,
+      })
+    : new T.MeshStandardMaterial({
+        vertexColors: true,
+        side: T.DoubleSide,
+        roughness: feather ? 0.68 : 0.86,
+      })
+  mat.customProgramCacheKey = () => (physical ? 'vane' : feather ? 'plume' : 'pelt')
   mat.onBeforeCompile = (shader) => {
     const varying = 'varying vec2 strand;\n'
+    if (physical)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_physical_fragment>',
+        `
+      #include <lights_physical_fragment>
+      material.sheenColor*=sqrt(diffuseColor.rgb)*(.48+.52*s);
+      material.roughness=clamp(material.roughness+.08*ridge*fine-.18*shaft,.24,.84);
+      material.anisotropy*=1.-loose;
+      // The guide fibers have constant U, so their UV tangent is zero.
+      // Reconstruct a stable frame for them and for edge-on vanes.
+      if(dot(material.anisotropyT,material.anisotropyT)<.01){
+        vec3 up=abs(normal.y)>.93?vec3(1.,0.,0.):vec3(0.,1.,0.);
+        material.anisotropyT=normalize(cross(up,normal));
+        material.anisotropyB=cross(normal,material.anisotropyT);
+      }
+    `,
+      )
+    if (physical)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      // Bound grazing glints on the thin edges before accumulating HDR samples.
+      outgoingLight=min(outgoingLight, 1.52*sqrt(max(vec3(.01),diffuseColor.rgb))+.059);
+      #include <opaque_fragment>
+    `,
+      )
     shader.vertexShader =
       varying +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n strand=uv;')
@@ -234,11 +271,15 @@ export function fibers(feather: boolean) {
       float loose=step(1.5,strand.x);
       float x=strand.x*(1.-loose), s=abs(x), t=strand.y;
       float phase=${feather ? '(t-.135*s-.126*s*s+.023*x+.011*sin(16.*t+3.*x))*35.' : '(x+.128*sin(t*4.4+1.5*x)+.032*sin(12.*t+3.*x))*6.'};
+      // Keep the broad splits in the vane while resolving finer, irregular
+      // barbs on the long primaries in the high-fidelity material.
+      float coarse=phase;
+      ${physical ? `phase=phase*2.79+.24*sin(2.36*phase+3.*x)+.17*sin(phase*4.1-1.62*x);` : ''}
       float pitch=fwidth(phase);
       float fine=(1.-smoothstep(.24,1.13,pitch))*(1.-loose);
       float slot=floor(phase);
       float noise=fiberNoise(slot+41.);
-      float vane=fiberNoise(floor(phase*.38+11.));
+      float vane=fiberNoise(floor(coarse*.38+11.));
       float ridge=sin(6.283185*phase);
       float shaft=(1.-smoothstep(.011,.047+.69*fwidth(x),s))*(1.-smoothstep(.54,.96,t))*(1.-loose);
       ${
