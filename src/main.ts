@@ -677,6 +677,8 @@ gallery('lineup', batch)
 if (location.hash === '#combine') el('combine').click()
 if (location.hash === '#atlas') el('atlas').click()
 
+if (location.hash === '#hatchlings') el('light').click()
+
 if (location.hash === '#adult' || studyIndex >= 0) {
   ages.value = '8'
   update()

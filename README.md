@@ -4,6 +4,7 @@ A local Three.js studio for exploring procedural creature designs. Open `dist/in
 
 ## Explore
 
+- Open `#hatchlings` for the light studio. The first three thumbnails select level 1 Ashling, Skipper and Aurelia.
 - Drag to orbit and scroll or pinch to zoom. Use the sun button for a light studio with contact shadows. Use the magnifying glass for a face close-up. It follows the selected dragon as you change ages or choose a sibling. Open `#portrait` directly for a close-up in the light studio. The other three buttons toggle auto rotation, reset the camera to the whole dragon and switch to silhouette mode.
 - Open Dragon atlas (`#atlas`) for Ashling, Skipper and Aurelia plus seven other level 1 specimens. All ten are available in the parent picker. The Body menu also includes the original Drake, Wyvern and Wyrm.
 - Choose one of six specimens, open Gallery to compare twelve or roll a new batch. Generate dragon adds an individual to the front of the tray.
@@ -52,7 +53,7 @@ npm run build
 
 The dev server uses http://127.0.0.1:5188. Run `npm run capture`, `node test/combine.js`, `node test/evolution.js` and `node test/maturity.js` with the server active and Google Chrome installed to run the browser smoke test and generate ignored desktop, phone, gallery and orbit captures in `previews/`. On macOS the offline test can also run from the project root with `LAB_URL="file://$PWD/dist/index.html" npm run capture`.
 
-Run `node test/expression.js` with the Vite server active to capture portraits, side profiles, three timed expressions per adult and exact blink frames using the live generator and studio lights.
+Run `node test/hatchlings.js` with the Vite server active for three views of the level 1 trio. Run `node test/expression.js` with the Vite server active to capture portraits, side profiles, three timed expressions per adult and exact blink frames using the live generator and studio lights.
 
 ## Generator
 

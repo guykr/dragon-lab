@@ -156,8 +156,8 @@ function dust() {
 }
 // A low-frequency contact shadow supplements the narrow directional shadow.
 // Sample the actual model because stance and foot count vary by age and species.
-function contactShadow() {
-  const size = 128,
+export function contactShadow() {
+  const size = 256,
     width = 18
   const pixels = new Uint8Array(size * size * 4)
   const map = new T.DataTexture(pixels, size, size)
@@ -180,8 +180,8 @@ function contactShadow() {
         if (point.y > 2.1) continue
         const cx = size * (0.5 + point.x / width),
           cy = size * (0.5 - point.z / width)
-        const r = ((0.31 + 0.51 * Math.max(0, point.y)) * size) / width
-        const density = 0.004 / (0.22 + Math.max(0, point.y)) ** 3
+        const r = ((0.177 + 0.41 * Math.max(0, point.y)) * size) / width
+        const density = 0.00171 / (0.225 + Math.max(0, point.y)) ** 3
         for (let i = Math.max(0, Math.floor(cx - r)); i <= Math.min(size - 1, cx + r); i++)
           for (let j = Math.max(0, Math.floor(cy - r)); j <= Math.min(size - 1, cy + r); j++)
             weights[i + size * j] +=
@@ -192,7 +192,7 @@ function contactShadow() {
       pixels[i * 4] = 32
       pixels[i * 4 + 1] = 22
       pixels[i * 4 + 2] = 28
-      pixels[i * 4 + 3] = Math.round(136 * (1 - Math.exp(-weights[i])))
+      pixels[i * 4 + 3] = Math.round(169 * (1 - Math.exp(-weights[i])))
     }
     map.needsUpdate = true
   }

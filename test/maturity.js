@@ -177,6 +177,18 @@ try {
   assert.equal(await page.locator('#age').inputValue(), '8')
   await click('#combine')
   assert.equal(await page.locator('#level').innerText(), 'Level 2')
+  url.hash = 'hatchlings'
+  await page.goto(url.href)
+  await page.reload()
+  await page.waitForFunction(
+    () => document.querySelector('#light')?.getAttribute('aria-pressed') === 'true',
+  )
+  for (let i = 0; i < 3; i++) {
+    await page.locator('#lineup button').nth(i).click()
+    assert.equal(await page.locator('#body').inputValue(), String(10 + i))
+    assert.equal(await page.locator('#level').innerText(), 'Level 1')
+    if (i === 1) await capture('hatchling-studio', 'body')
+  }
   assert.deepEqual(errors, [])
   console.log('Maturity preview and breeding passed')
 } finally {
