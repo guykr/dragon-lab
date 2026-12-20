@@ -81,6 +81,8 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
       // Compress only the bright end of the linear exposure so catchlights
       // and gold retain detail. Convert to sRGB before premultiplying again.
       vec3 rgb=max(vec3(0.),pixel.rgb)*.89/max(pixel.a,.00001);
+      // Increase midtone contrast before the highlight rolloff.
+      rgb*=.84+.19*smoothstep(.025,.48,dot(rgb,vec3(.213,.715,.072)));
       vec3 bright=max(rgb-.62,vec3(0.));
       rgb=min(rgb,vec3(.62))+.38*(1.-exp(-bright/.38));
       gl_FragColor=vec4(rgb,pixel.a);
@@ -118,11 +120,11 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
     view.projectionMatrix.elements[13] += (2 * y) / height
     view.projectionMatrixInverse.copy(view.projectionMatrix).invert()
     const angle = i * 2.399963
-    const radius = 1.22 * Math.sqrt((((i * 7) % samples) + 0.5) / samples)
+    const radius = 1.78 * Math.sqrt((((i * 7) % samples) + 0.5) / samples)
     try {
       detail(true)
       scene.environment = room?.texture ?? null
-      scene.environmentIntensity = 0.148
+      scene.environmentIntensity = 0.127
       key.position.x += Math.cos(angle) * radius
       key.position.z += Math.sin(angle) * radius
       renderer.setRenderTarget(shot)

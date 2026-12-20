@@ -59,16 +59,16 @@ Run `node test/hatchlings.js` with the Vite server active for front, side, rear,
 ## Generator
 
 - `src/dna.ts` defines the trait vocabulary, starter specimens, palettes and deterministic random stream.
-- `src/mesh.ts` builds tapered sweeps using transported frames. It batches the colored geometry by material for each independently posed part.
+- `src/mesh.ts` builds tapered sweeps using transported frames. Flight feathers have a curved shaft and two asymmetric vanes with signed UVs for the barbs. It batches the colored geometry by material for each independently posed part.
 - `src/anatomy.ts` and `src/sculpt.ts` combine the spine, shoulders, limbs and feet into a smooth distance field and extract its surface. The skull uses the same technique. Thumbnails use a coarser grid.
 - `src/limbs.ts` blends knuckles and toes into each starter body and shapes Skipper’s bent forearms. Paw spread and claw length grow with age.
 - `src/eyes.ts` shapes the orbital sockets and curved eyelids in the same local frame as the cornea. Each dragon has seeded glance and blink timing. Prismantis keeps its compound eyes. Reduced motion holds the neutral expression. `src/face.ts` adds nostrils on the generated muzzle or bill, horns and the opening jaws. The head, feet, shoulder positions, spinal curve and wing spread develop at different rates. Age is derived from the existing generation field, so saved dragons use the new shapes automatically.
 - `src/mature.ts` builds upper and lower jaws around a shared lip curve and adds teeth, facial plates, fin membranes and feather fans. The skull, lids and facial plates share the adult scale shader.
-- `src/species.ts` grows short fur or feathers into longer locks around the ruff and breast. It also builds species anatomy, rare features and animated appendages on the sculpted frame.
+- `src/species.ts` grows short fur or feathers into longer locks around the ruff and breast. Nearby hairs converge on shared points projected along the skin. The comb direction turns down at the nape. It also builds species anatomy, rare features and animated appendages on the sculpted frame.
 - `src/occlusion.ts` estimates local ambient occlusion from the assembled dragon in its rest pose. Only full-size models bake this shading into vertex colors. Gallery models omit the bake and loose strands.
 - `src/hide.ts` shades the curved guard hairs, feather shafts and barbs, wing membranes and local-space scales. It approximates light scattering at the muzzle and backlighting through thin surfaces. `src/dragon.ts` assembles the features, pose groups and wing surfaces.
 - `src/elements.ts` builds elemental crests, wing and tail growths, lights, animated flame tongues and lightning. `src/breeding.ts` handles deterministic recombination.
-- `src/fidelity.ts` accumulates a subpixel grid and a distributed key light in linear color. With floating-point color buffers, it also adds a prefiltered room environment. Work buffers are limited to 4.4 million pixels each. `src/groom.ts` expands loose coat guides on the GPU only for these stills. These extra instances are outside the live geometry budget.
+- `src/fidelity.ts` accumulates a subpixel grid and a distributed key light in linear color. With floating-point color buffers, it also adds a prefiltered room environment. Work buffers are limited to 4.4 million pixels each. `src/groom.ts` expands loose coat guides on the GPU only for these stills and computes the highlight along each strand from the studio lights. These extra instances are outside the live geometry budget.
 - `src/stage.ts` frames the meshes with an orthographic camera, lights and shadows. Gallery images are rendered from the same generator in one shared thumbnail renderer.
 - `src/main.ts` manages controls and local saves.
 

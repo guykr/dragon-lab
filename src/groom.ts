@@ -102,7 +102,19 @@ export function strandMaterial() {
       normal*=faceDirection;
       vec3 axis=normalize(fiberTangent);
       float sheen=pow(max(0.,1.-abs(axis.z-.09)),5.);
-      totalEmissiveRadiance+=diffuseColor.rgb*(.041+.21*sheen);
+      // The highlight runs along each strand, and shifts with the key.
+      vec3 scatter=vec3(0.);
+      #if NUM_DIR_LIGHTS > 0
+      for(int i=0;i<NUM_DIR_LIGHTS;i++){
+        vec3 light=directionalLights[i].direction;
+        vec3 halfDir=normalize(light+vec3(0.,0.,1.0001));
+        float longitudinal=dot(halfDir,axis)-.087;
+        float glint=exp(-29.*longitudinal*longitudinal)*max(0.,dot(normal,light));
+        float rim=max(0.,-light.z)*pow(max(0.,1.-abs(normal.z)),2.);
+        scatter+=directionalLights[i].color*(glint*.062+rim*.114*sheen);
+      }
+      #endif
+      totalEmissiveRadiance+=sqrt(diffuseColor.rgb)*scatter+diffuseColor.rgb*(.039+.118*sheen);
     `,
       )
   }

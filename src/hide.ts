@@ -5,7 +5,7 @@ import * as T from 'three'
 export function scaledHide(nap = false, armor = false, pearl = false) {
   const mat = new T.MeshStandardMaterial({
     vertexColors: true,
-    roughness: pearl ? 0.47 : 0.61,
+    roughness: pearl ? 0.399 : nap ? 0.83 : 0.61,
     metalness: 0.034,
   })
   mat.customProgramCacheKey = () => (armor ? 'armor' : nap ? 'nap' : pearl ? 'pearl' : 'scales')
@@ -69,7 +69,7 @@ export function scaledHide(nap = false, armor = false, pearl = false) {
    #include <color_fragment>
    vec3 n=normalize(skinN);
    vec3 texP=skinP+.041*sin(skinP.zxy*5.3);
-   ${pearl ? 'texP*=1.72;' : ''}
+   ${pearl ? 'texP*=1.76; texP+=.006*sin(texP.yzx*29.)+.003*sin(texP.zxy*67.);' : ''}
    float visible=1.-smoothstep(.024,.108,length(fwidth(skinP)));
    float mask=visible*(1.-.58*smoothstep(.3,.95,-n.y));
 
@@ -126,6 +126,17 @@ export function scaledHide(nap = false, armor = false, pearl = false) {
        : `vec2 detail=scute(texP.xy)*weights.z+scute(texP.zy)*weights.x+scute(texP.xz)*weights.y;`
    }
    diffuseColor.rgb*=mix(1.,detail.y,mask);
+   ${
+     pearl
+       ? `
+    // Pearl sheen breaks into many small flecks around the scales.
+    float ripple=hair(texP.xy*7.+texP.z*2.)+.48*hair(texP.zy*29.+texP.x);
+    float fleck=smoothstep(.30,.52,hair(texP.xy*91.+texP.z*5.));
+    diffuseColor.rgb*=1.+mask*(.109*ripple+.197*fleck);
+    detail.x+=.28*fleck+.27*hair(texP.yz*62.+texP.x*5.);
+    `
+       : ''
+   }
    float relief=detail.x*mask*${armor ? '.012' : pearl ? '.0021' : '.005'};
    `
    }
@@ -141,11 +152,19 @@ export function scaledHide(nap = false, armor = false, pearl = false) {
    vec3 slope=ca*dFdx(relief)+cb*dFdy(relief);
    normal=normalize(normal-sign(area)*slope/max(abs(area),.0000001));
    float sheen=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
-   totalEmissiveRadiance+=vec3(.032,.057,.078)*sheen;
+   totalEmissiveRadiance+=${nap ? 'vec3(.012,.009,.008)' : 'vec3(.023,.043,.057)'}*sheen;
+   ${
+     pearl
+       ? `
+   roughnessFactor=clamp(roughnessFactor+.129*ripple+.067*(1.-mask)-.137*fleck,.255,.62);
+   totalEmissiveRadiance+=diffuseColor.rgb*sheen*vec3(.11,.26,.34);
+   `
+       : ''
+   }
    // Warm light diffusion around the nose and jaw. Approximate scattering
    // with a wider diffuse lobe near the terminator and a thin rim.
    float muzzle=smoothstep(.51,1.08,-skinP.x)*(1.-smoothstep(-.15,.25,skinP.y));
-   float scatter=.014+.063*muzzle;
+   float scatter=.011+.048*muzzle;
    #if NUM_DIR_LIGHTS > 0
    for(int i=0;i<NUM_DIR_LIGHTS;i++){
      float nl=dot(normal,directionalLights[i].direction);
@@ -188,22 +207,31 @@ export function membrane() {
           `
      #include <color_fragment>
      float u=web.x,v=web.y;
-     float thin=sin(3.14159*u)*smoothstep(.05,.83,v);
-     float vein=u*5.+.11*sin(v*6.+u*16.)+.018*sin(v*28.+u*11.);
+     float thin=pow(max(0.,sin(3.14159*u)),.72)*smoothstep(.07,.87,v);
+     float grain=fract(52.982*fract(dot(floor(web*vec2(181.,386.)),vec2(.06711,.00584))));
+     float stretch=sin(u*94.+2.*sin(12.*u+v*4.)+v*14.);
+     float pleat=sin(41.*u+v*5.+sin(u*16.+v*5.))+.48*stretch;
+     float vein=u*4.7+.16*sin(v*7.+u*16.)+.025*sin(v*28.+u*11.);
      float branch=fract(vein+.5)-.5;
      float mainVein=exp(-abs(branch)*24.);
      float twig=abs(fract(v*9.-abs(branch)*1.4+.31*sin(vein*5.))-.5);
      float capillary=exp(-twig*26.)*(1.-smoothstep(.12,.47,abs(branch)));
      float fold=sin(vein*11.+sin(v*7.))+.52*sin(vein*24.-v*11.);
-     diffuseColor.rgb*=.93+thin*(.055*fold-.19*mainVein-.115*capillary);
+     float blood=.37*mainVein+.207*capillary;
+     float membraneLight=thin*(1.-blood)*(.94+.068*pleat+.11*(grain-.5));
+     diffuseColor.rgb*=.79+.14*thin+.149*(grain-.5)+thin*(.061*fold+.064*pleat-blood);
    `,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `
      #include <normal_fragment_maps>
+     vec3 rib=dFdx(-vViewPosition)*dFdy(v)-dFdy(-vViewPosition)*dFdx(v);
+     rib*=inversesqrt(max(1.e-14,dot(rib,rib)));
+     normal=normalize(normal+rib*(.058*pleat+.033*fold)*thin);
      ${backlight}
-     totalEmissiveRadiance+=sqrt(diffuseColor.rgb)*transmitted*(.026+.151*thin)*vec3(1.,.77,.61);
+     vec3 tint=mix(vec3(1.,.72,.53),vec3(.63,.88,1.),smoothstep(-.05,.10,diffuseColor.b-diffuseColor.r));
+     totalEmissiveRadiance+=sqrt(diffuseColor.rgb)*transmitted*(.012+.206*membraneLight)*tint;
    `,
         )
   }
@@ -328,8 +356,13 @@ export function fibers(feather: boolean, physical = false) {
       float glint=pow(edge,2.6);
       float silk=pow(max(0.,1.-abs(tangent.z-.12)),6.)*fine;
       ${backlight}
-      totalEmissiveRadiance+=diffuseColor.rgb*(.39*glint+.22*silk);
-      totalEmissiveRadiance+=transmitted*sqrt(diffuseColor.rgb)*(.013+.062*edge)*smoothstep(.23,1.,t);
+      // Toward the vane tips, light passes between barbs. The thick
+      // rachis and the roots remain darker, even against a bright rim.
+      float distal=smoothstep(.23,1.,t);
+      float fringe=${feather ? '(.28+.72*s)*(1.-shaft)' : '(.54+.46*edge)'};
+      vec3 tint=mix(diffuseColor.rgb,sqrt(diffuseColor.rgb),.39);
+      totalEmissiveRadiance+=diffuseColor.rgb*(.21*glint+.113*silk);
+      totalEmissiveRadiance+=transmitted*tint*(.018+.122*fringe+.044*edge)*distal;
     `,
         )
   }

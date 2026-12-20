@@ -6,23 +6,23 @@ import { random, maturity, type DNA } from './dna.ts'
 import { Part, dispose, finishes, type V } from './mesh.ts'
 
 export function lighting(scene: T.Scene) {
-  scene.add(new T.HemisphereLight(0xfff4ea, 0xe5cbbd, 0.91))
+  scene.add(new T.HemisphereLight(0xfff8ee, 0xe6c5a3, 0.674))
   function lamp(color: number, power: number, x: number, y: number, z: number) {
     const l = new T.DirectionalLight(color, power)
     l.position.set(x, y, z)
     scene.add(l)
     return l
   }
-  const key = lamp(0xffedd6, 2.91, -5, 7, 4)
+  const key = lamp(0xfff0dd, 3.47, -4.2, 7, 4.6)
   key.castShadow = true
   key.shadow.mapSize.setScalar(2048)
   Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 0.1, far: 20 })
   key.shadow.bias = -0.00032
   key.shadow.normalBias = 0.018
   key.shadow.radius = 4.5
-  lamp(0xbadaff, 2.56, 3, 4, -5)
-  lamp(0xffd098, 2.77, -1, 2, -5)
-  lamp(0xc6dcff, 0.48, 3, 1, 4)
+  lamp(0xc3d9ff, 2.14, 3, 4, -5)
+  lamp(0xffd3a1, 3.46, -1.5, 2.7, -5.5)
+  lamp(0xc6dcff, 0.34, 3, 1, 4)
   return key
 }
 const direction = new T.Vector3(-0.533, 0.184, 0.846).normalize()
