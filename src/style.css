@@ -942,10 +942,15 @@ dialog {
 #atlas:hover {
   background: #373051;
 }
-#growth {
+.age-tools {
   position: absolute;
-  bottom: 22px;
   left: var(--s);
+  bottom: 22px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+#growth {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -1015,13 +1020,17 @@ dialog {
   }
 }
 @media (max-width: 850px) {
-  #growth {
+  .age-tools {
     bottom: 10px;
+    gap: 4px;
+    flex-wrap: wrap;
+    max-width: calc(100% - 190px);
+  }
+  #growth {
     font-size: 10px;
     gap: 5px;
     padding: 6px;
     flex-wrap: wrap;
-    max-width: 56%;
   }
   #growth strong {
     font-size: 12px;
@@ -1065,7 +1074,7 @@ dialog {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
-#portraits figure {
+#portraits button {
   background: radial-gradient(ellipse at center, #353347, #20202e);
   border-radius: 15px;
   border: 1px solid #ffffff13;
@@ -1078,7 +1087,7 @@ dialog {
 #portraits img {
   aspect-ratio: 1;
 }
-#portraits figcaption {
+#portraits span {
   padding: 10px;
   font-size: 13px;
   text-align: center;
@@ -1105,5 +1114,101 @@ dialog {
 @media (min-width: 1121px) {
   #viewer:has(#rare:not(:empty)) #stage canvas {
     transform: translateX(3.5%);
+  }
+}
+
+#portraits button {
+  flex-direction: column;
+  padding: 0;
+  gap: 0;
+}
+#portraits button:hover {
+  border-color: var(--lav);
+}
+#portraits span {
+  width: 100%;
+}
+#age {
+  background: #171826eb;
+  color: #e1dcfa;
+  appearance: auto;
+  font-size: 12px;
+  cursor: pointer;
+  width: 135px;
+  padding: 8px;
+}
+.forecast #age {
+  border-color: var(--lav);
+  background: #372e55;
+}
+#stage.day {
+  background: radial-gradient(ellipse at 45% 43%, #fff 40%, #eeebe8);
+}
+#stage.day:after {
+  display: none;
+}
+#stage.day ~ .identity,
+#stage.day ~ .identity #subtitle,
+#stage.day ~ .identity #subtitle span,
+#stage.day ~ .identity #code {
+  color: #343042 !important;
+  text-shadow: none;
+}
+@media (max-width: 850px) {
+  #age {
+    font-size: 11px;
+    width: 109px;
+    padding: 6px;
+  }
+  #stage.day:before {
+    background: linear-gradient(#f7f6f5 70%, transparent);
+  }
+  #viewer:has(#stage.day) {
+    background: #f7f6f5;
+  }
+  .tools {
+    gap: 0;
+  }
+}
+@media (max-width: 500px) {
+  .age-tools {
+    max-width: calc(100% - 177px);
+  }
+  .age-tools #scale,
+  .age-tools #rare {
+    display: none;
+  }
+  .age-tools #growth {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 500px) {
+  .age-tools {
+    max-width: calc(100% - 164px);
+  }
+  .age-tools #growth {
+    padding: 6px 7px;
+  }
+  .age-tools .peek {
+    font-size: 0;
+  }
+  .age-tools .peek:after {
+    content: '↗';
+    font-size: 11px;
+  }
+  .age-tools #age {
+    width: 98px;
+    padding: 6px 2px;
+  }
+  .age-tools #rare:not(:empty) {
+    display: block;
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 0;
+    white-space: nowrap;
+    border-radius: 6px;
+    padding: 3px 6px;
+    background: #191829e6;
   }
 }

@@ -4,7 +4,7 @@ A local Three.js studio for exploring procedural creature designs. Open `dist/in
 
 ## Explore
 
-- Drag to orbit and scroll or pinch to zoom. The three buttons below the model control automatic rotation, camera reset and silhouette mode.
+- Drag to orbit and scroll or pinch to zoom. Use the sun button for a light studio with contact shadows. The other three buttons toggle auto rotation, reset the camera and switch to silhouette mode.
 - Open Dragon atlas (`#atlas`) for Ashling, Skipper and Aurelia plus seven other level 1 specimens. All ten are available in the parent picker. The Body menu also includes the original Drake, Wyvern and Wyrm.
 - Choose one of six specimens, open Gallery to compare twelve or roll a new batch. Generate dragon adds an individual to the front of the tray.
 - Change the body, build, element, face, crown, wings, tail and skin pattern independently. The sliders change proportions and hue. Reset traits restores the selected specimen.
@@ -23,7 +23,9 @@ Each sibling gets body, build, face, crown, wings, tail and pattern from a balan
 
 Starters are level 1. Each merge yields six candidates at one level above the higher parent. The saved generation counts merges along the longest branch, so a level 4 dragon has generation 3. Existing saves use the same rule.
 
-Click Growth beside the level to see the same design at four levels under a fixed camera. This comparison holds inherited traits constant. A real merge can change the whole body plan. The size percentage compares linear model scale with that body at level 1. Growth slows as levels increase. Additional crown branches, cheek fans, wing spurs, flight feathers, back scales and tail streamers appear in stages. The preview never upgrades or saves a dragon.
+Use Preview age to inspect any stage from level 1 through 8 in 3D. The #adult link starts with a projection of Ashling at level 8. Choose Preview age again to restore the real dragon. Export PNG captures the displayed model. Save and Combine always operate on the actual dragon, so previews cannot grant levels or mutations.
+
+Click Growth beside the level to see the same design at four levels under a fixed camera. Click a portrait to examine that stage in 3D. This comparison holds inherited traits constant. A real merge can change the whole body plan. The percentage reports the overall scale multiplier relative to level 1. Actual height and length depend on the evolving silhouette. The body matures through level 8. After that, growth in scale and ornaments continues. Growth slows as levels increase. Additional crown branches, cheek fans, wing spurs, flight feathers, back scales and tail streamers appear in stages. The preview never upgrades or saves a dragon.
 
 From level 4, each candidate has an 8% chance of a new mutation. When one or both parents have mutations, the child first gets a 35% chance to inherit one. If that roll fails, it rolls for a new mutation distinct from either parent's. A dragon can carry one of Twin tails, Solar halo or Seraph wings. The Rare badge marks affected siblings. Changing the catalyst keeps the mutation fixed, while New clutch gives fresh rolls.
 
@@ -40,15 +42,16 @@ npm test
 npm run build
 ```
 
-The dev server uses http://127.0.0.1:5188. Run `npm run capture`, `node test/combine.js` and `node test/evolution.js` with the server active and Google Chrome installed to run the browser smoke test and generate ignored desktop, phone, gallery and orbit captures in `previews/`. On macOS the offline test can also run from the project root with `LAB_URL="file://$PWD/dist/index.html" npm run capture`.
+The dev server uses http://127.0.0.1:5188. Run `npm run capture`, `node test/combine.js`, `node test/evolution.js` and `node test/maturity.js` with the server active and Google Chrome installed to run the browser smoke test and generate ignored desktop, phone, gallery and orbit captures in `previews/`. On macOS the offline test can also run from the project root with `LAB_URL="file://$PWD/dist/index.html" npm run capture`.
 
 ## Generator
 
 - `src/dna.ts` defines the trait vocabulary, starter specimens, palettes and deterministic random stream.
 - `src/mesh.ts` builds tapered sweeps using transported frames. It batches the colored geometry by material for each independently posed part.
 - `src/anatomy.ts` and `src/sculpt.ts` combine the spine, shoulders, limbs and feet into a smooth distance field and extract its surface. The skull uses the same technique. Thumbnails use a coarser grid.
+- `src/face.ts` generates eyes with radial iris detail, curved lids and changing pupils, along with horns and the opening jaws. The head, feet, shoulder positions, spinal curve and wing spread develop at different rates. Age is derived from the existing generation field, so saved dragons use the new shapes automatically.
 - `src/species.ts` builds coats, species anatomy, rare features and animated appendages on the sculpted frame.
-- `src/hide.ts` adds local-space scale relief to the body and face. `src/dragon.ts` assembles the features, pose groups and wing surfaces.
+- `src/hide.ts` adds directional coat and feather shading plus local-space scale relief to the body and face. `src/dragon.ts` assembles the features, pose groups and wing surfaces.
 - `src/elements.ts` builds elemental crests, wing and tail growths, lights, animated flame tongues and lightning. `src/breeding.ts` handles deterministic recombination.
 - `src/stage.ts` frames the meshes with an orthographic camera, lights and shadows. Gallery images are rendered from the same generator in one shared thumbnail renderer.
 - `src/main.ts` manages controls and local saves.

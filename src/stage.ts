@@ -1,29 +1,29 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { dragon } from './dragon.ts'
-import { random, type DNA } from './dna.ts'
+import { random, maturity, type DNA } from './dna.ts'
 import { Part, dispose, finishes, type V } from './mesh.ts'
 
 function lighting(scene: T.Scene) {
-  scene.add(new T.HemisphereLight(0xfff6ff, 0xc1bbff, 0.915))
+  scene.add(new T.HemisphereLight(0xfff5eb, 0xc2becb, 1.11))
   function lamp(color: number, power: number, x: number, y: number, z: number) {
     const l = new T.DirectionalLight(color, power)
     l.position.set(x, y, z)
     scene.add(l)
     return l
   }
-  const key = lamp(0xffefdb, 2.43, -4, 8, 4)
+  const key = lamp(0xffeedc, 2.37, -6, 8, 4)
   key.castShadow = true
   key.shadow.mapSize.setScalar(2048)
-  Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 0.1, far: 20 })
+  Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 0.1, far: 20 })
   key.shadow.bias = -0.00032
   key.shadow.normalBias = 0.018
-  key.shadow.radius = 3
-  lamp(0xa5dcff, 3.56, 3, 4, -5)
-  lamp(0xffcbca, 1.01, -2, 2, -4)
-  lamp(0xc6ccff, 0.555, 3, 1, 4)
+  key.shadow.radius = 4.5
+  lamp(0xb0ddff, 3.08, 3, 4, -5)
+  lamp(0xffe0be, 1.76, -2, 2, -4)
+  lamp(0xe4d3fa, 0.39, 3, 1, 4)
 }
-const direction = new T.Vector3(-0.533, 0.258, 0.846).normalize()
+const direction = new T.Vector3(-0.533, 0.184, 0.846).normalize()
 function frame(camera: T.OrthographicCamera, root: T.Group, aspect: number, stage: boolean) {
   camera.position.copy(direction).multiplyScalar(18)
   camera.lookAt(0, 0, 0)
@@ -46,7 +46,7 @@ function frame(camera: T.OrthographicCamera, root: T.Group, aspect: number, stag
   camera.position.add(target)
   const w = 2 * Math.max(bounds.max.x - x, x - bounds.min.x, stage ? 3.49 + Math.abs(x - 0.13) : 0)
   const h = 2 * Math.max(bounds.max.y - y, stage ? y + 1.217 : y - bounds.min.y)
-  const size = Math.max(w / aspect, h, stage ? 5.97 : 0) * (stage ? 1.052 : 1.097)
+  const size = Math.max(w / aspect, h, stage ? 5.97 : 0) * (stage ? 1.065 : 1.218)
   Object.assign(camera, {
     left: (-size * aspect) / 2,
     right: (size * aspect) / 2,
@@ -154,6 +154,50 @@ function dust() {
     new T.PointsMaterial({ size: 2, transparent: true, opacity: 0.38, depthWrite: false }),
   )
 }
+// A low-frequency contact shadow supplements the narrow directional shadow.
+// Sample the actual model because stance and foot count vary by age and species.
+function contactShadow() {
+  const size = 128,
+    width = 18
+  const pixels = new Uint8Array(size * size * 4)
+  const map = new T.DataTexture(pixels, size, size)
+  map.magFilter = map.minFilter = T.LinearFilter
+  const mesh = new T.Mesh(
+    new T.PlaneGeometry(width, width),
+    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+  )
+  mesh.rotation.x = -Math.PI / 2
+  mesh.position.y = -0.014
+  const point = new T.Vector3()
+  function update(root: T.Group) {
+    const weights = new Float32Array(size * size)
+    root.updateMatrixWorld()
+    root.traverseVisible((o) => {
+      if (!(o instanceof T.Mesh)) return
+      const pos = o.geometry.attributes.position
+      for (let k = 0; k < pos.count; k += 17) {
+        point.fromBufferAttribute(pos, k).applyMatrix4(o.matrixWorld)
+        if (point.y > 2.1) continue
+        const cx = size * (0.5 + point.x / width),
+          cy = size * (0.5 - point.z / width)
+        const r = ((0.31 + 0.51 * Math.max(0, point.y)) * size) / width
+        const density = 0.004 / (0.22 + Math.max(0, point.y)) ** 3
+        for (let i = Math.max(0, Math.floor(cx - r)); i <= Math.min(size - 1, cx + r); i++)
+          for (let j = Math.max(0, Math.floor(cy - r)); j <= Math.min(size - 1, cy + r); j++)
+            weights[i + size * j] +=
+              density * Math.max(0, 1 - ((i - cx) ** 2 + (j - cy) ** 2) / (r * r)) ** 2
+      }
+    })
+    for (let i = 0; i < weights.length; i++) {
+      pixels[i * 4] = 32
+      pixels[i * 4 + 1] = 22
+      pixels[i * 4 + 2] = 28
+      pixels[i * 4 + 3] = Math.round(136 * (1 - Math.exp(-weights[i])))
+    }
+    map.needsUpdate = true
+  }
+  return { mesh, update }
+}
 export function studio(host: HTMLElement) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
   const canvas = renderer.domElement
@@ -173,6 +217,15 @@ export function studio(host: HTMLElement) {
   controls.maxPolarAngle = Math.PI * 0.499
   controls.rotateSpeed = 0.56
   controls.autoRotateSpeed = 1.08
+  const floor = new T.Mesh(
+    new T.PlaneGeometry(50, 50),
+    new T.ShadowMaterial({ opacity: 0.127, color: 0x332534, depthWrite: false }),
+  )
+  floor.rotation.x = -Math.PI / 2
+  floor.position.y = -0.022
+  floor.receiveShadow = true
+  const contact = contactShadow()
+  stage.add(floor, contact.mesh)
   const particles = dust()
   stage.add(particles)
   lighting(stage)
@@ -181,12 +234,13 @@ export function studio(host: HTMLElement) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let last = 0,
     t = 0,
+    day = false,
     mono = false
   function fit() {
     if (!current) return
     current.pose(0)
     controls.reset()
-    controls.target.copy(frame(cam, current.root, host.clientWidth / host.clientHeight, true))
+    controls.target.copy(frame(cam, current.root, host.clientWidth / host.clientHeight, !day && !mono))
     controls.update(0)
     render()
   }
@@ -207,6 +261,8 @@ export function studio(host: HTMLElement) {
     }
     current = dragon(d, mat)
     base = dais(mat, current.c)
+    base.scale.setScalar(1 + 0.176 * maturity(d))
+    contact.update(current.root)
     stage.add(current.root, base)
     particles.material.color.copy(current.c.light)
     host.style.setProperty('--glow', '#' + current.c.skin.getHexString())
@@ -215,7 +271,9 @@ export function studio(host: HTMLElement) {
   }
   function render() {
     if (!current) return
-    current.sparkles.visible = particles.visible = base.visible = !mono
+    current.sparkles.visible = !mono
+    contact.mesh.visible = floor.visible = day && !mono
+    particles.visible = base.visible = !mono && !day
     stage.overrideMaterial = mono ? flat : null
     current.pose(t)
     particles.rotation.y = t * 0.026
@@ -271,6 +329,11 @@ export function studio(host: HTMLElement) {
     thumb,
     rotate(on: boolean) {
       controls.autoRotate = on
+    },
+    light(on: boolean) {
+      day = on
+      host.classList.toggle('day', day)
+      fit()
     },
     silhouette(on: boolean) {
       mono = on

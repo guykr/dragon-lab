@@ -1,0 +1,135 @@
+import { chromium } from '@playwright/test'
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1360, height: 895 },
+    reducedMotion: 'reduce',
+  })
+  const errors = []
+  page.on('pageerror', (e) => {
+    console.error(e)
+    errors.push(e)
+  })
+  page.on('console', (m) => {
+    if (m.type() === 'error') {
+      console.error(m.text())
+      errors.push(m.text())
+    }
+  })
+  const click = (q) => page.locator(q).click()
+  const age = (v) => page.locator('#age').selectOption(String(v))
+  const capture = async (name, q = '#viewer') => {
+    await page.mouse.move(2, 2)
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await page.locator(q).screenshot({ path: 'previews/' + name + '.png' })
+  }
+  await page.goto(process.env.LAB_URL || 'http://127.0.0.1:5188/')
+  await page.waitForFunction(() => document.querySelectorAll('#lineup img[src]').length === 6)
+  const sheet = await browser.newPage({ viewport: { width: 1680, height: 780 } })
+  const frames = []
+  const record = async () =>
+    frames.push(
+      await page.evaluate(async () => {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+        return {
+          src: document.querySelector('#stage canvas').toDataURL(),
+          name:
+            Number(document.querySelector('#body').value) < 3
+              ? document.querySelector('#body').selectedOptions[0].textContent
+              : document.querySelector('h1').textContent,
+        }
+      }),
+    )
+  const print = async (name, cols, width) => {
+    await sheet.setViewportSize({ width, height: 700 })
+    await sheet.setContent(
+      `<style>*{margin:0}main{display:grid;grid-template-columns:repeat(${cols},1fr);background:#fff;padding:16px 6px 32px;row-gap:20px}img{display:block;width:100%}figcaption{text-align:center;font:500 24px Georgia;color:#342c31}small{font:600 12px system-ui;color:#77686b;letter-spacing:2px;text-transform:uppercase;display:block;margin:4px 0}</style><main></main>`,
+    )
+    await sheet.evaluate(
+      async ({ frames, name }) => {
+        for (const [i, f] of frames.entries()) {
+          const figure = document.createElement('figure'),
+            img = new Image(),
+            caption = document.createElement('figcaption')
+          img.src = f.src
+          await img.decode()
+          caption.textContent = f.name
+          const age = document.createElement('small')
+          age.textContent = 'Level ' + (name === 'starters' && i < 3 ? '1' : '8')
+          caption.append(age)
+          figure.append(img, caption)
+          document.querySelector('main').append(figure)
+        }
+      },
+      { frames, name },
+    )
+    await sheet.locator('main').screenshot({ path: 'previews/' + name + '.png' })
+    frames.length = 0
+  }
+  await click('#light')
+  for (let i = 0; i < 3; i++) {
+    await page.locator('#lineup button').nth(i).click()
+    await capture('young' + i)
+    await record()
+    await age(8)
+    await capture('adult' + i)
+    await record()
+  }
+  const pairs = frames.splice(0)
+  for (const index of [0, 2, 4, 1, 3, 5]) frames.push(pairs[index])
+  await print('starters', 3, 1920)
+  if (!process.env.QUICK) {
+    for (let i = 3; i < 10; i++) {
+      await click('#atlas')
+      await page.locator('#collection button').nth(i).click()
+      await age(8)
+      await record()
+    }
+    for (const i of [0, 1, 2]) {
+      await page.locator('#body').selectOption(String(i))
+      await record()
+    }
+    await print('other-adults', 5, 1900)
+    await page.reload()
+    await page.waitForFunction(() => document.querySelectorAll('#lineup img[src]').length === 6)
+  } else await click('#light')
+  await page.locator('#lineup button').first().click()
+  await click('#growth')
+  await capture('maturation', 'dialog')
+  await click('#portraits button:last-child')
+  assert.equal(await page.locator('#age').inputValue(), '8')
+  await capture('mature-studio', 'body')
+  await click('#silhouette')
+  await capture('adult-silhouette')
+  await click('#silhouette')
+  await click('#save')
+  await click('#combine')
+  assert.equal(await page.locator('#level').innerText(), 'Level 2')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await age(8)
+  await capture('adult-phone', 'body')
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  await click('#saved')
+  await click('#collection button')
+  assert.equal(await page.locator('#level').innerText(), 'Level 1')
+  assert.equal(await page.locator('#age').inputValue(), '0')
+  await page.setViewportSize({ width: 1360, height: 895 })
+  await click('#combine')
+  for (let n = 3; n <= 8; n++) {
+    await click('#next-gen')
+    assert.equal(await page.locator('#level').innerText(), 'Level ' + n)
+    assert.equal(await page.locator('#age').inputValue(), '0')
+  }
+  await page.waitForFunction(() => document.querySelectorAll('#siblings img[src]').length === 6)
+  await capture('bred-adult', 'body')
+  await click('#save')
+  await page.reload()
+  await click('#saved')
+  await click('#collection button:first-child')
+  assert.equal(await page.locator('#level').innerText(), 'Level 8')
+  assert.deepEqual(errors, [])
+  console.log('Maturity preview and breeding passed')
+} finally {
+  await browser.close()
+}

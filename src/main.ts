@@ -179,19 +179,42 @@ const updateSaved = () => {
   const active = saved.some((v) => key(v) === key(d))
   el('save').classList.toggle('active', active)
   el('save').setAttribute('aria-label', active ? 'Unsave dragon' : 'Save dragon')
-  el('save').querySelector('span')!.textContent = active ? 'Saved' : 'Save'
+  el('save').querySelector('span')!.textContent =
+    (active ? 'Saved' : 'Save') + (project(Number(ages.value)) !== d ? ' Lv ' + level(d) : '')
   el('count').textContent = String(saved.length)
 }
+// Age previews are render-only. Saving and recombining always use the original DNA.
+const ages = el('age') as HTMLSelectElement
+const stageNames = [
+  'Hatchling',
+  'Whelp',
+  'Juvenile',
+  'Adolescent',
+  'Subadult',
+  'Young adult',
+  'Mature',
+  'Adult',
+]
+ages.add(new Option('Preview age', '0'))
+stageNames.forEach((t, i) => ages.add(new Option('Lv ' + (i + 1) + ' · ' + t, String(i + 1))))
+function project(n: number): DNA {
+  return !n || n === level(d)
+    ? d
+    : { ...d, generation: n - 1, mutation: n >= level(d) ? d.mutation : undefined }
+}
+ages.onchange = () => update()
 let draw = 0
 function update(reset = true) {
+  const model = project(Number(ages.value))
+  el('viewer').classList.toggle('forecast', model !== d)
   document.querySelector('h1')!.textContent = name(d)
   el('subtitle').innerHTML =
     icon(symbols[d.element]) + traits.element[d.element] + ' <b>·</b> ' + traits.body[d.body]
   el('subtitle').style.color = colors[d.element]
-  el('level').textContent = 'Level ' + level(d)
+  el('level').textContent = model === d ? 'Level ' + level(d) : 'Preview'
   el('scale').textContent = '+' + Math.round(100 * (growth(d) - 1)) + '% size'
-  el('scale').hidden = level(d) === 1
-  el('rare').textContent = d.mutation ? '✦ ' + d.mutation : ''
+  el('scale').hidden = level(d) === 1 || model !== d
+  el('rare').textContent = model.mutation ? '✦ ' + model.mutation : ''
   el('code').textContent =
     (d.generation ? 'GEN ' + d.generation + '  /  ' : '') + 'SEED ' + String(d.seed).padStart(6, '0')
   document.querySelectorAll<HTMLButtonElement>('.opts button').forEach((b) => {
@@ -219,9 +242,10 @@ function update(reset = true) {
   updateSaved()
   icons()
   cancelAnimationFrame(draw)
-  draw = requestAnimationFrame(() => view.show(d, reset))
+  draw = requestAnimationFrame(() => view.show(model, reset))
 }
 function choose(v: DNA) {
+  ages.value = '0'
   original = v
   d = { ...v }
   update()
@@ -345,24 +369,24 @@ el('growth').onclick = () => {
     inheritanceChance * 100 +
     '% chance to pass down first.'
   const now = level(d)
-  const stages = [1, 2, now === 3 ? 3 : 4, now > 4 ? now : 8]
-  const rows = stages.map((n) => ({
-    ...d,
-    generation: n - 1,
-    mutation: n >= now ? d.mutation : undefined,
-  }))
+  const stages = [1, 2, now > 2 && now < 8 ? now : 4, Math.max(8, now)]
+  const rows = stages.map(project)
   el('portraits').replaceChildren()
   dialog.showModal()
   const urls = view.portraits(rows)
   rows.forEach((row, i) => {
-    const card = document.createElement('figure')
+    const card = document.createElement('button')
+    card.onclick = () => {
+      ages.value = String(level(row) === now ? 0 : level(row))
+      dialog.close()
+      update()
+    }
     card.classList.toggle('actual', level(row) === now)
     const img = new Image()
     img.src = urls[i]
     img.alt = traits.body[d.body] + ' at level ' + level(row)
-    const caption = document.createElement('figcaption')
-    caption.textContent =
-      'Level ' + level(row) + (i ? '  ·  +' + Math.round(100 * (growth(row) - 1)) + '%' : '  ·  Base')
+    const caption = document.createElement('span')
+    caption.textContent = 'Level ' + level(row) + ' · ' + (stageNames[level(row) - 1] ?? 'Adult')
     card.append(img, caption)
     el('portraits').append(card)
   })
@@ -414,6 +438,13 @@ el('save').onclick = () => {
     localStorage.setItem(storage, JSON.stringify(next))
     saved = next
     updateSaved()
+    if (project(Number(ages.value)) !== d)
+      notify(
+        (el('save').classList.contains('active') ? 'Saved ' : 'Removed ') +
+          name(d) +
+          ' at level ' +
+          level(d),
+      )
   } catch {
     notify('Browser storage is unavailable or full.')
   }
@@ -421,7 +452,7 @@ el('save').onclick = () => {
 el('reset').onclick = () => choose(original)
 el('fit').onclick = () => view.fit()
 el('download').onclick = () => view.exportPNG(name(d) + '-' + d.seed)
-for (const k of ['rotate', 'silhouette'] as const)
+for (const k of ['rotate', 'silhouette', 'light'] as const)
   el(k).onclick = () => {
     const enabled = el(k).getAttribute('aria-pressed') !== 'true'
     el(k).setAttribute('aria-pressed', String(enabled))
@@ -465,6 +496,7 @@ function loadInStudio(v: DNA) {
   gallery('lineup', batch)
 }
 function mode(on: boolean) {
+  ages.value = '0'
   crossing = on
   if (location.protocol !== 'file:')
     history.replaceState(null, '', location.pathname + location.search + (on ? '#combine' : ''))
@@ -510,6 +542,7 @@ function pickParent(side: Source) {
   )
 }
 function selectChild(i: number) {
+  ages.value = '0'
   selected = i
   const { child, from, echoFrom, mutationFrom } = family[i]
   d = child
@@ -628,3 +661,8 @@ gallery('lineup', batch)
 
 if (location.hash === '#combine') el('combine').click()
 if (location.hash === '#atlas') el('atlas').click()
+
+if (location.hash === '#adult') {
+  ages.value = '8'
+  update()
+}
