@@ -1172,30 +1172,26 @@ dialog {
 }
 @media (max-width: 500px) {
   .age-tools {
-    max-width: calc(100% - 177px);
+    max-width: calc(100% - 184px);
   }
-  .age-tools #scale,
-  .age-tools #rare {
+  .age-tools #scale {
     display: none;
-  }
-  .age-tools #growth {
-    max-width: 100%;
-  }
-}
-
-@media (max-width: 500px) {
-  .age-tools {
-    max-width: calc(100% - 164px);
   }
   .age-tools #growth {
     padding: 6px 7px;
   }
-  .age-tools .peek {
+  #growth .peek {
     font-size: 0;
   }
-  .age-tools .peek:after {
+  #growth .peek:after {
     content: '↗';
     font-size: 11px;
+  }
+  .tools {
+    bottom: 6px;
+  }
+  .tools button {
+    padding: 7px;
   }
   .age-tools #age {
     width: 98px;

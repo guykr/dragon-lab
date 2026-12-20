@@ -110,10 +110,20 @@ try {
   await age(8)
   await capture('adult-phone', 'body')
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  for (const width of [320, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: 765 })
+    const tools = await page.locator('.tools').boundingBox()
+    const ageTools = await page.locator('.age-tools').boundingBox()
+    assert.ok(ageTools.x + ageTools.width < tools.x, 'controls overlap at ' + width)
+  }
   await click('#saved')
   await click('#collection button')
   assert.equal(await page.locator('#level').innerText(), 'Level 1')
   assert.equal(await page.locator('#age').inputValue(), '0')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await click('#light')
+  await capture('studio-phone-light', '#viewer')
+  await click('#light')
   await page.setViewportSize({ width: 1360, height: 895 })
   await click('#combine')
   for (let n = 3; n <= 8; n++) {
