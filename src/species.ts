@@ -40,6 +40,7 @@ function tuftCenter(a: T.Vector3, step: number, out: T.Vector3) {
 // midrib, a directional sweep and a darker root. Batch all locks in one mesh.
 export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T.BufferGeometry) {
   if (d.body !== 10 && d.body !== 12 && d.body !== 6) return
+  if (d.body === 10 && d.element === 1 && maturity(d) === 1) return
   const mesh = brush ?? p.batches.get('hide')![0]
   const { position, normal, color } = mesh.attributes
   const jitter = random(d.seed + 3571),
@@ -298,7 +299,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
       'facet',
       10,
     )
-    p.oval([-0.25, 0.56, 0], [0.73, 0.35, 0.749], [ink, dark, light], zero, 'facet', 10)
+    p.oval([-0.25, 0.56, 0], [0.73, 0.35, 0.749], [ink, dark, light], zero, 'armor', 22)
   }
   if (d.body === 6) {
     for (let layer = 0; layer < 3; layer++)
@@ -330,7 +331,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
       [dark, light, white],
     )
     p.oval([-1.71, 0.87, 0], [0.145, 0.198, 0.145], color(0x87fff2), zero, 'light')
-    p.oval([-0.89, -0.574, 0], [0.93, 0.32, 0.768], ink, [0, 0, 0.12])
+    p.oval([-0.89, -0.574, 0], [0.93, 0.32, 0.768], [ink, ink, dark], [0, 0, 0.12])
     p.oval([-0.98, -0.723, 0], [1.018, 0.203, 0.808], [dark, light, belly], [0, 0, 0.13])
   }
   if (d.body === 12 && level(d) === 1) crown(p, c)
@@ -399,7 +400,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
           [
             root,
             plus(root, [0.012, 0.186, 0.019 * s]),
-            plus(root, [0.095, 0.25 + (j % 2 ? 0.102 : 0.231), 0]),
+            plus(root, [0.095, 0.145 + 0.102 * maturity(d) + (j % 2 ? 0.082 : 0.193), 0]),
           ],
           [0.071, 0.044, 0],
           [light, white],
@@ -599,19 +600,38 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
           [0.569 + 0.097 * age, 0.489 * bulk, 0.471 * bulk],
           lava ? [ink, color(0x2b2039), color(0x675070)] : [ink, dark, light],
           [0, -s * 0.15, -0.41],
-          'facet',
-          9,
+          'armor',
+          17,
         )
         body.blade(
           a,
-          plus(a, [0.545, 0.83 - i * 0.052, s * 0.2]),
+          plus(a, [0.545 + 0.24 * age, 0.68 + age * 0.29 - i * 0.052, s * 0.2]),
           0.252,
           [ink, dark, lava ? accent : belly],
           [0, 0, 1],
-          zero,
+          [0.04, 0.096, 0.045 * s],
           0.82,
-          'facet',
+          'horn',
         )
+        if (age > 0)
+          for (let j = 0; j < 3; j++) {
+            const start = plus(a, [-0.26, (0.31 - 0.19 * j) * bulk, s * (0.234 + 0.055 * j) * bulk])
+            const end = plus(a, [
+              0.39 + 0.31 * age,
+              (0.29 - 0.23 * j) * bulk,
+              s * (0.497 + 0.054 * j) * bulk,
+            ])
+            body.blade(
+              start,
+              end,
+              0.166,
+              [ink, dark, lava ? color(0x65313d) : skin, light],
+              [0, 0.35, s],
+              [0, 0.074, s * 0.124],
+              0.38,
+              'armor',
+            )
+          }
         if (lava)
           body.tube(
             [
@@ -690,6 +710,7 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
           [0, 1, 0.34 * s],
           [0, 0.244, s * 0.25],
           0.24,
+          'pearl',
         )
         body.tube(
           [a, plus(lerp(a, b, 0.51), [0, 0.31, s * 0.29]), b],
@@ -712,8 +733,9 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
         0.36,
         [dark, skin, light],
         [0, 0, 1],
-        zero,
+        [0.083, 0.048, 0.013],
         0.28,
+        'pearl',
       )
   }
   if (d.body === 9) {
@@ -731,11 +753,12 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
       body.oval(top, [0.141, 0.115, 0.141], [belly, accent, color(0xfa3a37)], zero, 'satin', 10)
       body.oval(plus(top, [0, 0.082, 0.061]), [0.042, 0.032, 0.033], white, zero, 'satin', 7)
     }
-    for (const [x, z, k] of [
+    for (const [x, z, size] of [
       [0.51, -0.18, 1.36],
       [1.19, 0.35, 0.81],
       [-0.12, 0.54, 0.64],
     ]) {
+      const k = size * (0.78 + age * 0.39)
       const base: V = [x, y + 0.17, z]
       const Q = (x: number, y: number, z: number) => plus(base, [x * k, y * k, z * k])
       body.tube(
@@ -749,21 +772,21 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
         body.tube([Q(0, 0.53, 0), o], [0.081 * k, 0.031 * k], bark)
         body.oval(
           o,
-          [0.414 * k, 0.318 * k, 0.369 * k],
+          [0.309 * k, 0.195 * k, 0.29 * k],
           [dark, i % 2 ? moss : leaf, i % 3 ? leaf : gold],
           zero,
           'satin',
           10,
         )
-        for (let j = 0; j < 7; j++)
+        for (let j = 0; j < 10; j++)
           body.blade(
             o,
-            plus(o, [k * 0.56 * cos(j), k * (0.22 + 0.18 * rng()), k * 0.56 * sin(j)]),
-            k * 0.127,
-            [moss, leaf],
+            plus(o, [k * 0.59 * cos(j * 2.4), k * (-0.245 + 0.56 * rng()), k * 0.59 * sin(j * 2.4)]),
+            k * 0.151,
+            [dark, moss, j % 4 ? leaf : gold],
             [0, 1, 0],
-            zero,
-            0.61,
+            [0, k * 0.16, 0],
+            0.19,
           )
       }
     }
@@ -858,8 +881,42 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
           )
         }
       }
+  // The gryphon carries graduated coverts along the entire tail curve.
+  if (d.body === 12 && d.tail === 0 && age) {
+    for (let j = 5; j < spine.length - 1; j++) {
+      for (let row = 0; row < 5; row++) {
+        const t = row / 5
+        const o = lerp(spine[j], spine[j + 1], t)
+        const tangent = new T.Vector3(...spine[j + 1]).sub(new T.Vector3(...spine[j])).normalize()
+        const length = (0.56 + 0.54 * rng()) * age
+        const width = radii[j] * (1 - t) + radii[j + 1] * t
+        for (let k = -3; k <= 3; k++) {
+          const a = (k + 0.21 * rng()) * 0.55
+          const normal: V = [-sin(a) * tangent.z, cos(a), sin(a) * tangent.x]
+          const start = plus(o, normal.map((v) => v * width * 0.58) as V)
+          const tip = plus(start, [
+            tangent.x * length + normal[0] * 0.24,
+            0.083 + 0.239 * normal[1],
+            tangent.z * length + normal[2] * 0.24,
+          ])
+          tip[1] = Math.max(0.135, tip[1])
+          body.blade(
+            start,
+            tip,
+            0.124,
+            [dark, skin, k % 2 ? skin : light, light],
+            normal,
+            normal.map((v) => v * 0.105) as V,
+            0.3,
+            'plume',
+          )
+        }
+      }
+    }
+  }
   for (let i = 1; i < Math.min(spine.length - 1, level(d)); i++)
     for (const s of sides) {
+      if (d.body >= 10 && i >= 5) continue
       const r = radii[i],
         a = plus(spine[i], [0, r * 0.7, s * r * 0.5])
       body.blade(

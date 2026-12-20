@@ -355,7 +355,7 @@ export function studio(host: HTMLElement, progress: (completed: number, total: n
   function study(d: DNA, face: boolean) {
     const { root, head } = dragon(d, mat)
     // Use the same three-quarter angle at each age of a given lineage.
-    root.rotation.y = d.body === 10 ? 0.54 : d.body === 11 ? 0.37 : d.body === 12 ? 0.014 : 0.15
+    root.rotation.y = d.body === 10 ? 0.334 : d.body === 11 ? 0.211 : d.body === 12 ? 0.014 : 0.15
     const aspect = 800 / 616
     scene.add(root)
     try {

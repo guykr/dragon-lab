@@ -367,8 +367,8 @@ export function sweptHorn(p: Part, c: Style, d: DNA, s: number) {
       const t = i / 80
       const angle = PI * t * 0.792
       const x = blue ? 2.32 * t : wolf ? 0.64 * sin(angle) + 0.121 * t : 0.519 * sin(angle) + 0.179 * t
-      const y = blue ? 0.778 * t + 0.391 * t ** 3 : wolf ? 1.99 * t ** 1.48 : 2.17 * t ** 1.47
-      const z = blue ? 0.679 * t : (wolf ? 0.84 : 0.683) * sin(t * PI * 0.808)
+      const y = blue ? 0.778 * t + 0.391 * t ** 3 : wolf ? 2.137 * t ** 1.48 : 2.31 * t ** 1.47
+      const z = blue ? 0.679 * t : (wolf ? 0.993 : 0.742) * sin(t * PI * 0.808)
       const baby: V = [
         0.041 + (0.966 * t + 0.155 * sin(PI * t)) * k,
         0.533 + (0.39 * t + 0.315 * t ** 5) * k,

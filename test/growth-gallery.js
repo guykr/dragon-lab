@@ -17,7 +17,7 @@ try {
       console.error(m.text())
     }
   })
-  const url = process.env.LAB_URL || 'http://127.0.0.1:5193/'
+  const url = process.env.LAB_URL || 'http://127.0.0.1:5188/'
   await page.goto(url + '#growth-gallery')
   const rows = page.locator('.study-scroll section')
   const jump = page.locator('.study-tools select')

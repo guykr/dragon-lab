@@ -200,7 +200,7 @@ export function gills(p: Part, c: Style, s: number, crest: number) {
     )
 }
 
-export function flukes(p: Part, c: Style, o: V) {
+export function flukes(p: Part, c: Style, o: V, age = 0) {
   // Share the equator between lobes so both the normal and the light
   // diffusion are continuous when seen from behind.
   const pos: number[] = [],
@@ -214,9 +214,12 @@ export function flukes(p: Part, c: Style, o: V) {
       const a = (PI * j) / 12,
         q = pos.length / 3
       pos.push(
-        o[0] + x + cos(a) * (0.194 - 0.158 * t + 0.033 * cos(PI * t)) * (1 - t ** 5),
-        o[1] + y,
-        o[2] + 0.154 * (1 - t ** 1.3) * sin(a),
+        o[0] +
+          x * (1 + age * 0.21) +
+          y * age * 0.46 +
+          cos(a) * (0.194 - 0.158 * t + 0.033 * cos(PI * t)) * (1 - t ** 5),
+        o[1] + y * (1 + age * 0.39),
+        o[2] + age * (x * 0.41 - y * 0.22) + 0.154 * (1 - t ** 1.3) * sin(a),
       )
       uv.push(j / 24, t)
       if (i > -24) {

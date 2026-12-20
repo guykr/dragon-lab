@@ -106,7 +106,35 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   const grow = jawGrowth(d)
   // Scooped lower jaw, dark lip and a soft muzzle.
   if (d.body === 7 && !beak && !cat) {
-    h.oval([-0.89, -0.19, 0], [0.75, 0.285, 0.72], [dark, light])
+    h.oval(
+      [-0.926, -0.19, 0],
+      [0.85, 0.31, 0.727],
+      [dark, skin, skin, light],
+      [0, 0, 0.08],
+      'pearl',
+      26,
+    )
+    for (const s of sides) {
+      h.oval([-1.631, -0.13, s * 0.25], [0.061, 0.027, 0.049], ink, [0, s * 0.51, 0.21], 'satin', 10)
+      for (let j = 0; j < 8; j++) {
+        const t = 0.18 + j * 0.184
+        const origin: V = [-0.928 - 0.795 * cos(t), -0.281 - 0.062 * cos(t), s * 0.672 * sin(t)]
+        h.tube(
+          [
+            origin,
+            plus(origin, [0.015, -0.083, 0]),
+            plus(origin, [0.034, -(0.109 + 0.134 * age) * (1 + 0.24 * cos(j * 3)), 0.012 * s]),
+          ],
+          [0.049, 0.031, 0.002],
+          [dark, light, belly],
+          1,
+          [0, 0, 1],
+          'satin',
+          7,
+          6,
+        )
+      }
+    }
   } else if (grow) matureSnout(h, jaw, pores, d, c, nose, preview)
   else if (beak) bill(h, c, soft && !age)
   else muzzle(h, d, c, nose)
@@ -404,7 +432,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
     // The fingers and the membranes share a curved seam. The unsupported
     // edge recedes toward the wrist between each pair of tips.
     const age = maturity(d)
-    const arch = W(0.18, (1.45 + (d.body === 11 ? 0.44 : 0.78) * age) * span, 1.32)
+    const arch = W(0.18, (1.45 + (d.body === 11 ? 0.39 : 0.95) * age) * span, 1.32)
     const ribs = [
       W(2.08, 1.82, 2.99),
       W(2.53, 0.47, 2.74),
@@ -425,7 +453,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
       const thick = j === 5 ? 0.194 : j === 0 ? 0.108 : 0.069
       p.tube(
         path,
-        path.map((_, i) => thick * (j === 5 ? 0.69 + i / 42 : 1.1 - i / 15)),
+        path.map((_, i) => thick * (j === 5 ? 0.69 + i / 42 : 1.06 - i / 15.2)),
         [dark, skin, dark, ink],
         1,
         N,
@@ -705,7 +733,7 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
   const { dark, skin, light, belly, accent, gold, ink } = c
   const P = (x: number, y: number, z: number): V => plus(o, [x, y, z])
   if (d.body >= 10) {
-    if (d.tail === 2) return flukes(p, c, o)
+    if (d.tail === 2) return flukes(p, c, o, maturity(d))
     if (d.tail === 0) {
       if (d.body === 10) {
         if (d.element === 1 && maturity(d) > 0.6) {
@@ -793,12 +821,16 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
             r = Math.sqrt(i / 54),
             lift = 0.27 * (1 - r) + tailRng() * 0.11
           p.blade(
-            P(0.79 * growth, 0.073, -0.071),
-            P(-0.43 - 2.36 * growth + 0.54 * r * cos(a), lift + 0.35 * r * cos(a), 0.68 * r * sin(a)),
+            P((0.37 + 0.82 * tailRng()) * growth, 0.071 + 0.14 * tailRng(), -0.135 + 0.22 * tailRng()),
+            P(
+              -0.41 - (1.09 + 1.45 * tailRng()) * growth + 0.37 * r * cos(a),
+              lift + 0.27 * r * cos(a),
+              0.68 * r * sin(a),
+            ),
             0.171,
             [ink, dark, skin, i % 4 ? light : accent],
             [0, 0.4, 1],
-            [0, -0.064 + 0.19 * r * cos(a), 0.37 * r * sin(a)],
+            [0, 0.06 + 0.16 * r * cos(a), 0.37 * r * sin(a)],
             0.39,
             'plume',
           )
@@ -943,12 +975,13 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     }
     g.scale.multiply(
       new T.Vector3(
-        1 + age * (d.body === 11 ? -0.21 : 0.31),
-        1 + age * (d.body === 12 ? 0.46 : d.body === 11 ? 0.05 : 0.4),
+        1 + age * (d.body === 11 ? -0.21 : d.body === 10 ? 0.02 : 0.31),
+        1 + age * (d.body === 12 ? 0.46 : d.body === 11 ? 0.05 : d.body === 10 ? 0.61 : 0.4),
         1 + age * (plan.spread - 1),
       ),
     )
-    if (d.wings === 1) g.rotation.y = -s * age * (d.body === 11 ? -0.14 : 0.65)
+    if (d.body < 10 && d.wings !== 5) g.scale.multiplyScalar(1 - 0.24 * (1 - age) ** 2)
+    if (d.wings === 1) g.rotation.y = -s * age * (d.body === 11 ? -0.14 : d.body === 1 ? 0.49 : 0.64)
     if (d.body === 12) {
       g.position.x += 0.59 * age
       g.rotation.y = s * 0.252 * age

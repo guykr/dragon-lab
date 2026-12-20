@@ -4,6 +4,8 @@ A local Three.js studio for exploring procedural creature designs. Open `dist/in
 
 ## Explore
 
+- Open **Growth gallery** (`#growth-gallery`) to compare all 13 body types at levels 1, 4 and 8. Each row keeps the seed, element and traits fixed. The first three rows use the Ember, Tide and Storm studies. **Full body** fits each portrait individually. **Shared scale** aligns the ground and uses the same scale within each row. **Faces** and **Silhouettes** isolate changes to the head and outline. Select any cell to inspect it in Studio. The age is a preview, so the selected dragon remains level 1 for saving and breeding.
+
 - Open `#fidelity` or select **High fidelity** (the sparkles button on phones) for a still render. Orbit and zoom as usual. When the camera settles, the viewer holds an open-eyed pose and averages 16 samples. Export PNG becomes available when the image is ready. Turn off High fidelity to resume idle animation. Auto rotate and Silhouette also return to live rendering.
 - Open `#hatchlings` for the light studio. The first three thumbnails select level 1 Ashling, Skipper and Aurelia.
 - Drag to orbit and scroll or pinch to zoom. Use the sun button for a light studio with contact shadows. Use the magnifying glass for a face close-up. It follows the selected dragon as you change ages or choose a sibling. Open `#portrait` directly for a close-up in the light studio. The other three buttons toggle auto rotation, reset the camera to the whole dragon and switch to silhouette mode.
@@ -54,6 +56,8 @@ npm run build
 
 The dev server uses http://127.0.0.1:5188. Run `npm run capture`, `node test/combine.js`, `node test/evolution.js` and `node test/maturity.js` with the server active and Google Chrome installed to run the browser smoke test and generate ignored desktop, phone, gallery and orbit captures in `previews/`. On macOS the offline test can also run from the project root with `LAB_URL="file://$PWD/dist/index.html" npm run capture`.
 
+Run `LAB_URL="file://$PWD/dist/index.html" node test/growth-gallery.js` after building to check all 39 body portraits, the four views, age selection and mobile layout. The script exports three comparison sheets to `previews/growth-1.png` through `previews/growth-3.png`.
+
 Run `node test/hatchlings.js` with the Vite server active for front, side, rear, face, paw and closed-eye views of the level 1 trio. Add `--fidelity` for the corresponding high-fidelity renders. Run `node test/fidelity.js` to exercise the mode, camera changes and transparent export with the server or the same `LAB_URL` override. Run `node test/expression.js` with the Vite server active to capture portraits, side profiles, three timed expressions per adult and exact blink frames using the live generator and studio lights.
 
 ## Generator
@@ -65,11 +69,12 @@ Run `node test/hatchlings.js` with the Vite server active for front, side, rear,
 - `src/eyes.ts` shapes the orbital sockets and curved eyelids in the same local frame as the cornea. Each dragon has seeded glance and blink timing. Prismantis keeps its compound eyes. Reduced motion holds the neutral expression. `src/face.ts` adds nostrils on the generated muzzle or bill, horns and the opening jaws. The head, feet, shoulder positions, spinal curve and wing spread develop at different rates. Age is derived from the existing generation field, so saved dragons use the new shapes automatically.
 - `src/mature.ts` builds upper and lower jaws around a shared lip curve and adds teeth, facial plates, fin membranes and feather fans. The skull, lids and facial plates share the adult scale shader.
 - `src/species.ts` grows short fur or feathers into longer locks around the ruff and breast. Nearby hairs converge on shared points projected along the skin. The comb direction turns down at the nape. It also builds species anatomy, rare features and animated appendages on the sculpted frame.
-- `src/occlusion.ts` estimates local ambient occlusion from the assembled dragon in its rest pose. Only full-size models bake this shading into vertex colors. Gallery models omit the bake and loose strands.
+- `src/occlusion.ts` estimates local ambient occlusion from the assembled dragon in its rest pose. Full-size models and the growth gallery bake this shading into vertex colors. Smaller thumbnails skip the bake.
 - `src/hide.ts` shades the curved guard hairs, feather shafts and barbs, wing membranes and local-space scales. It approximates light scattering at the muzzle and backlighting through thin surfaces. `src/dragon.ts` assembles the features, pose groups and wing surfaces.
 - `src/elements.ts` builds elemental crests, wing and tail growths, lights, animated flame tongues and lightning. `src/breeding.ts` handles deterministic recombination.
 - `src/fidelity.ts` accumulates a subpixel grid and a distributed key light in linear color. With floating-point color buffers, it also adds a prefiltered room environment. Work buffers are limited to 4.4 million pixels each. `src/groom.ts` expands loose coat guides on the GPU only for these stills and computes the highlight along each strand from the studio lights. These extra instances are outside the live geometry budget.
 - `src/stage.ts` frames the meshes with an orthographic camera, lights and shadows. Gallery images are rendered from the same generator in one shared thumbnail renderer.
+- `src/development.ts` defines the adult landmarks for each inherited body type. `src/comparison.ts` queues visible portraits, reuses their encoded images and aligns each row from the orthographic camera bounds.
 - `src/main.ts` manages controls and local saves.
 
 This is an appearance prototype. The modular surfaces can intersect at extreme proportions. The idle pose uses groups. A production rig, locomotion and combat are outside this version. Levels currently affect visual growth and mutation eligibility.

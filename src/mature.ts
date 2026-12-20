@@ -29,8 +29,8 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
     sea = d.body === 11
   const length = raptor
     ? 1.324 + 0.274 * age
-    : nose * (1.417 + age * (broad ? 0.092 : eastern ? 0.083 : sea ? 0.206 : 0))
-  const depth = 1 + age * (raptor ? 0.092 : broad ? -0.052 : eastern ? -0.12 : sea ? -0.155 : 0)
+    : nose * (1.417 + age * (broad ? 0.092 : eastern ? 0.083 : sea ? 0.116 : 0))
+  const depth = 1 + age * (raptor ? 0.092 : broad ? -0.052 : eastern ? -0.12 : sea ? -0.076 : 0)
   const variation = random(d.seed + 11903)
   const span = length - 0.235 + age * (variation() - 0.5) * 0.095
   const breadth = age * (variation() - 0.5) * 0.127
@@ -122,7 +122,7 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
     [0, -2.05],
   ]
   const { ink, dark, skin, light, belly } = c
-  const shade = skin.clone().lerp(dark, 0.51)
+  const shade = skin.clone().lerp(dark, 0.34)
   const lower = skin.clone().lerp(belly, 0.117)
   const col = [
     light,
@@ -189,7 +189,8 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
           const root = k >= 13 ? 0.5 + 0.009 * (k - 13) : 0.54 - 0.06 * sin((PI * k) / 8)
           const keratin = c.gold
             .clone()
-            .lerp(belly, 0.22 * max(0, 1 - k / 5))
+            .lerp(ink, age * (d.element === 3 ? 0.68 : 0.31))
+            .lerp(belly, 0.13 * max(0, 1 - k / 5))
             .lerp(ink, smooth(t, 0.81, 1) * 0.96)
           if (k >= 13) keratin.multiplyScalar(0.8)
           return color.lerp(keratin, smooth(t, root - 0.042, root + 0.079))
@@ -323,7 +324,7 @@ export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: bo
     { skin, ink, dark, light, gold } = c
   const bird = d.face === 1,
     sea = d.body === 11
-  const edge = skin.clone().lerp(light, 0.37)
+  const edge = skin.clone().lerp(light, 0.22)
   const plate = (from: V, to: V, w: number, normal: V, bend: V, target = p) => {
     const mid = plus(lerp(from, to, 0.38), bend)
     target.tube(
@@ -348,7 +349,7 @@ export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: bo
       plate(
         at,
         plus(at, Q(len, len * ((bird ? 0.81 : 0.72) - 0.24 * t), (sea ? 0.19 : 0.241) * a)),
-        (0.076 + 0.044 * t) * a,
+        (0.06 + 0.053 * t) * a,
         N,
         Q(-0.041, (sea ? 0.069 : 0.091) * a, 0.112 * a),
         arch,
@@ -356,7 +357,7 @@ export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: bo
       // Free the inner end of the brow but keep the temple planted.
       flex(arch.batches.get('armor')!.at(-1)!, (_, x) => {
         const lift = 1 - smooth(x, -0.86, 0.1)
-        return [0.026 * lift, 0.066 * lift, 0.021 * s * lift]
+        return [0.026 * lift, 0.042 * lift, 0.021 * s * lift]
       })
     }
     // Zygomatic ridge following the lower corner of the eye.

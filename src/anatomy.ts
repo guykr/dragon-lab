@@ -365,6 +365,33 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
         const leg = [Q(i * 0.5 - 0.16, h, 0.07), knee, foot, plus(foot, [-0.31, -0.062, s * 0.035])]
         p.tube(leg, [0.129, 0.098, 0.049, 0.003], [dark, skin, ink, gold])
         p.oval(knee, [0.142, 0.137, 0.14], [dark, light])
+        if (age > 0) {
+          const normal = Q(0, 0.17, 1)
+          const bend = Q(0.054, 0.077, 0.087)
+          p.blade(
+            leg[0],
+            plus(knee, Q(0.22 * age, 0.21 * age, 0.11)),
+            0.155 * age,
+            [ink, skin, light, accent],
+            normal,
+            bend,
+            0.61,
+            'armor',
+          )
+          for (let j = 1; j <= 4; j++) {
+            const point = lerp(knee, foot, j * 0.167)
+            p.blade(
+              point,
+              plus(point, Q(0.19 * age, 0.104 * age, 0.089)),
+              0.049,
+              [dark, skin, accent],
+              normal,
+              Q(0.033, 0, 0.017),
+              0.55,
+              'satin',
+            )
+          }
+        }
       }
   }
   if (upright) {
@@ -500,6 +527,8 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
             )
           }
         }
+        // The mature paws and shoulders share a continuous scaled surface.
+        if (pup) continue
         // Layered shoulder scales follow the curve of the shoulder muscle.
         for (let i = 0; i < 4; i++) {
           const a = A(-0.193 + 0.116 * i, h * 0.97 + 0.061 * sin(i * 0.95), w * 0.76)
@@ -549,8 +578,8 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
       const plate = (1 + cos((y - 0.48 * abs(z) + 0.073 * x) * 28)) * 0.5
       const base = skin
         .clone()
-        .lerp(dark, 0.48 * clamp(0.61 - ny))
-        .lerp(light, 0.16 * clamp(ny))
+        .lerp(dark, 0.3 * clamp(0.59 - ny))
+        .lerp(light, 0.11 * clamp(ny))
       return base
         .lerp(belly, bib * (bird ? 0.21 : wolf ? 0.42 : 0.76))
         .multiplyScalar((0.79 + 0.21 * clamp(y * 1.29)) * (1 - 0.41 * bib * plate ** 4))
@@ -583,6 +612,19 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
       points = foot.attributes.position
     for (let i = 0; i < points.count; i++) {
       const y = points.getY(i)
+      // Lift the forward edge of each ventral shield. Fade across the
+      // clavicles so the overlapping ridges end before the arm sockets.
+      if (age && (upright || wolf) && y > 0.56) {
+        const x = points.getX(i),
+          z = abs(points.getZ(i))
+        const coverage =
+          clamp((0.55 - z) * 6) *
+          clamp((-x - 0.48) * 3) *
+          clamp((-foot.attributes.normal.getX(i) - 0.2) * 3) *
+          clamp((y - 0.56) * 3)
+        const phase = (y - 0.48 * z + 0.073 * x) * 28
+        points.setX(i, x - 0.068 * age * coverage * (0.5 - 0.5 * cos(phase)) ** 0.71)
+      }
       if (y < 0.24) points.setY(i, max(0.001, y - 0.039 * (1 - MathUtils.smoothstep(y, 0.033, 0.24))))
     }
     foot.computeVertexNormals()
