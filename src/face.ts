@@ -38,19 +38,32 @@ function nostril(
       if (dist < near) {
         near = dist
         o.copy(hit)
-        if (slit) {
-          // Align the rim to the actual triangle, even on a flared muzzle.
-          n.crossVectors(b.sub(a), e.sub(a)).normalize()
-          if (n.dot(ray.direction) > 0) n.negate()
-        }
+        // Follow the actual skin tangent on rounded snouts and sloping bills.
+        n.crossVectors(b.sub(a), e.sub(a)).normalize()
+        if (n.dot(ray.direction) > 0) n.negate()
       }
     }
   }
   const across = new Vector3().crossVectors(n, new Vector3(0, 1, 0)).normalize()
   if (slit) across.applyAxisAngle(n, Math.sign(at[2]) * 0.419)
   const up = new Vector3().crossVectors(across, n)
+  if (!slit && Number.isFinite(near)) {
+    // Hollow the skin beneath the opening so its center stays dark, even
+    // where the nasal bridge turns sharply away from the tangent plane.
+    for (let i = 0; i < pos.count; i++) {
+      a.fromBufferAttribute(pos, i).sub(o)
+      if (a.lengthSq() > w * w * 2.25) continue
+      const radius = Math.hypot(a.dot(across), a.dot(up) * 1.4) / w
+      const amount = (1 - MathUtils.smoothstep(radius, 0.31, 1.13)) * 0.31 * w
+      a.add(o).addScaledVector(n, -amount)
+      pos.setXYZ(i, a.x, a.y, a.z)
+    }
+    g.computeVertexNormals()
+  }
   const radii = [0, 0.42, 0.63, 0.77, 0.93, 1.16, 1.54]
-  const lift = [0.087, 0.095, 0.16, 0.341, 0.367, 0.237, -0.31]
+  const lift = slit
+    ? [0.087, 0.095, 0.16, 0.341, 0.367, 0.237, -0.31]
+    : [0.058, 0.076, 0.116, 0.173, 0.178, 0.068, -0.34]
   const palette = [c.black, c.black, c.ink, c.dark, pigment, pigment, pigment]
   const xyz: number[] = [],
     uv: number[] = [],
@@ -150,7 +163,15 @@ export function bill(p: Part, c: Style, chick = false) {
   )
   const shell = p.batches.get('satin')!.at(-1)!
   for (const s of sides) {
-    nostril(p, shell, [-1.081, -0.161, 0.253 * s], [-0.52, 0.397, 0.745 * s], 0.061, gold, c)
+    nostril(
+      p,
+      shell,
+      [-1.081, -0.161, 0.253 * s],
+      [-0.52, 0.397, 0.745 * s],
+      chick ? 0.053 : 0.061,
+      gold,
+      c,
+    )
     p.tube(
       [
         [-0.653, -0.363, 0.298 * s],
@@ -169,7 +190,7 @@ export function bill(p: Part, c: Style, chick = false) {
   // Keep the nostrils and both mandibles in the same compact chick profile.
   if (chick)
     for (const piece of p.batches.get('satin')!.slice(first))
-      piece.translate(0.779, 0.308, 0).scale(0.791, 0.795, 0.867).translate(-0.779, -0.308, 0)
+      piece.translate(0.779, 0.308, 0).scale(0.744, 0.783, 0.825).translate(-0.779, -0.308, 0)
 }
 
 export function muzzle(p: Part, d: DNA, c: Style, nose: number) {
@@ -187,7 +208,7 @@ export function muzzle(p: Part, d: DNA, c: Style, nose: number) {
         [tip + 0.005, -0.224, 0],
         [tip + 0.012, -0.264, 0],
       ],
-      [0.021, 0.103, 0.094, 0.054, 0.009],
+      [0.021, 0.099, 0.099, 0.059, 0.009],
       [c.dark, c.ink, c.ink, c.black],
       1.64,
       [0, 0, 1],
@@ -209,7 +230,15 @@ export function muzzle(p: Part, d: DNA, c: Style, nose: number) {
     )
   } else
     for (const s of sides)
-      nostril(p, skull, [tip * 0.918, -0.071, 0.32 * s], [-0.52, 0.65, 0.552 * s], 0.076, c.light, c)
+      nostril(
+        p,
+        skull,
+        [tip * 0.934, -0.082, 0.32 * s],
+        [-0.52, 0.65, 0.552 * s],
+        0.062,
+        c.skin.clone().lerp(c.light, 0.55),
+        c,
+      )
   if (a < 0.24) return
   // A broad hinge narrows towards the chin. The tongue and inner gum sit
   // inside the arc of the canines, recessed from the lip.

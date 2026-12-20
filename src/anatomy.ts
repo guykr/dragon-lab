@@ -651,6 +651,23 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       f.oval([-0.456, 0.036, 0.43 * side], [0.317, 0.368, 0.344], 0.076)
       f.oval([-0.455, 0.293, 0.445 * side], [0.303, 0.172, 0.301], 0.081)
     }
+  const juvenile = d.body >= 10 ? (1 - maturity(d)) ** 2 : 0
+  if (juvenile) {
+    // Bring the cheek up underneath the orbit. The zygomatic arch fans
+    // into the temple instead of ending in an isolated bump below the eye.
+    for (const s of [-1, 1]) {
+      f.oval(
+        [-0.471, -0.207, s * 0.569],
+        [0.367, 0.247, 0.271].map((v) => v * juvenile ** 0.31) as V,
+        0.121 * juvenile,
+      )
+      f.oval(
+        [-0.372, 0.304, s * 0.569],
+        [0.32, 0.194, 0.233].map((v) => v * juvenile ** 0.31) as V,
+        0.098 * juvenile,
+      )
+    }
+  }
   const hasSnout = !growth && d.face !== 1 && (d.body !== 7 || d.face === 2)
   const closed = hasSnout && maturity(d) < 0.24
   if (growth) {
@@ -673,10 +690,10 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
   const lipHeight = (x: number) => {
     const t = clamp((-x - 0.44) / (1.416 * nose - 0.44))
     if (smile)
-      return -0.194 - 0.172 * MathUtils.smoothstep(t, 0.05, 0.7) - 0.029 * sin(Math.PI * t * 2.4)
+      return -0.188 - 0.178 * MathUtils.smoothstep(t, 0.08, 0.81) - 0.013 * sin(Math.PI * t * 2.4)
     if (d.body === 10 && !maturity(d))
       return (
-        -0.191 - 0.194 * MathUtils.smoothstep(t, 0.01, 0.84) + 0.031 * MathUtils.smoothstep(t, 0.83, 1)
+        -0.173 - 0.213 * MathUtils.smoothstep(t, 0.025, 0.82) + 0.029 * MathUtils.smoothstep(t, 0.79, 1)
       )
     return (
       -0.258 -
@@ -686,7 +703,19 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
     )
   }
   if (closed) {
-    f.oval([-nose * 0.813, -0.406, 0], [nose * 0.561, 0.237, d.face === 2 ? 0.47 : 0.566], 0.125)
+    f.oval(
+      [-nose * 0.813, -0.406, 0],
+      [nose * 0.561, 0.237 - (blunt ? 0.035 : 0) * juvenile, d.face === 2 ? 0.47 : 0.566],
+      0.125,
+    )
+    if (juvenile)
+      for (const s of [-1, 1]) {
+        // Paired whisker pads on the cub, broader, flatter maxilla on the swimmer.
+        const center: V = blunt
+          ? [-1.125 * nose, -0.226, s * 0.213]
+          : [-0.954 * nose, -0.203, s * 0.377]
+        f.oval(center, blunt ? [0.278, 0.186, 0.216] : [0.342, 0.176, 0.233], 0.107)
+      }
     f.oval([-nose * 1.154, -0.34, 0], [nose * 0.24, 0.188, d.face === 2 ? 0.303 : 0.432], 0.118)
   }
   if (hasSnout)
@@ -696,7 +725,11 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       0.149,
     )
   if (hasSnout) {
-    f.oval([-nose * 0.669, 0.026, 0], [0.508, 0.334, 0.311], 0.193)
+    f.oval(
+      [-nose * 0.669, 0.026, 0],
+      [0.508, 0.334 - juvenile * (blunt ? 0.073 : 0.026), 0.311 - juvenile * 0.034],
+      0.193,
+    )
     f.oval([-nose * 1.186, -0.197, 0], [nose * 0.251, 0.232, d.face === 2 ? 0.382 : 0.491], 0.102)
   }
   f.bake(p, (x, y, z, nx, ny, nz) => {
@@ -718,9 +751,16 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
     if (closed && x < -0.42) {
       const towardNose = clamp((-x - 0.44) / (1.416 * nose - 0.44))
       const seam = y - lipHeight(x)
+      if (juvenile && blunt)
+        core.lerp(
+          c.belly,
+          0.226 *
+            MathUtils.smoothstep(-x, 0.676, 1.054) *
+            (1 - MathUtils.smoothstep(y, -0.233, -0.029)),
+        )
       core.lerp(d.face === 2 ? c.light : c.belly, clamp(0.5 - seam * 15) * clamp(towardNose * 6))
       const width = smile
-        ? 0.019 + 0.032 * MathUtils.smoothstep(-x, 0.845, 1.16)
+        ? 0.013 + 0.026 * MathUtils.smoothstep(-x, 0.845, 1.16)
         : d.body === 10
           ? 0.023
           : 0.035
@@ -730,7 +770,12 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       )
     }
     const orbit = (x + 0.673) ** 2 + (abs(z) - 0.61) ** 2 + (y - 0.052) ** 2
-    core.lerp(c.ink, 0.948 * Math.exp(-orbit / 0.116))
+    const upper = MathUtils.smoothstep(y, -0.16, 0.17)
+    core.lerp(
+      c.ink,
+      (0.948 + juvenile * (0.23 * upper - 0.295)) *
+        Math.exp(-orbit / (0.116 + juvenile * (upper * 0.033 - 0.019))),
+    )
     if (growth) {
       const stripe = y - 0.097 - (x + 0.68) * (blunt ? 0.47 : bill ? 0.34 : 0.12)
       const mask =
@@ -755,10 +800,14 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       if (!start) continue
       if (closed) {
         const dy = y - lipHeight(x)
-        const cut = (smile ? 0.034 : 0.027) * start * Math.exp(-(dy * dy) / 0.0013)
+        const roll = juvenile * start * 0.011 * Math.exp(-(((dy - 0.058) / 0.051) ** 2))
+        const cut = (smile ? 0.033 : 0.027) * start * Math.exp(-(dy * dy) / 0.0013) - roll
+        const cleft = blunt
+          ? juvenile * 0.023 * Math.exp(-(z * z) / 0.0023) * MathUtils.smoothstep(y, -0.414, -0.304)
+          : 0
         pos.setXYZ(
           i,
-          x + cut * MathUtils.smoothstep(-x / nose, 1.15, 1.41),
+          x + (cut + cleft) * MathUtils.smoothstep(-x / nose, 1.15, 1.41),
           y - cut * dy * (smile ? -10 : 11),
           z * (1 - cut * 1.91),
         )
@@ -773,8 +822,8 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
     // Seat small milk teeth along the sculpted upper lip, including the
     // round front, by finding points on the skin along radial sightlines.
     const pos = p.batches.get('hide')![0].attributes.position
-    for (let j = -10; j <= 10; j++) {
-      const theta = j * 0.143,
+    for (let j = -7; j <= 7; j++) {
+      const theta = j * 0.145,
         dx = -cos(theta),
         dz = sin(theta)
       let score = Infinity,
@@ -793,10 +842,10 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       }
       const [x, , z] = at
       if (score > 0.002) continue
-      const gum: V = [x + 0.003 * dx, lipHeight(x) + 0.049, z + 0.003 * dz]
+      const gum: V = [x - 0.005 * dx, lipHeight(x) + 0.04, z - 0.005 * dz]
       p.tube(
-        [gum, plus(gum, [0.004, -0.026, 0]), plus(gum, [0.007, -0.047 - 0.01 * cos(j * 3), 0])],
-        [0.013, 0.016, 0.002],
+        [gum, plus(gum, [0.004, -0.026, 0]), plus(gum, [0.007, -0.037 - 0.008 * cos(j * 3), 0])],
+        [0.014, 0.015, 0.003],
         [c.ink, c.belly, c.belly],
         0.79,
         [0, 0, 1],

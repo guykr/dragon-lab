@@ -47,8 +47,10 @@ try {
       ['side', -0.099],
       ['rear', 2.42],
       ['hatchling-faces', -0.872],
+      ['paws', -0.725],
+      ['hatchling-blink', -0.872],
     ]) {
-      for (const [i, { root, head }] of models.entries()) {
+      for (const [i, { root, head, pose }] of models.entries()) {
         // Mirror the stance for the right-facing plate, keeping the gaze toward the lens.
         root.scale.z = name === 'hatchlings' ? -root.scale.x : root.scale.x
         scene.add(root)
@@ -77,10 +79,16 @@ try {
         camera.position.add(
           new T.Vector3((box.min.x + box.max.x) / 2, 0, 0).applyQuaternion(camera.quaternion),
         )
-        if (name === 'hatchling-faces') {
+        if (name === 'hatchling-blink') pose(2.21)
+        if (name === 'hatchling-faces' || name === 'hatchling-blink' || name === 'paws') {
           const target = head.localToWorld(new T.Vector3(-0.105, 0.204, 0))
-          const half = 1.445 * head.getWorldScale(new T.Vector3()).x
-          camera.position.set(Math.sin(theta), 0.071, Math.cos(theta)).multiplyScalar(15).add(target)
+          const feet = name === 'paws'
+          if (feet) target.set(i === 1 ? -0.223 : -0.64, 0.584, 0.32)
+          const half = feet ? 0.936 : 1.445 * head.getWorldScale(new T.Vector3()).x
+          camera.position
+            .set(Math.sin(theta), feet ? 0.182 : 0.071, Math.cos(theta))
+            .multiplyScalar(15)
+            .add(target)
           camera.lookAt(target)
           Object.assign(camera, {
             left: -half,

@@ -145,6 +145,17 @@ test('eyelids sweep across stationary corneas and reset after a glance', () => {
     pose(1.38)
     assert.notDeepEqual(look, eye.look.array)
     pose(2.21)
+    // Each eye uses interleaved upper and lower strips. Check both sides
+    // at the center of the closed lid, including single-sided materials.
+    const normals = head.getObjectByName('Eyelids').geometry.attributes.normal
+    const strip = 9
+    const cols = lid.count / (4 * strip)
+    for (const side of [-1, 1]) {
+      const middle = ((side === 1 ? cols : 0) + Math.floor(cols / 2)) * 2 * strip
+      for (const index of [middle + 3, middle + strip + 3]) {
+        assert.ok(side * normals.getZ(index) - normals.getX(index) > 0.5, 'lid should face out')
+      }
+    }
     assert.notDeepEqual(original, lid.array)
     assert.ok(lid.array.every(Number.isFinite))
     assert.deepEqual(lens, eye.position.array)
