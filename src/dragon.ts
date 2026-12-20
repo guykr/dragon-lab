@@ -1,3 +1,4 @@
+import { elemental, mantle, infuseWing } from './elements.ts'
 import { anatomy, skull } from './anatomy.ts'
 import * as T from 'three'
 import { Part, grad, plus, times, lerp, type V, type Materials, type Tint } from './mesh.ts'
@@ -14,6 +15,12 @@ function style(d: DNA) {
   const gold = hex('ffbd54'),
     white = hex('fffbea'),
     black = hex('100c22')
+  if (d.echo !== undefined && d.echo !== d.element) {
+    const echo = swatches[d.echo]
+    iris.copy(hex(echo[2]))
+    accent.lerp(hex(echo[4]), 0.57)
+    dark.lerp(hex(echo[0]), 0.44)
+  }
   return { dark, skin, light, belly, accent, iris, ink, gold, white, black }
 }
 export type Style = ReturnType<typeof style>
@@ -34,7 +41,7 @@ function flower(p: Part, o: V, w: number, s: number, c: Style) {
 }
 
 // Local space is centered between the eyes, facing toward negative X.
-function face(d: DNA, c: Style, materials: Materials, preview:boolean) {
+function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   const { dark, skin, light, belly, accent, iris, ink, gold, white, black } = c
   const h = new Part(),
     blink = new Part(),
@@ -48,7 +55,7 @@ function face(d: DNA, c: Style, materials: Materials, preview:boolean) {
     nose = long ? 1.17 : raptor ? 1.05 : 0.93
   const fork = 0.84 + rng() * 0.39,
     sweep = rng() * 0.29
-  skull(h,d,c,nose,preview)
+  skull(h, d, c, nose, preview)
   // Scooped lower jaw, dark lip and a soft muzzle.
   if (beak) {
     h.tube(
@@ -92,7 +99,6 @@ function face(d: DNA, c: Style, materials: Materials, preview:boolean) {
       36,
     )
     h.oval([-nose * 0.76, -0.332, 0], [nose * 0.63, 0.162, 0.616], ink, [0, 0, 0.038], 'satin', 32)
-
   }
   for (const s of sides) {
     const P = (x: number, y: number, z: number): V => [x, y, s * z]
@@ -370,6 +376,7 @@ function face(d: DNA, c: Style, materials: Materials, preview:boolean) {
         )
     }
   }
+  mantle(h, d, c)
   // Forehead gem and layered crest
   for (let j = 0; j < 3; j++)
     h.blade(
@@ -395,6 +402,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
     { ink, dark, skin, light, belly, accent, gold } = c
   const W = (x: number, y: number, z: number): V => [x, y, s * z],
     N = W(-0.46, 0, 1)
+  const edgeTips: V[] = []
   const base = W(0, 0, 0),
     arm = W(0.245, 0.782, 0.58),
     wrist = W(0.466, 1.22, 0.843)
@@ -420,7 +428,13 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
       pos,
       uv,
       idx,
-      (u, v) => grad([dark, shade, shade, mix(shade, accent, 0.45), belly], v ** 2),
+      (u, v) => {
+        const vein = Math.pow(Math.abs(Math.cos(PI * (u * 3 + v * 0.4))), 14)
+        const rim = Math.pow(1 - Math.sin(PI * u), 4)
+        return grad([dark, shade, shade, accent, belly], v ** 1.3).multiplyScalar(
+          1 - 0.26 * vein - 0.41 * rim,
+        )
+      },
       'satin',
     )
   }
@@ -434,6 +448,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
       W(0.84, -0.23, 0.538),
       base,
     ]
+    edgeTips.push(...ribs.slice(0, 4))
     for (let j = 1; j < ribs.length; j++) {
       membrane(ribs[j - 1], ribs[j], wrist, j % 2 ? skin : mix(skin, light, 0.24))
       p.tube([wrist, lerp(wrist, ribs[j], 0.8), ribs[j]], [0.071, 0.031, 0], [ink, dark, belly])
@@ -504,13 +519,41 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
       const end = fin
         ? W(1.234 + 0.676 * sin(PI * t), 1.67 - 1.86 * t, 1.332 - t * 0.58)
         : W(1.93 + 0.185 * sin(PI * t) - t * 0.758, 2.063 * span * (1 - t) - 0.26 * t, 1.79 - t * 0.99)
+      edgeTips.push(end)
       const bend = W(0.029, 0.133, 0.033)
       const paint = leaf
         ? [dark, skin, j % 2 ? light : skin, belly]
         : fin
           ? [dark, skin, accent, belly]
           : [dark, dark, j % 2 ? skin : mix(light, skin, 0.25), light, belly]
-      p.blade(root, end, leaf ? 0.306 : 0.21, paint, N, bend, 0.337)
+      p.blade(
+        root,
+        end,
+        leaf ? 0.306 : 0.21,
+        (u, v) =>
+          grad(paint, v).multiplyScalar(
+            0.8 + 0.2 * Math.abs(cos(2 * PI * u)) + 0.098 * cos(v * 19 + sin(u * PI) * 5),
+          ),
+        N,
+        bend,
+        0.337,
+      )
+      const shaft = plus(lerp(root, end, 0.59), plus(bend, times(N, 0.062)))
+      p.tube([root, shaft, end], [0.024, 0.016, 0], [dark, light, belly], 1, N, 'satin', 5, 10)
+      for (let k = 0; k < 4; k++) {
+        const t = 0.186 + 0.154 * k,
+          centre = plus(lerp(root, end, t), plus(times(bend, sin(t * PI)), times(N, 0.062)))
+        p.tube(
+          [centre, plus(centre, W(0.148, 0.139, 0.03))],
+          [0.01, 0],
+          mix(light, belly, 0.23),
+          1,
+          N,
+          'satin',
+          4,
+          3,
+        )
+      }
       if (leaf || fin)
         p.tube(
           [root, plus(lerp(root, end, 0.42), plus(bend, times(N, 0.079))), end],
@@ -542,55 +585,13 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
       )
     }
   }
+  infuseWing(p, d, c, s, wrist, edgeTips)
   const g = p.finish(materials)
   const k = (d.span / 100) * (d.body === 1 ? 1.13 : d.body === 2 ? 0.77 : 1)
   g.scale.setScalar(k)
   return g
 }
 
-function growth(p: Part, d: DNA, c: Style, o: V, v: V, w: number) {
-  const { skin, dark, accent, light, belly, iris, white } = c
-  const Q = (t: number) => plus(o, times(v, t))
-  switch (d.element) {
-    case 0:
-      p.tube([o, Q(0.42), Q(0.7), Q(1)], [0.055, w, w * 0.72, 0], [dark, skin, light, belly], 0.67)
-      break
-    case 1:
-      p.tube(
-        [o, Q(0.24), plus(Q(0.57), [w * 0.41, 0, 0]), plus(Q(0.8), [-w * 0.29, 0, 0]), Q(1)],
-        [0.033, w, w * 0.67, w * 0.33, 0],
-        [dark, skin, light, accent],
-      )
-      break
-    case 2:
-      p.tube(
-        [o, Q(0.32), Q(0.72), Q(1)],
-        [0.038, w, w * 0.855, 0],
-        [skin, light, accent, white],
-        1,
-        [0, 0, 1],
-        'facet',
-        5,
-        6,
-      )
-      break
-    case 3:
-      p.tube(
-        [o, plus(Q(0.48), [-w * 0.68, 0, 0]), plus(Q(0.53), [w * 0.68, 0, 0]), Q(1)],
-        [w * 0.67, w * 0.54, w * 0.48, 0],
-        [dark, accent, iris],
-        0.71,
-        [0, 0, 1],
-        'facet',
-        6,
-        7,
-      )
-      break
-    case 4:
-      p.blade(o, Q(1), w, [dark, skin, accent, belly], [0, 0, 1], [0, 0.07, 0], 0.27)
-      break
-  }
-}
 function tailTip(p: Part, d: DNA, c: Style, o: V) {
   const { dark, skin, light, belly, accent, gold, ink } = c
   const P = (x: number, y: number, z: number): V => plus(o, [x, y, z])
@@ -653,59 +654,54 @@ function tailTip(p: Part, d: DNA, c: Style, o: V) {
         break
     }
   }
-  if (d.tail === 0 && d.element === 0) flower(p, P(0, 0.191, 0.18), 0.219, 1, c)
+  if (d.tail === 0 && (d.echo ?? d.element) === 0) flower(p, P(0, 0.191, 0.18), 0.219, 1, c)
 }
 
-export function dragon(d: DNA, materials: Materials,preview=false) {
-  const rng = random(d.seed),
-    c = style(d)
-  const wyrm=d.body===2,wyvern=d.body===1
- const body=new Part(),root=new T.Group()
- const {hx,hy,spine,radii,headSize,socket}=anatomy(d,body,c,preview)
- const path = new T.CatmullRomCurve3(
-    spine.map((a) => new T.Vector3(...a)),
-    false,
-    'catmullrom',
-    0.46,
-  )
-  for (let j = 3; j < spine.length - 1; j++) {
-    const a = spine[j],
-      r = radii[j],
-      scale = Math.min(1, r * 2.5)
-    const tangent = path.getTangent(j / (spine.length - 1))
-    const up = new T.Vector3(0, 1, 0)
-    up.addScaledVector(tangent, -tangent.y).normalize()
-    if (!wyrm || j < 8 || j > 10) {
-      const dir = up
-        .clone()
-        .multiplyScalar(0.512 + rng() * 0.176)
-        .addScaledVector(tangent, 0.225)
-      growth(
-        body,
-        d,
-        c,
-        plus(a, times(up.toArray(), r * 0.48)),
-        times(dir.toArray(), scale),
-        0.163 * scale,
-      )
-    }
-  }
-  tailTip(body, d, c, spine.at(-1)!)
-  const {head,eyes}=face(d,c,materials,preview)
+export function dragon(d: DNA, materials: Materials, preview = false) {
+  const c = style(d)
+  const wyvern = d.body === 1
+  const body = new Part(),
+    root = new T.Group()
+  const { hx, hy, spine, radii, headSize, socket } = anatomy(d, body, c, preview)
+  const fx = elemental(d, c, materials, spine, radii, hy, hx, headSize)
+  root.add(fx.group)
+  const secondary = d.echo === undefined ? c : style({ ...d, element: d.echo, hue: 0, echo: undefined })
+  tailTip(body, d, secondary, spine.at(-1)!)
+  const { head, eyes } = face(d, c, materials, preview)
   head.position.set(hx, hy, 0)
   head.scale.setScalar(headSize)
   if (d.face === 3) head.scale.multiply(new T.Vector3(1.13, 0.91, 0.966))
   if (d.face === 2) head.scale.multiplyScalar(1.064)
   const wings = sides.map((s) => {
-    const g = wing(d, c, s, materials)
-    g.position.set(socket[0],socket[1],s*socket[2])
-    g.scale.y*=d.build===0?.74:d.build===1?.883:1.09
-    g.scale.z*=d.build===1?1.12:1
-    g.scale.x*=d.build===0?.88:d.build===1?.918:.95
+    const g = wing(
+      d,
+      {
+        ...c,
+        light: mix(c.light, secondary.light, 0.66),
+        skin: mix(c.skin, secondary.skin, 0.26),
+        accent: secondary.accent,
+        belly: mix(c.belly, secondary.light, 0.44),
+      },
+      s,
+      materials,
+    )
+    g.position.set(socket[0], socket[1], s * socket[2])
+    g.scale.y *= d.build === 0 ? 0.74 : d.build === 1 ? 0.883 : 1.09
+    g.scale.z *= d.build === 1 ? 1.12 : 1
+    g.scale.x *= d.build === 0 ? 0.88 : d.build === 1 ? 0.918 : 0.95
+    if (d.element === 4) {
+      g.scale.y *= 0.708
+      g.scale.x *= 1.11
+    }
+    if (d.element === 3) {
+      g.scale.z *= 1.125
+      g.scale.y *= 1.084
+    }
     return g
   })
   root.add(body.finish(materials), head, ...wings)
   function pose(t: number) {
+    fx.tick(t)
     const b = sin(t * 1.83)
     head.position.y = hy + b * 0.032
     head.rotation.set(
@@ -717,10 +713,9 @@ export function dragon(d: DNA, materials: Materials,preview=false) {
     eyes.scale.y = 1 - 0.949 * closed
     wings.forEach((g, i) => {
       g.rotation.x = sides[i] * b * 0.034
-      g.rotation.z = (d.build===1?.033:d.build===0?-.084:.049)+0.033 * b
+      g.rotation.z = (d.build === 1 ? 0.033 : d.build === 0 ? -0.084 : 0.049) + 0.033 * b
     })
   }
   pose(0)
-  return { root, pose, c }
+  return { root, pose, c, sparkles: fx.points }
 }
-

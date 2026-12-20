@@ -52,8 +52,8 @@ export function generate(seed: number): DNA {
 export function valid(d: DNA) {
   return (
     !!d &&
-    (d.echo===undefined || (Number.isInteger(d.echo)&&!!traits.element[d.echo])) &&
-    (d.generation===undefined || (Number.isSafeInteger(d.generation)&&d.generation>=0)) &&
+    (d.echo === undefined || (Number.isInteger(d.echo) && !!traits.element[d.echo])) &&
+    (d.generation === undefined || (Number.isSafeInteger(d.generation) && d.generation >= 0)) &&
     Number.isInteger(d.seed) &&
     d.seed >= 0 &&
     d.seed < 1e6 &&
@@ -73,7 +73,7 @@ export const starters: DNA[] = [
   [78885, 2, 4, 3, 5, 2, 0, 100, 116, 118, -26],
   [35621, 1, 0, 1, 4, 4, 3, 108, 115, 97, -36],
 ].map(([seed, body, element, crown, wings, tail, pattern, span, horns, size, hue], i) => ({
-  build:[2,1,2,0,1,0][i],
+  build: [2, 1, 2, 0, 1, 0][i],
   face: [0, 0, 3, 2, 3, 1][i],
   seed,
   body,
@@ -125,4 +125,3 @@ export const swatches = [
   ['342063', '8052d7', 'd8a4ff', 'ffe3ee', 'ff81c6', '6afaff', '231441'],
   ['124376', '168bb3', '52e3de', 'fff2ca', 'ff7965', 'ffc572', '142e56'],
 ]
-

@@ -215,7 +215,7 @@ export function studio(host: HTMLElement) {
   }
   function render() {
     if (!current) return
-    particles.visible = base.visible = !mono
+    current.sparkles.visible = particles.visible = base.visible = !mono
     stage.overrideMaterial = mono ? flat : null
     current.pose(t)
     particles.rotation.y = t * 0.026
@@ -236,7 +236,7 @@ export function studio(host: HTMLElement) {
   lighting(scene)
   small.setSize(320, 232)
   function thumb(d: DNA) {
-    const model = dragon(d, mat,true)
+    const model = dragon(d, mat, true)
     scene.add(model.root)
     frame(lens, model.root, 320 / 232, false)
     small.render(scene, lens)
@@ -265,4 +265,3 @@ export function studio(host: HTMLElement) {
     },
   }
 }
-
