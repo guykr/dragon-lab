@@ -46,15 +46,14 @@
             <i data-lucide="sparkles"></i><span>High fidelity</span>
           </button>
           <div class="age-tools">
+            <div class="age-slider" title="Preview a level without changing the saved dragon">
+              <output id="age-label" for="age"></output>
+              <input id="age" aria-label="Preview level" type="range" min="1" max="8" step="1" value="1" />
+            </div>
             <button id="growth" title="Compare growth at one scale">
               <strong id="level"></strong><span id="scale"></span><span id="rare"></span
               ><span class="peek">Growth ↗</span>
             </button>
-            <select
-              aria-label="Preview age"
-              id="age"
-              title="Preview a level without changing the saved dragon"
-            ></select>
           </div>
           <div class="identity">
             <div id="code"></div>

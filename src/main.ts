@@ -200,7 +200,7 @@ const updateSaved = () => {
   el('count').textContent = String(saved.length)
 }
 // Age previews are render-only. Saving and recombining always use the original DNA.
-const ages = el('age') as HTMLSelectElement
+const ages = el('age') as HTMLInputElement
 const stageNames = [
   'Hatchling',
   'Whelp',
@@ -211,17 +211,28 @@ const stageNames = [
   'Mature',
   'Adult',
 ]
-ages.add(new Option('Preview age', '0'))
-stageNames.forEach((t, i) => ages.add(new Option('Lv ' + (i + 1) + ' · ' + t, String(i + 1))))
+function resetAge() {
+  ages.max = String(Math.max(stageNames.length, level(d)))
+  ages.value = String(level(d))
+}
 function project(n: number): DNA {
-  return !n || n === level(d)
+  return n === level(d)
     ? d
     : { ...d, generation: n - 1, mutation: n >= level(d) ? d.mutation : undefined }
 }
-ages.onchange = () => update()
-let draw = 0
-function update(reset = true) {
-  const model = project(Number(ages.value))
+let draw = 0,
+  pendingAge = 0
+ages.oninput = () => update(true, true)
+ages.onchange = () => {
+  if (pendingAge) update()
+}
+function update(reset = true, scrubbing = false) {
+  const n = ages.valueAsNumber
+  const model = project(n)
+  const stage = stageNames[n - 1] ?? 'Adult'
+  ages.style.setProperty('--percent', ((n - 1) / (Number(ages.max) - 1)) * 100 + '%')
+  ages.setAttribute('aria-valuetext', 'Level ' + n + ', ' + stage + (model === d ? '' : ', preview'))
+  el('age-label').textContent = 'Lv ' + n + ' · ' + stage
   el('viewer').classList.toggle('forecast', model !== d)
   document.querySelector('h1')!.textContent = name(d)
   el('subtitle').innerHTML =
@@ -259,12 +270,19 @@ function update(reset = true) {
   icons()
   cancelAnimationFrame(draw)
   view.invalidate()
-  draw = requestAnimationFrame(() => view.show(model, reset))
+  // Update the readout immediately. Skip intermediate mesh builds during a drag.
+  clearTimeout(pendingAge)
+  const render = () => {
+    pendingAge = 0
+    draw = requestAnimationFrame(() => view.show(model, reset))
+  }
+  if (scrubbing) pendingAge = window.setTimeout(render, 110)
+  else render()
 }
 function choose(v: DNA) {
-  ages.value = '0'
   original = v
   d = { ...v }
+  resetAge()
   update()
 }
 el('fields')
@@ -398,7 +416,7 @@ el('growth').onclick = () => {
   rows.forEach((row, i) => {
     const card = document.createElement('button')
     card.onclick = () => {
-      ages.value = String(level(row) === now ? 0 : level(row))
+      ages.value = String(level(row))
       dialog.close()
       update()
     }
@@ -415,7 +433,7 @@ el('growth').onclick = () => {
 const comparisons = comparison(el('comparison'), view.study, (v, age, face) => {
   dialog.close()
   loadInStudio(v)
-  ages.value = age === 1 ? '0' : String(age)
+  ages.value = String(age)
   update()
   for (const [id, on] of [
     ['light', true],
@@ -552,7 +570,6 @@ function loadInStudio(v: DNA) {
   gallery('lineup', batch)
 }
 function mode(on: boolean) {
-  ages.value = '0'
   crossing = on
   if (location.protocol !== 'file:')
     history.replaceState(null, '', location.pathname + location.search + (on ? '#combine' : ''))
@@ -565,6 +582,7 @@ function mode(on: boolean) {
 function studioMode() {
   mode(false)
   d = working
+  resetAge()
   update()
 }
 function unique(rows: DNA[]) {
@@ -598,10 +616,10 @@ function pickParent(side: Source) {
   )
 }
 function selectChild(i: number) {
-  ages.value = '0'
   selected = i
   const { child, from, echoFrom, mutationFrom } = family[i]
   d = child
+  resetAge()
   update()
   const mutant = parents.A.mutation || parents.B.mutation
   el('odds').textContent =

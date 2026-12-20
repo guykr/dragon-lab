@@ -846,7 +846,7 @@ dialog {
   #viewer {
     position: sticky;
     top: 0;
-    height: clamp(324px, 47svh, 450px);
+    height: clamp(344px, 50svh, 470px);
     min-height: 0;
     z-index: 2;
     background: #171828;
@@ -945,8 +945,10 @@ dialog {
 .age-tools {
   position: absolute;
   left: var(--s);
-  bottom: 22px;
+  bottom: 18px;
   display: flex;
+  flex-wrap: wrap-reverse;
+  max-width: calc(100% - 310px);
   gap: 7px;
   align-items: center;
 }
@@ -1021,9 +1023,8 @@ dialog {
 }
 @media (max-width: 850px) {
   .age-tools {
-    bottom: 10px;
+    bottom: 6px;
     gap: 4px;
-    flex-wrap: wrap;
     max-width: calc(100% - 225px);
   }
   #growth {
@@ -1128,16 +1129,24 @@ dialog {
 #portraits span {
   width: 100%;
 }
-#age {
+.age-slider {
+  width: 162px;
+  min-width: 0;
+  padding: 5px 12px 1px;
+  border: 1px solid #ffffff21;
+  border-radius: 12px;
   background: #171826eb;
   color: #e1dcfa;
-  appearance: auto;
   font-size: 12px;
-  cursor: pointer;
-  width: 135px;
-  padding: 8px;
+  font-weight: 700;
+  text-align: center;
 }
-.forecast #age {
+#age {
+  display: block;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.forecast .age-slider {
   border-color: var(--lav);
   background: #372e55;
 }
@@ -1155,10 +1164,16 @@ dialog {
   text-shadow: none;
 }
 @media (max-width: 850px) {
-  #age {
+  #stage {
+    bottom: 42px;
+  }
+  #viewer:has(#stage.mono) {
+    background: #e2e2ea;
+  }
+  .age-slider {
+    width: 142px;
     font-size: 11px;
-    width: 109px;
-    padding: 6px;
+    padding-inline: 7px;
   }
   #stage.day:before {
     background: linear-gradient(#f7f6f5 70%, transparent);
@@ -1193,9 +1208,9 @@ dialog {
   .tools button {
     padding: 7px 6px;
   }
-  .age-tools #age {
-    width: 98px;
-    padding: 6px 2px;
+  .age-slider {
+    font-size: 10px;
+    padding-inline: 5px;
   }
   .age-tools #rare:not(:empty) {
     display: block;
