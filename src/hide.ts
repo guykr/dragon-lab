@@ -2,13 +2,14 @@ import * as T from 'three'
 
 // Local-space triplanar scales stay attached when the head turns. The height
 // gradient perturbs the lit normal without a UV seam at the throat or hips.
-export function scaledHide(nap = false, armor = false, pearl = false) {
+export function scaledHide(nap = false, armor: boolean | 'face' = false, pearl = false) {
   const mat = new T.MeshStandardMaterial({
     vertexColors: true,
     roughness: pearl ? 0.399 : nap ? 0.83 : 0.61,
     metalness: 0.034,
   })
-  mat.customProgramCacheKey = () => (armor ? 'armor' : nap ? 'nap' : pearl ? 'pearl' : 'scales')
+  mat.customProgramCacheKey = () =>
+    armor === 'face' ? 'face' : armor ? 'armor' : nap ? 'nap' : pearl ? 'pearl' : 'scales'
   if (nap || armor) mat.side = T.DoubleSide
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
@@ -102,8 +103,10 @@ export function scaledHide(nap = false, armor = false, pearl = false) {
    vec3 weights=pow(abs(n),vec3(5.));
    weights/=max(.001,dot(weights,vec3(1.)));
    ${
-     armor
-       ? `
+     armor === 'face'
+       ? facialRelief
+       : armor
+         ? `
    // Separate fixed grids avoid stretching the scales at the jaw hinge.
    // Broader shields on the orbital arch give way to fine, soft lip scales.
    vec3 q=skinP+.005*sin(39.*skinP.zxy)+.017*sin(11.*skinP.yzx);
@@ -131,7 +134,7 @@ export function scaledHide(nap = false, armor = false, pearl = false) {
    detail.y*=1.+.257*mottle+.099*grain;
    detail.y*= (.946+.189*hair(q.xy*4.2))*(1.-.52*crease);
    `
-       : `vec2 detail=scute(texP.xy)*weights.z+scute(texP.zy)*weights.x+scute(texP.xz)*weights.y;`
+         : `vec2 detail=scute(texP.xy)*weights.z+scute(texP.zy)*weights.x+scute(texP.xz)*weights.y;`
    }
    diffuseColor.rgb*=mix(1.,detail.y,mask);
    ${
@@ -145,7 +148,7 @@ export function scaledHide(nap = false, armor = false, pearl = false) {
     `
        : ''
    }
-   float relief=detail.x*mask*${armor ? '.012' : pearl ? '.0021' : '.005'};
+   float relief=detail.x*mask*${armor === 'face' ? '.011' : armor ? '.012' : pearl ? '.0021' : '.005'};
    `
    }
   `,
@@ -195,6 +198,57 @@ export function scaledHide(nap = false, armor = false, pearl = false) {
   }
   return mat
 }
+
+// The three projections use the same rest-space coordinates on the skull,
+// mobile brows and jaw. Keep separate pitches so a changing density never
+// stretches an individual scale across a joint.
+const facialRelief = `
+   vec3 q=vec3(skinP.xy,abs(skinP.z));
+   float mottle=hair(q.xy*4.+q.z)+.6*hair(q.zy*9.+q.x)+.38*hair(q.xz*19.-q.y);
+   float grain=hair(q.xy*85.+q.z*21.)+.5*hair(q.xz*124.-q.y*33.);
+   vec3 orbit=q-vec3(-.632,.107,.68);
+   float along=dot(orbit.xz,vec2(.684,.729));
+   float across=orbit.y-.31*along;
+   float socket=length(vec3(along,1.49*across,.64*(orbit.x-orbit.z)));
+   float rim=1.-smoothstep(.165,.36,socket);
+   float lip=(1.-smoothstep(-.37,-.03,q.y))*smoothstep(.44,1.2,-q.x);
+   float nose=smoothstep(1.,1.55,-q.x);
+   float crest=smoothstep(.12,.51,q.y)*(1.-rim);
+   float fine=max(rim,max(lip,.67*nose));
+   // Sweep the cheek backward and curve the rows above and below the eye.
+   vec3 p=q+.003*sin(q.zxy*46.)+.01*mottle;
+   p.y-=.36*q.x+.042*sin(q.x*6.+q.z*2.);
+   p.y+=.096*rim*tanh(9.*across)*along;
+   p.x+=.22*q.y+.13*q.z;
+   p.z-=.31*q.x*smoothstep(.05,.45,q.z);
+   vec3 mid=p*vec3(15.,30.,22.);
+   vec3 ridge=p*vec3(8.,17.,13.);
+   vec3 fineP=p*vec3(31.,49.,38.);
+   vec2 detail=plates(mid.xy)*weights.z+plates(mid.zy)*weights.x+plates(mid.xz)*weights.y;
+   vec2 large=plates(ridge.xy)*weights.z+plates(ridge.zy)*weights.x+plates(ridge.xz)*weights.y;
+   vec2 small=plates(fineP.xy)*weights.z+plates(fineP.zy)*weights.x+plates(fineP.xz)*weights.y;
+   float focus=1.-smoothstep(.009,.031,length(fwidth(skinP)));
+   // Rank overlapping scales along the lift of the cheekbone.
+   vec2 rows=scute(p.xy*vec2(.89,1.65))*weights.z+scute(p.xz*vec2(.92,1.57))*weights.y+scute(p.zy*vec2(.93,1.7))*weights.x;
+   float overlap=smoothstep(.16,.65,q.z)*(1.-fine);
+   detail=mix(detail,large*vec2(1.39,1.),crest*.86);
+   detail+=vec2(.64,.67)*(rows-vec2(.28,.96))*overlap;
+   detail=mix(detail,small*vec2(.73,.91)+vec2(.02,.075),fine*.9);
+   detail+=(small-vec2(.29,.86))*vec2(.14,.25)*focus;
+   detail.x+=.11*mottle+.16*grain*focus;
+   detail.y=clamp(1.+(detail.y-1.)*(.67+.33*focus),.48,1.42);
+   detail.y*=1.+.294*mottle+.13*grain*focus;
+   detail.y*=1.-.28*rim*smoothstep(-.02,.09,across);
+   // Two fine folds follow the bony outer corner, fading before the temple.
+   float outer=smoothstep(-.055,.095,along)*(1.-smoothstep(.2,.5,along))
+     *(1.-smoothstep(.19,.38,abs(orbit.z)));
+   float fold=across+.016*sin(along*18.)+.006*grain;
+   float crimp=exp(-pow(abs(fold+.099-.20*along)*81.,2.))
+      +.72*exp(-pow(abs(fold+.132+.06*along)*116.,2.));
+   detail.x-=.53*outer*crimp;
+   detail.y*=1.-.33*outer*crimp;
+   detail.x*=.53+.47*focus;
+`
 
 // Diffuse transmission through thin surfaces, weighted by the studio lamps.
 // Keep the depth buffer intact where many overlapping vanes meet.

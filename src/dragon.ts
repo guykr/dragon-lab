@@ -393,10 +393,13 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
     h.batches.set('pearl', [...h.batches.get('hide')!, ...(h.batches.get('pearl') ?? [])])
     h.batches.delete('hide')
   }
-  const head = h.finish(materials)
+  // Local scale flow is shared by the moving and stationary facial skin.
+  // Keratin, eyes and plumage retain their own separate materials.
+  const finishes = grow ? { ...materials, armor: materials.faceArmor } : materials
+  const head = h.finish(finishes)
   if (d.body === 5) head.add(blink.finish(materials))
   function control(part: Part, name: string) {
-    const group = part.finish(materials)
+    const group = part.finish(finishes)
     group.name = name
     head.add(group)
     const weights = group.children.map((mesh) => (mesh as T.Mesh).morphTargetInfluences!)
@@ -407,7 +410,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   const bite = grow && !deepJaw(d) && control(jaw, 'Bite')
   const flare = grow && !deepJaw(d) && control(pores, 'Nostrils')
   const arches = grow ? brows.map((part, i) => control(part, i ? 'Right brow' : 'Left brow')) : []
-  const look = d.body === 5 ? () => {} : eyes(head, d, c, materials, preview)
+  const look = d.body === 5 ? () => {} : eyes(head, d, c, finishes, preview)
   function emote(mood: ReturnType<ReturnType<typeof expression>>) {
     look(mood)
     if (bite && flare) {

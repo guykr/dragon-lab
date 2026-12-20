@@ -1,4 +1,4 @@
-import { Color, MathUtils, Float32BufferAttribute, type BufferGeometry } from 'three'
+import { Color, MathUtils, Vector3, Float32BufferAttribute, type BufferGeometry } from 'three'
 import { Part, grad, plus, lerp, type V } from './mesh.ts'
 import { maturity, random, type DNA } from './dna.ts'
 import type { Style } from './dragon.ts'
@@ -63,8 +63,15 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
         : eastern
           ? 0.139 * sin(t * PI * 2 + 0.55)
           : -0.017 * flare + 0.101 * (1 - forward) - 0.094 * t
-    const lip = -0.237 - 0.084 * t - 0.058 * sin(PI * t) + 0.035 * sin(2 * PI * t + 0.46) + age * curl
-    const open = smooth(t, 0.16, 0.786)
+    // The corner is drawn up behind the canine, falling again where the
+    // lips meet the chin. Counteract the offset at the nasal ridge.
+    const lift =
+      age *
+      (raptor ? 0.016 : broad ? 0.036 : sea ? 0.028 : 0.026) *
+      (Math.exp(-(((t - 0.38) / 0.144) ** 2)) - 0.38 * Math.exp(-(((t - 0.635) / 0.137) ** 2)))
+    const lip =
+      lift - 0.237 - 0.084 * t - 0.058 * sin(PI * t) + 0.035 * sin(2 * PI * t + 0.46) + age * curl
+    const open = smooth(t, 0.265, 0.77)
     const gap =
       (raptor ? 0.019 : fire ? 0.165 : broad ? 0.069 : sea ? 0.062 : 0.074) * open * (0.61 + 0.39 * age)
     const h =
@@ -87,7 +94,7 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
       w,
       lip,
       gap,
-      h,
+      h: h - lift / depth,
       hook,
       taper,
     }
@@ -124,6 +131,10 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
     [0.53, -1.928],
     [0.27, -2.023],
     [0, -2.05],
+  ]
+  // Lateral displacement at each landmark of the lip section.
+  const relief = [
+    0, 0, 0, 0.009, 0.052, 0.027, 0.047, 0.008, 0, 0, 0, 0, 0.008, 0.026, 0.051, 0.029, 0.009, 0, 0,
   ]
   const { ink, dark, skin, light, belly } = c
   const shade = skin.clone().lerp(dark, 0.34)
@@ -168,6 +179,19 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
         depth *
         taper *
         (1 + age * smooth(t, 0.26, 0.92) * (broad ? -0.137 : raptor ? -0.558 : sea ? -0.021 : -0.22))
+      // Model a contracting cheek pad and roll the lip over the roots of
+      // the teeth. Keep the leading edge of the bill slender and rigid.
+      const muscle =
+        age *
+        smooth(t, 0.1, 0.31) *
+        (1 - smooth(t, 0.36, broad ? 0.708 : 0.606)) *
+        (raptor ? 0.41 : broad ? 1.24 : 0.88)
+      const roll = age * smooth(t, 0.225, 0.39) * (1 - smooth(t, 0.71, 0.933)) * (raptor ? 0 : 1)
+      // Set the upper nasal sidewalls in from the lip. Preserve the
+      // lower jaw width and both centerline seams as the bite opens.
+      const plane = raptor
+        ? 0
+        : age * smooth(t, 0.13, 0.46) * (1 - smooth(t, 0.77, 1)) * (broad ? 0.183 : 0.108)
       for (let k = 0; k < n; k++) {
         const [z, v] = section[k]
         const bottom = v < 0
@@ -177,15 +201,13 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
           (bottom && raptor ? 0.242 * age * r * hook : 0) +
           (bottom ? -gap * r + min(0, v + 1) * chin : h * v * depth)
         const index = xyz.length / 3
-        // Set the upper nasal sidewalls in from the lip. Preserve the
-        // lower jaw width and both centerline seams as the bite opens.
-        const plane = raptor
-          ? 0
-          : age * smooth(t, 0.13, 0.46) * (1 - smooth(t, 0.77, 1)) * (broad ? 0.183 : 0.108)
         xyz.push(
           x + inset * r + (fire && k === 10 ? 0.062 * smooth(t, 0.7, 1) : 0),
           y,
-          s * w * z * (1 - plane * smooth(v, 0.21, 0.84)),
+          s *
+            (w * z * (1 - plane * smooth(v, 0.21, 0.84)) +
+              muscle * relief[k] +
+              roll * (k === 5 ? -0.005 : k === 6 ? 0.009 : k === 13 ? 0.009 : 0)),
         )
         uv.push(t, k)
         if (j * k) tri.push(index - n - 1, index - n, index, index - n - 1, index, index - 1)
@@ -202,6 +224,8 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
         if (raptor) {
           // Keep the dark seam between the upper hook and lower bill.
           if (k >= 8 && k <= 12) return ink
+          // Pigment follows the growth of the sheath. Darken the cere at
+          // the transition to the cheek without putting scales on the beak.
           const root = k >= 13 ? 0.67 + 0.009 * (k - 13) : 0.759 - 0.07 * sin((PI * k) / 8)
           const keratin = c.gold
             .clone()
@@ -209,9 +233,17 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
             .lerp(belly, 0.13 * max(0, 1 - k / 5))
             .lerp(ink, smooth(t, 0.81, 1) * 0.96)
           if (k >= 13) keratin.multiplyScalar(0.8)
-          return color.lerp(keratin, smooth(t, root - 0.042, root + 0.079))
+          const rim = Math.exp(-(((t - root + 0.014) / 0.028) ** 2))
+          color.lerp(dark, age * (0.51 * rim + 0.37 * smooth(k, 3, 7)))
+          return color.lerp(keratin, smooth(t, root - 0.028, root + 0.078))
         }
-        if (k === 7 || k === 13) color.lerp(ink, 0.41 * (1 - smooth(t, 0.36, 0.68)))
+        // Blend the bridge into the shadow below the eye socket.
+        const rootShadow = (1 - smooth(t, 0.21, 0.49)) * smooth(k, 1, 4) * (1 - smooth(k, 5, 8))
+        color.lerp(ink, 0.49 * rootShadow * age)
+        const tension = age * smooth(t, 0.23, 0.35) * (1 - smooth(t, 0.48, 0.72))
+        if (k === 5 || k === 14) color.lerp(dark, (k === 5 ? 0.55 : 0.25) * tension)
+        if (k === 4 || k === 6) color.lerp(light, (k === 4 ? 0.09 : 0.13) * tension)
+        if (k === 7 || k === 13) color.lerp(ink, 0.71 * (1 - smooth(t, 0.38, 0.69)))
         if (fire && k >= 7 && k <= 13)
           color.lerp(
             hot,
@@ -231,6 +263,16 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
       const lower = min(1, max(0, -section[k][1]))
       const delta = bite(t, lower, z * 1.75)
       delta[1] *= smooth(k, 2, 7)
+      // Pull back the commissure while the masseter rounds out behind it.
+      const pull =
+        age *
+        Math.exp(-(((t - 0.332) / 0.166) ** 2)) *
+        (1 - smooth(t, 0.47, 0.61)) *
+        (raptor ? 0.36 : 1)
+      const cheek = smooth(k, 2, 6) * (1 - smooth(k, 13, 17))
+      delta[0] += 0.054 * pull * cheek
+      delta[1] += 0.026 * pull * cheek
+      delta[2] += s * 0.031 * pull * (k === 4 || k === 14 ? 1 : 0.31 * cheek)
       return delta
     })
     if (!raptor) {
@@ -312,6 +354,9 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
       normal.setZ(i + section.length - 1, 0)
     }
   }
+  if (!raptor && !preview) {
+    for (const half of shell) nasalShields(rigid, half, section.length, steps, age, d.seed)
+  }
   // Follow the rise of the nose bridge with broader shield scales.
   // A beak has an uninterrupted ridge all the way to the forehead.
   if (!raptor)
@@ -341,6 +386,75 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
   return { shell, pore }
 }
 
+// Drape paired rows of shields down the slope of the bridge. Sample the
+// upper face of the jaw mesh so an inherited long nose and a broad muzzle
+// use the same pattern without detached scales. Stay above the moving lip.
+function nasalShields(
+  part: Part,
+  half: BufferGeometry,
+  stride: number,
+  steps: number,
+  age: number,
+  seed: number,
+) {
+  const { position, normal, color } = half.attributes
+  const rng = random(seed + 8017)
+  const xyz: number[] = [],
+    uv: number[] = [],
+    tri: number[] = []
+  const tint: Color[] = []
+  const p = new Vector3(),
+    n = new Vector3(),
+    temp = new Vector3()
+  const side = Math.sign(position.getZ(1))
+  for (let row = 0; row < 3; row++) {
+    for (let j = 0; j < 8; j++) {
+      const start = 0.735 - 0.058 * j - 0.018 * row + 0.013 * (rng() - 0.5)
+      const breadth = (0.449 + 0.127 * rng()) * (row === 2 ? 0.72 : 1)
+      const lift = age * (0.007 + (0.011 * j) / 7) * (0.8 + 0.37 * rng())
+      const tone = 0.89 + 0.22 * rng()
+      for (let i = 0; i <= 6; i++) {
+        const u = i / 6
+        const shape = sin(PI * u) ** 0.59
+        for (let k = 0; k <= 4; k++) {
+          const v = k / 2 - 1
+          const t = start - (0.093 + (0.025 * j) / 7) * (u - 0.19 * v * v * shape)
+          const a = steps * (1 - (1 - t) ** (1 / 1.45))
+          const b = 0.72 + 0.79 * row + 0.39 * u + v * breadth * (0.09 + 0.91 * shape)
+          const cell = Math.floor(a) * stride + Math.floor(b)
+          const x = a % 1,
+            y = b % 1
+          const sample = (attr: typeof position, out: Vector3) => {
+            out.set(0, 0, 0)
+            // Match the diagonal of each triangle in the skin surface.
+            out.addScaledVector(temp.fromBufferAttribute(attr, cell), 1 - max(x, y))
+            out.addScaledVector(temp.fromBufferAttribute(attr, cell + stride + 1), min(x, y))
+            return out.addScaledVector(
+              temp.fromBufferAttribute(attr, cell + (x > y ? stride : 1)),
+              Math.abs(x - y),
+            )
+          }
+          sample(position, p)
+          sample(normal, n).normalize()
+          p.addScaledVector(n, lift * ((1 - v * v) * shape + 0.47 * u - 0.405))
+          const at = xyz.length / 3
+          xyz.push(p.x, p.y, p.z)
+          uv.push(at, 0)
+          sample(color, p)
+          tint.push(
+            new Color(p.x, p.y, p.z).multiplyScalar(
+              tone * (0.77 + 0.39 * u + 0.09 * shape - 0.28 * v * v),
+            ),
+          )
+          if (i * k) tri.push(at - 6, at - 5, at, at - 6, at, at - 1)
+        }
+      }
+    }
+  }
+  if (side < 0) tri.reverse()
+  part.surface(xyz, uv, tri, (i) => tint[i], 'armor')
+}
+
 // A row of keeled scales bridges each orbital arch into the horn base.
 // The short plates at the inner canthus grow into swept temple spurs.
 export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: boolean) {
@@ -355,7 +469,7 @@ export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: bo
       [from, mid, plus(lerp(from, to, 0.74), bend), to],
       [0.39 * w, w, 0.618 * w, 0.001],
       (u, t) => grad([ink, skin, edge, skin], t).multiplyScalar(0.76 + 0.242 * cos(4 * PI * u)),
-      0.54,
+      0.46,
       normal,
       'armor',
       preview ? 6 : 10,
@@ -365,6 +479,38 @@ export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: bo
   for (const s of [-1, 1]) {
     const Q = (x: number, y: number, z: number): V => [x, y, s * z]
     const arch = brows[s === 1 ? 1 : 0]
+    // Continuous ledge from the bridge above the eye into the temple.
+    // Its darker underside belongs to the same expressive brow as the plates.
+    const poseBrow = () => {
+      flex(arch.batches.get('armor')!.at(-1)!, (_, x) => {
+        const lift = 1 - smooth(x, -0.86, 0.1)
+        return [0.026 * lift, 0.042 * lift, 0.021 * s * lift]
+      })
+    }
+    if (d.body !== 5) {
+      const archRise = bird ? 0.074 : sea ? 0.026 : 0.056
+      arch.tube(
+        [
+          Q(-0.921, 0.164, 0.289),
+          Q(-0.803, 0.195, 0.486),
+          Q(-0.667, 0.27, 0.668),
+          Q(-0.458, 0.325 + archRise, 0.791),
+          Q(-0.243, 0.397 + archRise, 0.838),
+          Q(0.097, 0.486 + archRise, 0.749),
+        ],
+        [0.001, 0.053, 0.089, 0.126, 0.078, 0.001].map((w) => w * a),
+        (u, t) =>
+          grad([dark, skin, skin, edge, skin], t).multiplyScalar(
+            0.76 + 0.29 * cos(2 * PI * u) + 0.08 * cos(6 * PI * u),
+          ),
+        0.52,
+        Q(-0.48, 0.68, 0.67),
+        'armor',
+        preview ? 8 : 16,
+        preview ? 12 : 28,
+      )
+      poseBrow()
+    }
     const N = Q(-0.36, 0.8, 0.63)
     for (let j = 0; j < 8; j++) {
       const t = j / 7
@@ -381,11 +527,7 @@ export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: bo
         Q(-0.045, (sea ? 0.043 : 0.062) * a, 0.096 * a),
         arch,
       )
-      // Free the inner end of the brow but keep the temple planted.
-      flex(arch.batches.get('armor')!.at(-1)!, (_, x) => {
-        const lift = 1 - smooth(x, -0.86, 0.1)
-        return [0.026 * lift, 0.042 * lift, 0.021 * s * lift]
-      })
+      poseBrow()
     }
     // Zygomatic ridge following the lower corner of the eye.
     p.tube(
@@ -396,7 +538,7 @@ export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: bo
         Q(0.189, 0.024, 0.945),
         Q(0.414, 0.144, 1.004),
       ],
-      [0.019, 0.054, 0.091, 0.054, 0.001].map((w) => w * a),
+      [0.009, 0.048, 0.071, 0.054, 0.001].map((w) => w * a),
       [dark, skin, skin, edge],
       0.81,
       Q(0, 0, 1),
@@ -406,13 +548,13 @@ export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: bo
     )
     for (let j = 0; j < 5; j++) {
       const t = j / 4
-      const at = Q(-0.621 + 0.131 * j, -0.236 - 0.046 * t, 0.689 + 0.144 * sin(t * PI * 0.69))
+      const at = Q(-0.718 + 0.148 * j, -0.173 - 0.172 * t, 0.636 + 0.209 * sin(t * PI * 0.69))
       plate(
         at,
-        plus(at, Q(0.394 * a, 0.08 * a, 0.22 * a)),
-        0.106 * a,
+        plus(at, Q((0.438 + 0.153 * t) * a, (0.126 - 0.195 * t) * a, (0.343 - 0.119 * t) * a)),
+        (0.051 + 0.041 * t) * a,
         Q(-0.23, 0.07, 1),
-        Q(0, 0.018, 0.062),
+        Q(0, 0.012, 0.076),
       )
     }
     // A feathered crest, a wide swim fin, or shorter defensive cheek fins.
@@ -421,18 +563,22 @@ export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: bo
       // roots behind the bill and beneath the movable lower lid.
       for (let j = 0; j < 14; j++) {
         const u = j / 13
-        const from = Q(-0.641 + 0.57 * u, -0.205 - 0.26 * u, 0.553 + 0.23 * sin(PI * u * 0.815))
+        const from = Q(-0.764 + 0.364 * u, -0.146 - 0.242 * u, 0.554 + 0.244 * sin(PI * u * 0.619))
         const end = plus(
           from,
-          Q((0.341 + 0.209 * u) * a, -(0.146 + 0.18 * u + 0.063 * sin(j * 2.2)) * a, 0.24 * a),
+          Q(
+            (0.398 + 0.207 * u) * a,
+            -(0.037 + 0.18 * u + 0.043 * sin(j * 2.2)) * a,
+            (0.407 - 0.234 * u) * a,
+          ),
         )
         p.blade(
           from,
           end,
-          0.079 * a,
+          (0.041 + 0.023 * u) * a,
           [dark, skin, edge, skin],
           Q(-0.234, 0.063, 1),
-          Q(0.027, -0.034, 0.113),
+          Q(0.027, -0.012, 0.138),
           0.32,
           'plume',
         )

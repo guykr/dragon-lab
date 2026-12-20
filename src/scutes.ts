@@ -19,23 +19,25 @@ export function scutes(part: Part, d: DNA, face: boolean, preview: boolean) {
     colors: number[] = [],
     indices: number[] = []
   const occupied = new Set<number>()
-  const pitch = face ? 0.091 : 0.128
+  const pitch = face ? 0.078 : 0.128
   for (let i = 0; i < position.count; i++) {
     point.fromBufferAttribute(position, i)
     n.fromBufferAttribute(normal, i)
     const { x, y, z } = point
     const side = Math.abs(z)
     if (n.y < -0.34) continue
+    const temple = face && y < 0.355 && y > -0.2 && x > -0.392 && x < 0.27 && side > 0.762
     if (face) {
       // Only the skull receives scales. Leave the eye opening, bill and lip free.
       if (
-        y < 0.22 ||
+        (!temple && y < 0.22) ||
         x < -0.884 ||
         (d.face === 1 && x < -0.54) ||
-        (x < -0.32 && side > 0.43 && y < 0.364)
+        (!temple && x < -0.32 && side > 0.43 && y < 0.364)
       )
         continue
-      flow.set(1, 0.52, 1.04 * z)
+      // Fan out from the outer eye corner, following the cheek and brow.
+      flow.set(1, temple ? 0.084 + 0.86 * y : 0.52, temple ? 0.32 * z : 1.04 * z)
     } else {
       if (y < 0.276 || (side < 0.53 && n.x < -0.38) || (x > 1.62 && y < 0.56)) continue
       if (d.body === 12 && (x < -0.8 || y > 2.3)) continue
@@ -43,7 +45,7 @@ export function scutes(part: Part, d: DNA, face: boolean, preview: boolean) {
       flow.set(1 - 0.86 * limb, -0.12 - 0.92 * limb, z * 0.08)
     }
     const cell = Math.floor(x / pitch) + 128 * Math.floor(y / pitch) + 16384 * Math.floor(z / pitch)
-    if (occupied.has(cell) || rng() > (face ? 0.26 : 0.127) * stage) continue
+    if (occupied.has(cell) || rng() > (temple ? 0.59 : face ? 0.32 : 0.127) * stage) continue
     occupied.add(cell)
     flow.addScaledVector(n, -n.dot(flow))
     if (flow.lengthSq() < 0.031) continue
@@ -55,9 +57,10 @@ export function scutes(part: Part, d: DNA, face: boolean, preview: boolean) {
     const ridge = face
       ? MathUtils.smoothstep(y, 0.34, 0.689)
       : MathUtils.smoothstep(side, 0.728, 1.09) * MathUtils.smoothstep(y, 0.91, 1.62)
-    const length = size * ((face ? 1.42 : 1.25) + ridge * 0.475)
+    const length = size * ((temple ? 1.91 : face ? 1.52 : 1.25) + ridge * 0.475)
     const width = size * (0.46 + rng() * 0.18)
-    const height = size * (face ? 0.202 : 0.127) * (1 + ridge * 1.19) * (0.73 + 0.58 * rng())
+    const height =
+      size * (temple ? 0.214 : face ? 0.169 : 0.127) * (1 + ridge * 1.19) * (0.73 + 0.58 * rng())
     const pigment = 0.83 + rng() * 0.37
     for (let j = 0; j < 5; j++) {
       const u = j / 4

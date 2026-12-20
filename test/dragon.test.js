@@ -172,7 +172,11 @@ test('adult studies keep level one DNA and support every inherited face at both 
     assert.ok(valid(study))
     assert.equal(study.generation, undefined)
     const young = dragon(study, materials, true)
-    assert.ok(!young.head.children.some((child) => child.material === materials.armor))
+    assert.ok(
+      !young.head.children.some(
+        (child) => child.material === materials.armor || child.material === materials.faceArmor,
+      ),
+    )
     assert.equal(young.accents.length, 0)
     dispose(young.root)
     for (let face = 0; face < 4; face++)
@@ -182,10 +186,10 @@ test('adult studies keep level one DNA and support every inherited face at both 
           materials,
           preview,
         )
-        const shell = head.children.find((child) => child.material === materials.armor)
+        const shell = head.children.find((child) => child.material === materials.faceArmor)
         assert.ok(shell)
         const bite = head.getObjectByName('Bite')
-        assert.equal(bite.children[0].material, face === 1 ? materials.satin : materials.armor)
+        assert.equal(bite.children[0].material, face === 1 ? materials.satin : materials.faceArmor)
         assert.equal(
           accents.some((a) => a.name === 'Element jaw'),
           study.element === 1 && face !== 1,
@@ -256,6 +260,23 @@ test('adult jaws, nostrils and brows move independently and return to rest', () 
     const bounds = new Box3().setFromBufferAttribute(lens.geometry.attributes.position)
     assert.ok((bounds.max.y - bounds.min.y) / length < 0.15, 'adult eye height for face ' + face)
     proportions.push({ length: length * head.scale.x, breadth: breadth * head.scale.z })
+    // Preserve the center gap between the wet edges as the outer eye
+    // folds change. Each upper and lower strip has nine vertices.
+    const lid = head.getObjectByName('Eyelids').geometry.attributes.position
+    const strip = 9
+    const center = Math.floor(lid.count / (8 * strip)) * 2 * strip
+    const aperture = lid.getY(center) - lid.getY(center + strip)
+    const expected = [0.148482, 0.11628, 0.15064, 0.143226][face]
+    assert.ok(Math.abs(aperture - expected) < 0.0001, 'adult lid opening for face ' + face)
+    // The cheek contracts away from the midline on both sides. The
+    // forward tip of the beak or nose has no sideways movement.
+    const motion = groups[0].children[0].geometry.morphAttributes.position[0]
+    const sides = new Set()
+    for (let i = 0; i < jaw.count; i++) {
+      if (Math.abs(motion.getZ(i)) > 0.009) sides.add(Math.sign(jaw.getZ(i)))
+      if (-jaw.getX(i) > 0.9 * length) assert.equal(Math.abs(motion.getZ(i)), 0)
+    }
+    assert.equal(sides.size, 2)
     const neutral = weights()
     pose(0.78)
     assert.ok(weights()[1] > weights()[0])
@@ -274,6 +295,31 @@ test('adult jaws, nostrils and brows move independently and return to rest', () 
   assert.ok(bill.length < broad.length)
   assert.ok(classic.length > broad.length)
   assert.ok(eastern.length > classic.length)
+})
+
+test('nasal plates face out and stay on their own side of the ridge', () => {
+  const materials = finishes()
+  const study = portraitStudies[0]
+  const young = dragon(study, materials, true)
+  for (const face of [0, 2, 3]) {
+    const jaw = new Part(),
+      bridge = new Part()
+    adultJaw(jaw, bridge, { ...study, face, generation: 7 }, young.c, 1.35, false)
+    const plates = bridge.batches.get('armor').slice(0, 2)
+    for (const [i, geometry] of plates.entries()) {
+      const { position, normal } = geometry.attributes
+      const side = i === 0 ? -1 : 1
+      let outward = 0
+      for (let j = 0; j < position.count; j++) {
+        assert.ok(position.getZ(j) * side > 0)
+        outward += normal.getY(j) + side * normal.getZ(j)
+      }
+      assert.ok(outward > position.count * 0.5)
+    }
+    dispose(bridge.finish(materials))
+    dispose(jaw.finish(materials))
+  }
+  dispose(young.root)
 })
 
 test('growing bills retain a smooth hook and never sprout bridge plates', () => {
