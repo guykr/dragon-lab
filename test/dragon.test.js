@@ -15,7 +15,8 @@ import { finishes, dispose } from '../src/mesh.ts'
 import { anatomy } from '../src/anatomy.ts'
 import { adultJaw } from '../src/mature.ts'
 import { Part } from '../src/mesh.ts'
-import { Box3 } from 'three'
+import { Box3, Group, Mesh, PlaneGeometry, Float32BufferAttribute } from 'three'
+import { shadeCreases } from '../src/occlusion.ts'
 
 test('seeded generation is stable and covers every trait family', () => {
   const rows = Array.from({ length: 700 }, (_, i) => generate(i * 1291))
@@ -247,4 +248,56 @@ test('growing bills retain a smooth hook and never sprout bridge plates', () => 
     dispose(jaw.finish(materials))
   }
   dispose(young.root)
+})
+
+test('nearby layers shade the surface below while hidden and emissive effects stay out of the bake', () => {
+  const materials = finishes()
+  const root = new Group()
+  function sheet(z, material = materials.satin) {
+    const geometry = new PlaneGeometry(1, 1, 32, 32)
+    geometry.setAttribute('color', new Float32BufferAttribute(new Float32Array(33 * 33 * 3).fill(1), 3))
+    const mesh = new Mesh(geometry, material)
+    mesh.position.z = z
+    root.add(mesh)
+    return mesh
+  }
+  const under = sheet(0),
+    over = sheet(0.09),
+    glow = sheet(0.18, materials.light)
+  sheet(0.19).visible = false
+  shadeCreases(root)
+  const center = (mesh) => mesh.geometry.attributes.color.getX(544)
+  assert.ok(center(under) < center(over) - 0.1)
+  assert.equal(center(glow), 1)
+  // The top layer receives some self-shading from the volume filter.
+  // Compare against the same pair with neither extra layer present.
+  const control = new Group()
+  const base = sheet(0),
+    top = sheet(0.09)
+  control.add(base, top)
+  shadeCreases(control)
+  assert.deepEqual(over.geometry.attributes.color.array, top.geometry.attributes.color.array)
+  assert.deepEqual(under.geometry.attributes.color.array, base.geometry.attributes.color.array)
+  dispose(control)
+  dispose(root)
+})
+test('bat membranes keep their vein coordinates and fur combines locks with separate strands', () => {
+  const materials = finishes()
+  const { root } = dragon(hatchlings[0], materials)
+  let wings = 0,
+    hairs = 0
+  root.traverseVisible((m) => {
+    if (!m.isMesh) return
+    if (m.material === materials.web) {
+      assert.equal(m.geometry.attributes.uv.count, m.geometry.attributes.position.count)
+      wings++
+    }
+    if (m.material === materials.pelt) {
+      const uv = m.geometry.attributes.uv
+      for (let i = 0; i < uv.count; i++) if (uv.getX(i) > 1) hairs++
+    }
+  })
+  assert.equal(wings, 2)
+  assert.ok(hairs > 0)
+  dispose(root)
 })

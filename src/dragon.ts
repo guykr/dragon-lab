@@ -1,3 +1,4 @@
+import { shadeCreases } from './occlusion.ts'
 import { hatchlingWing, flukes } from './hatchling.ts'
 import { jawGrowth, facePlates } from './mature.ts'
 import { eyes, expression } from './eyes.ts'
@@ -405,7 +406,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
           1 - 0.26 * vein - 0.41 * rim,
         )
       },
-      'satin',
+      'web',
     )
   }
   if (level(d) === 1 && d.body >= 10 && d.wings === 1) hatchlingWing(p, d, c, s)
@@ -908,5 +909,6 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     })
   }
   pose(0)
+  if (!preview) shadeCreases(root)
   return { root, head, age, pose, c, sparkles: fx.points }
 }

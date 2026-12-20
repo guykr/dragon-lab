@@ -1,5 +1,5 @@
 import { cornea } from './eyes.ts'
-import { fibers, scaledHide, keratin } from './hide.ts'
+import { membrane, fibers, scaledHide, keratin } from './hide.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -20,6 +20,7 @@ export function finishes() {
   return {
     stone: make(1),
     cornea: cornea(),
+    web: membrane(),
     pelt: fibers(false),
     plume: fibers(true),
     glass: new T.MeshPhysicalMaterial({
@@ -60,7 +61,7 @@ export class Part {
     }
     if (m === 'plume' || m === 'pelt') {
       for (let i = 0; i < p.count; i++) uv.setX(i, Math.sin(2 * Math.PI * uv.getX(i)))
-    } else if (m !== 'horn') g.deleteAttribute('uv')
+    } else if (m !== 'horn' && m !== 'web') g.deleteAttribute('uv')
     g.setAttribute('color', new T.BufferAttribute(colors, 3))
     if (!this.batches.has(m)) this.batches.set(m, [])
     this.batches.get(m)!.push(g)

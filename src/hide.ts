@@ -134,50 +134,148 @@ export function scaledHide(nap = false, armor = false, pearl = false) {
    vec3 slope=ca*dFdx(relief)+cb*dFdy(relief);
    normal=normalize(normal-sign(area)*slope/max(abs(area),.0000001));
    float sheen=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
-   totalEmissiveRadiance+=vec3(.041,.087,.14)*sheen;
+   totalEmissiveRadiance+=vec3(.032,.057,.078)*sheen;
+   // Warm light diffusion around the nose and jaw. Approximate scattering
+   // with a wider diffuse lobe near the terminator and a thin rim.
+   float muzzle=smoothstep(.51,1.08,-skinP.x)*(1.-smoothstep(-.15,.25,skinP.y));
+   float scatter=.014+.063*muzzle;
+   #if NUM_DIR_LIGHTS > 0
+   for(int i=0;i<NUM_DIR_LIGHTS;i++){
+     float nl=dot(normal,directionalLights[i].direction);
+     float wrap=max(0.,1.-abs(nl)*1.74);
+     totalEmissiveRadiance+=directionalLights[i].color*sqrt(diffuseColor.rgb)*
+        vec3(1.,.59,.39)*scatter*(.52*wrap+.62*sheen*max(0.,-nl));
+   }
+   #endif
   `,
         )
   }
   return mat
 }
 
-// A single groom consists of curved ribbons rooted on the sculpt. The shaft,
-// short barbs and breaks in the outer vane are evaluated in ribbon coordinates.
-export function fibers(feather: boolean) {
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.78 })
-  mat.customProgramCacheKey = () => (feather ? 'plume' : 'pelt')
+// Diffuse transmission through thin surfaces, weighted by the studio lamps.
+// Keep the depth buffer intact where many overlapping vanes meet.
+const backlight = `
+  vec3 transmitted=vec3(0.);
+  #if NUM_DIR_LIGHTS > 0
+  for(int lamp=0;lamp<NUM_DIR_LIGHTS;lamp++){
+    vec3 l=directionalLights[lamp].direction;
+    float through=max(0.,-dot(normal,l));
+    transmitted+=directionalLights[lamp].color*through*(.45+.55*max(0.,-l.z));
+  }
+  #endif
+`
+
+export function membrane() {
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.56 })
   mat.onBeforeCompile = (shader) => {
+    const varying = 'varying vec2 web;\n'
     shader.vertexShader =
-      'varying vec2 strand;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n strand=uv;')
+      varying +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n web=uv;')
     shader.fragmentShader =
-      'varying vec2 strand;\n' +
+      varying +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
           `
-    #include <color_fragment>
-    float s=abs(strand.x), t=strand.y;
-    float phase=${feather ? '(t-.137*s-.116*s*s+.018*strand.x)*41.' : '(strand.x + .084*sin(t*4.+strand.x*1.94))*9.'};
-    float slot=floor(phase);
-    float noise=fract(sin(slot*37.12+1.87)*3589.43);
-    float fine=1.-smoothstep(.24,1.48,fwidth(phase));
-    float shaft=(1.-smoothstep(.016,.069,s))*(1.-smoothstep(.7,.98,t));
-    float line=sin(6.283*phase);
-    float gap=${feather ? 'smoothstep(.35,.96,s)*smoothstep(.43,1.,noise)' : 'smoothstep(.33,.94,t)*noise'};
-    float border=${feather ? '1.-s+.42*(1.-t)' : '.49*(1.-s)+.19*(1.-t)'};
-    if(gap*(.58+.24*fine)>border)discard;
-    float filaments=(.163*line+.37*(noise-.5))*fine;
-    diffuseColor.rgb*=.79+.22*t+filaments+${feather ? '.52*shaft-.063*s' : '.033*shaft'};
-  `,
+     #include <color_fragment>
+     float u=web.x,v=web.y;
+     float thin=sin(3.14159*u)*smoothstep(.05,.83,v);
+     float vein=u*5.+.11*sin(v*6.+u*16.)+.018*sin(v*28.+u*11.);
+     float branch=fract(vein+.5)-.5;
+     float mainVein=exp(-abs(branch)*24.);
+     float twig=abs(fract(v*9.-abs(branch)*1.4+.31*sin(vein*5.))-.5);
+     float capillary=exp(-twig*26.)*(1.-smoothstep(.12,.47,abs(branch)));
+     float fold=sin(vein*11.+sin(v*7.))+.52*sin(vein*24.-v*11.);
+     diffuseColor.rgb*=.93+thin*(.055*fold-.19*mainVein-.115*capillary);
+   `,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `
-    #include <normal_fragment_maps>
-    float glint=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-    totalEmissiveRadiance+=diffuseColor.rgb*.39*glint;
-  `,
+     #include <normal_fragment_maps>
+     ${backlight}
+     totalEmissiveRadiance+=sqrt(diffuseColor.rgb)*transmitted*(.026+.151*thin)*vec3(1.,.77,.61);
+   `,
+        )
+  }
+  return mat
+}
+
+// Both the long flight feathers and the short coat use longitudinal UVs.
+// A raised rachis divides each vane. Individual barbs leave tapered gaps.
+export function fibers(feather: boolean) {
+  const mat = new T.MeshStandardMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+    roughness: feather ? 0.68 : 0.86,
+  })
+  mat.customProgramCacheKey = () => (feather ? 'plume' : 'pelt')
+  mat.onBeforeCompile = (shader) => {
+    const varying = 'varying vec2 strand;\n'
+    shader.vertexShader =
+      varying +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n strand=uv;')
+    shader.fragmentShader =
+      varying +
+      `
+    float fiberNoise(float x) {
+      vec2 q=fract(vec2(x)*vec2(.1031,.1193));
+      q+=dot(q,q.yx+31.71);
+      return fract(q.x*q.y);
+    }
+    ` +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+      #include <color_fragment>
+      float loose=step(1.5,strand.x);
+      float x=strand.x*(1.-loose), s=abs(x), t=strand.y;
+      float phase=${feather ? '(t-.135*s-.126*s*s+.023*x+.011*sin(16.*t+3.*x))*35.' : '(x+.128*sin(t*4.4+1.5*x)+.032*sin(12.*t+3.*x))*6.'};
+      float pitch=fwidth(phase);
+      float fine=(1.-smoothstep(.24,1.13,pitch))*(1.-loose);
+      float slot=floor(phase);
+      float noise=fiberNoise(slot+41.);
+      float vane=fiberNoise(floor(phase*.38+11.));
+      float ridge=sin(6.283185*phase);
+      float shaft=(1.-smoothstep(.011,.047+.69*fwidth(x),s))*(1.-smoothstep(.54,.96,t))*(1.-loose);
+      ${
+        feather
+          ? `
+      float split=smoothstep(.7,1.,vane)*smoothstep(.02,.27,t);
+      float nick=(.215+.43*split)*mix(.45,noise,.39+.61*fine)+.19*split;
+      float border=s+.16*smoothstep(.6,1.,t);
+      if(border>1.084-nick && loose<.5)discard;
+      float bevel=(.226*ridge+.46*(noise-.5))*fine+.73*shaft-.17*s;
+      diffuseColor.rgb*=.73+.35*t+.18*(vane-.5)+bevel;
+      `
+          : `
+      float fray=smoothstep(.33,1.,t);
+      if(loose<.5 && .33*s+.89*fray+.53*mix(.5,noise,.4+.6*fine)>1.24)discard;
+      float bevel=(.24*ridge+.34*(noise-.5))*fine;
+      diffuseColor.rgb*=.83+.39*t+bevel+.32*(vane-.5);
+      `
+      }
+    `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+      #include <normal_fragment_maps>
+      vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+      vec3 tangent=dx*dFdy(x)-dy*dFdx(x);
+      tangent*=inversesqrt(max(1.e-14,dot(tangent,tangent)));
+      vec3 across=cross(normal,tangent);
+      normal=normalize(normal+across*(.172*fine*ridge));
+      float edge=1.-abs(normal.z);
+      float glint=pow(edge,2.6);
+      float silk=pow(max(0.,1.-abs(tangent.z-.12)),6.)*fine;
+      ${backlight}
+      totalEmissiveRadiance+=diffuseColor.rgb*(.39*glint+.22*silk);
+      totalEmissiveRadiance+=transmitted*sqrt(diffuseColor.rgb)*(.013+.062*edge)*smoothstep(.23,1.,t);
+    `,
         )
   }
   return mat

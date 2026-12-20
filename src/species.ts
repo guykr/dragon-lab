@@ -16,7 +16,9 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
   if (d.body !== 10 && d.body !== 12) return
   const mesh = brush ?? p.batches.get('hide')![0]
   const { position, normal, color } = mesh.attributes
-  const rng = random(d.seed + 119),
+  const jitter = random(d.seed + 3571),
+    strandRng = random(d.seed + (face ? 911 : 771)),
+    rng = random(d.seed + 119),
     pos: number[] = [],
     normals: number[] = [],
     uv: number[] = [],
@@ -59,7 +61,7 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
       (0.073 + 0.927 * Math.sqrt(ruff) + 0.26 * brow * (1 - ruff)) * (0.43 + 0.57 * clearance)
     const short = face ? 1 - smooth(a.x, -0.62, -0.19) : 0
     const w =
-      (1 - 0.55 * short) *
+      (1 - (feather ? 0.79 : 0.64) * short) *
       (feather ? (baby ? 0.066 : 0.055) : baby ? 0.022 : 0.029) *
       (preview ? 1.38 : 1) *
       (0.68 + rng() * 0.63) *
@@ -73,7 +75,7 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
       const rootShade = face
         ? 1 - smooth(a.x, -0.345, 0.364) * 0.23
         : 1 - 0.28 * smooth(a.y, 0.721, 1.51)
-      col.multiplyScalar(rootShade * (0.895 + 0.232 * stream + 0.182 * tuft))
+      col.multiplyScalar(rootShade * (0.921 + (0.232 * stream + 0.182 * tuft) * (1 - 0.58 * short)))
       if (!brush) len *= face ? 1.057 + 0.324 * tuft : 1.007 + 0.191 * tuft
     }
     const fan = face ? 1 - smooth(a.x, -0.65, 0.24) : 0
@@ -88,6 +90,12 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
     if (brush) flow.set(0.38 + 0.2 * wave, 1, 0.21 * stream)
     flow.addScaledVector(n, -flow.dot(n)).normalize()
     side.crossVectors(flow, n).normalize()
+    // Break up the regular rows left by sampling the sculpt vertices.
+    // Sink the roots into the short nap, especially around the brows.
+    if (face)
+      a.addScaledVector(side, (jitter() - 0.5) * 0.027)
+        .addScaledVector(flow, (jitter() - 0.5) * 0.035)
+        .addScaledVector(n, -0.005 * short)
     const offset = (rng() - 0.5) * 1.87,
       k = pos.length / 3
     const shade = (0.77 + rng() * 0.39) * (0.94 + 0.06 * ruff)
@@ -106,66 +114,100 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
       pos.push(tmp.x, tmp.y, tmp.z)
       tmp
         .copy(n)
-        .addScaledVector(side, (baby ? 0.427 : feather ? 0.23 : 0.126) * x)
+        .addScaledVector(side, (feather ? 0.344 : 0.158) * x)
         .addScaledVector(flow, (t - 0.5) * 0.33)
         .normalize()
       normals.push(tmp.x, tmp.y, tmp.z)
       uv.push(u, t)
-      rgb.push(col.r * shade * light, col.g * shade * light, col.b * shade * light)
+      const tint = 1 + (shade * light - 1) * (1 - 0.71 * short)
+      rgb.push(col.r * tint, col.g * tint, col.b * tint)
     }
-    vertex(-0.51, 0, -0.031, 0.62 + short * 0.3)
-    vertex(0.51, 0, -0.031, 0.62 + short * 0.3)
-    const tip = (feather ? 0.14 : 0.22) * (1 - 0.91 * short)
-    vertex(-1, 0.51, lift * 0.58, 0.85)
-    vertex(0, 0.54, lift * 0.69, 1.09)
-    vertex(1, 0.51, lift * 0.58, 0.87)
-    vertex(-tip, 1, lift, 1.32, -0.96)
-    vertex(tip, 0.96, lift, 1.29, 0.96)
-    idx.push(
-      k,
-      k + 1,
-      k + 3,
-      k,
-      k + 3,
-      k + 2,
-      k + 1,
-      k + 4,
-      k + 3,
-      k + 2,
-      k + 3,
-      k + 5,
-      k + 3,
-      k + 6,
-      k + 5,
-      k + 3,
-      k + 4,
-      k + 6,
-    )
-    // Thin guard hairs split off from the ribbon and break up the
-    // silhouette. These share the existing batch and follow the skin.
-    if (!preview) {
-      const count = baby
-        ? feather
-          ? 3
-          : ruff > 0.4
-            ? 10
-            : 6
-        : feather
-          ? face
-            ? 2
-            : 1
-          : ruff > 0.41
-            ? 5
-            : 3
-      for (let j = 0; j < count; j++) {
-        const start = pos.length / 3
-        const x = rng() * 1.63 - 0.815,
-          thickness = (feather ? 0.054 : baby ? 0.077 : 0.112) * (0.75 + rng() * 0.56)
-        const z = lift * (0.87 + 0.52 * rng())
-        vertex(x - thickness, 0.09, 0.008, 0.64, -0.4)
-        vertex(x + thickness, 0.09, 0.008, 0.71, 0.4)
-        vertex(x + rng() * 0.92 - 0.46, 0.71 + rng() * 0.61, z, 1.4 + rng() * 0.47, 0)
+    if (feather && !preview) {
+      // Cup the two vanes around a curved shaft. Stagger the shoulders
+      // and curl the last quarter out of the plane of the adjacent quills.
+      const curl = (strandRng() - 0.35) * 0.178
+      const skew = (strandRng() - 0.5) * 0.28
+      const split = strandRng() * 0.079
+      const row = (t: number, width: number, z: number, light: number) => {
+        const ridge = (width * w) / len
+        vertex(-width * (1 + skew), t - split * width, z - 0.22 * ridge, light * 0.76, -1)
+        vertex(0, t, z + 0.115 * ridge, light, 0)
+        vertex(width * (1 - skew), t - 0.057 * width, z - 0.16 * ridge, light * 0.92, 1)
+      }
+      row(0, 0.26, -0.04, 0.54 + short * 0.27)
+      row(0.36, 0.96, lift * 0.52, 0.83)
+      row(0.69, 0.85, lift * 0.88, 1.12)
+      row(0.91, 0.39, lift + curl * 0.51, 1.21)
+      vertex(0, 1, lift + curl, 1.32)
+      for (let row = 0; row < 3; row++)
+        for (let j = 0; j < 2; j++) {
+          const a = k + 3 * row + j
+          idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3)
+        }
+      idx.push(k + 9, k + 10, k + 12, k + 10, k + 11, k + 12)
+    } else {
+      vertex(-0.51, 0, -0.031, 0.62 + short * 0.3)
+      vertex(0.51, 0, -0.031, 0.62 + short * 0.3)
+      vertex(-1, 0.51, lift * 0.58, 0.81)
+      vertex(0, 0.54, lift * 0.69, 1.03)
+      vertex(1, 0.51, lift * 0.58, 0.83)
+      vertex(-0.091, 1, lift, 1.24, -0.76)
+      vertex(0.113, 0.93, lift, 1.18, 0.76)
+      idx.push(
+        k,
+        k + 1,
+        k + 3,
+        k,
+        k + 3,
+        k + 2,
+        k + 1,
+        k + 4,
+        k + 3,
+        k + 2,
+        k + 3,
+        k + 5,
+        k + 3,
+        k + 6,
+        k + 5,
+        k + 3,
+        k + 4,
+        k + 6,
+      )
+    }
+    if (preview) continue
+    // The loose fibers have their own swept midpoints and tapered ends.
+    // Offset their UVs outside the vane range to skip the card cutout shader.
+    const count = feather ? (baby ? 2 : 1) : baby ? (ruff > 0.4 ? 5 : 3) : ruff > 0.41 ? 3 : 2
+    for (let j = 0; j < count; j++) {
+      const start = pos.length / 3
+      const x = strandRng() * 1.94 - 0.97
+      const radius = (feather ? 0.034 : 0.131) * (0.69 + strandRng() * 0.62)
+      const length = 0.79 + strandRng() * 0.47
+      const height = lift * (0.91 + 0.51 * strandRng())
+      const drift = (strandRng() - 0.5) * (feather ? 0.69 : 1.76)
+      const mid = x + drift * 0.46 + (0.5 - strandRng()) * 0.39
+      const brightness = 1.03 + 0.82 * strandRng()
+      vertex(x - radius, 0.076, 0.022, 0.61, 2)
+      vertex(x + radius, 0.076, 0.022, 0.61, 2)
+      if (feather) {
+        vertex(x + drift, length, height, brightness, 2)
         idx.push(start, start + 1, start + 2)
+      } else {
+        const y = height * (0.55 + 0.25 * strandRng())
+        vertex(mid - radius * 0.66, length * 0.59, y, brightness * 0.86, 2)
+        vertex(mid + radius * 0.66, length * 0.59, y, brightness * 0.86, 2)
+        vertex(x + drift, length, height, brightness * 1.19, 2)
+        idx.push(
+          start,
+          start + 1,
+          start + 2,
+          start + 1,
+          start + 3,
+          start + 2,
+          start + 2,
+          start + 3,
+          start + 4,
+        )
       }
     }
   }
@@ -336,17 +378,22 @@ export function headTraits(p: Part, d: DNA, c: Style) {
         0.24,
         'nap',
       )
-      for (let i = 0; i < 11; i++) {
-        const y = 0.238 - i * 0.064
+      const tufts = random(d.seed + 569)
+      for (let i = 0; i < 31; i++) {
+        const y = 0.25 - i * 0.021
         const at = Q(-0.212, y, 0.794)
         p.blade(
           at,
-          Q(0.428 + 0.217 * cos(i * 2.6), y + 0.243 - 0.036 * i, 1.054 + 0.046 * sin(i * 3.1)),
-          0.082,
-          [dark, skin, light],
+          Q(
+            0.271 + 0.214 * cos(i * 2.6),
+            y + 0.127 + tufts() * 0.18 - 0.012 * i,
+            0.962 + 0.113 * tufts(),
+          ),
+          0.022 + 0.021 * tufts(),
+          [dark, skin, tufts() < 0.29 ? light : skin],
           Q(0, 0, 1),
-          Q(-0.047, -0.064, 0.085),
-          0.56,
+          Q(-0.047, -0.074 * tufts(), 0.063),
+          0.41,
           'pelt',
         )
       }

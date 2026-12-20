@@ -60,7 +60,7 @@ function fan(
           (0.52 + 0.41 * edge) * (0.92 + 0.082 * sin(u * 58 + v * 4) + 0.063 * sin(u * 99 - v * 2)),
         )
       },
-      'satin',
+      'web',
     )
   }
 }
@@ -187,40 +187,40 @@ export function gills(p: Part, c: Style, s: number, crest: number) {
 }
 
 export function flukes(p: Part, c: Style, o: V) {
-  for (const s of [-1, 1]) {
-    const pos: number[] = [],
-      uv: number[] = [],
-      idx: number[] = []
-    for (let i = 0; i <= 24; i++) {
-      const t = i / 24
-      const x = 0.454 * t ** 1.74 - 0.073 * t
-      const y = s * (0.633 * t + 0.037 * sin(PI * t))
-      for (let j = 0; j < 24; j++) {
-        const a = (PI * j) / 12
-        const q = pos.length / 3
-        pos.push(
-          o[0] + x + cos(a) * (0.194 - 0.158 * t + 0.033 * cos(PI * t)) * (1 - t ** 5),
-          o[1] + y,
-          o[2] + 0.154 * (1 - t ** 1.3) * sin(a),
-        )
-        uv.push(j / 24, t)
-        if (i) {
-          const r = q + (j === 23 ? -23 : 1)
-          idx.push(q - 24, r - 24, q, r - 24, r, q)
-        }
+  // Share the equator between lobes so both the normal and the light
+  // diffusion are continuous when seen from behind.
+  const pos: number[] = [],
+    uv: number[] = [],
+    idx: number[] = []
+  for (let i = -24; i <= 24; i++) {
+    const t = Math.abs(i) / 24
+    const x = 0.454 * t ** 1.74 - 0.073 * t
+    const y = Math.sign(i) * (0.633 * t + 0.037 * sin(PI * t))
+    for (let j = 0; j < 24; j++) {
+      const a = (PI * j) / 12,
+        q = pos.length / 3
+      pos.push(
+        o[0] + x + cos(a) * (0.194 - 0.158 * t + 0.033 * cos(PI * t)) * (1 - t ** 5),
+        o[1] + y,
+        o[2] + 0.154 * (1 - t ** 1.3) * sin(a),
+      )
+      uv.push(j / 24, t)
+      if (i > -24) {
+        const r = q + (j === 23 ? -23 : 1)
+        idx.push(q - 24, q, r - 24, r - 24, q, r)
       }
     }
-    p.surface(
-      pos,
-      uv,
-      idx,
-      (u, t) =>
-        grad([c.skin, c.skin, c.light], t).multiplyScalar(
-          0.78 + 0.23 * Math.abs(sin(2 * PI * u)) + 0.036 * sin(51 * u + 2 * t),
-        ),
-      'satin',
-    )
   }
+  p.surface(
+    pos,
+    uv,
+    idx,
+    (u, t) =>
+      grad([c.skin, c.skin, c.light], t).multiplyScalar(
+        0.78 + 0.23 * Math.abs(sin(2 * PI * u)) + 0.036 * sin(51 * u + 2 * t),
+      ),
+    'satin',
+  )
 }
 
 export function plumage(p: Part, d: DNA, c: Style, s: number) {
@@ -234,17 +234,17 @@ export function plumage(p: Part, d: DNA, c: Style, s: number) {
       const length = (1.227 - 0.249 * row) * (0.87 + 0.137 * rng())
       const tip = plus(
         from,
-        Q(length, length * (0.55 - 0.804 * t) + 0.132 * rng(), 0.443 + 0.046 * row),
+        Q(length, length * (0.55 - 0.804 * t) + 0.132 * rng(), 0.372 + 0.063 * row + 0.083 * rng()),
       )
       const pale = (i + row) % 4 === 1
       p.blade(
         from,
         tip,
-        0.147 - 0.017 * row,
+        0.126 - 0.017 * row + 0.012 * rng(),
         [dark, skin, pale ? belly : light, pale ? light : skin, light],
         Q(-0.24, 0, 1),
-        Q(0.066, -0.112, 0.14),
-        0.243,
+        Q(0.066, -0.032 - 0.129 * rng(), 0.105),
+        0.176,
         'plume',
       )
       if (!row && i % 2 === 0 && i < 8)

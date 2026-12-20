@@ -440,7 +440,7 @@ export function sweptHorn(p: Part, c: Style, d: DNA, s: number) {
       grad(colors, t).multiplyScalar(0.84 + 0.11 * sin(71 * u + t * 6) + 0.15 * cos(t * PI * 24)),
     1,
     [0, 0, 1],
-    blue ? 'hide' : wolf ? 'satin' : 'gold',
+    blue ? 'hide' : wolf ? 'horn' : 'gold',
     22,
     64,
   )
