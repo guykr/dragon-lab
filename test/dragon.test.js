@@ -173,14 +173,33 @@ test('adult studies keep level one DNA and support every inherited face at both 
     assert.equal(study.generation, undefined)
     const young = dragon(study, materials, true)
     assert.ok(!young.head.children.some((child) => child.material === materials.armor))
+    assert.equal(young.accents.length, 0)
     dispose(young.root)
     for (let face = 0; face < 4; face++)
       for (const preview of [false, true]) {
-        const { root, head, pose } = dragon({ ...study, face, generation: 7 }, materials, preview)
+        const { root, head, pose, accents } = dragon(
+          { ...study, face, generation: 7 },
+          materials,
+          preview,
+        )
         const shell = head.children.find((child) => child.material === materials.armor)
         assert.ok(shell)
         const bite = head.getObjectByName('Bite')
         assert.equal(bite.children[0].material, face === 1 ? materials.satin : materials.armor)
+        assert.equal(
+          accents.some((a) => a.name === 'Element jaw'),
+          study.element === 1 && face !== 1,
+        )
+        assert.ok(accents.some((a) => a.name === 'Element body'))
+        for (const cloud of accents) {
+          assert.ok(cloud.parent)
+          const { position, spark, opening } = cloud.geometry.attributes
+          assert.ok(position.count > 0)
+          for (const attribute of [position, spark, opening]) {
+            assert.equal(attribute.count, position.count)
+            assert.ok(attribute.array.every(Number.isFinite))
+          }
+        }
         const lens = head.children.find((child) => child.material === materials.cornea)
         const original = lens.geometry.attributes.position.array.slice()
         pose(2.21)
@@ -216,7 +235,10 @@ test('adult jaws, nostrils and brows move independently and return to rest', () 
         assert.ok(delta.array.some((v) => v !== 0))
       }
     }
-    const jaw = groups[0].children[0].geometry.attributes.position
+    const { normal, position: jaw } = groups[0].children[0].geometry.attributes
+    // The first vertex on each side of the muzzle is on its dorsal ridge.
+    assert.ok(normal.getY(0) > 0)
+    assert.ok(normal.getY(jaw.count / 2) > 0)
     let length = 0,
       breadth = 0
     for (let i = 0; i < jaw.count; i++) {

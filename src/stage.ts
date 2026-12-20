@@ -308,6 +308,7 @@ export function studio(host: HTMLElement, progress: (completed: number, total: n
   function render() {
     if (!current) return
     current.sparkles.visible = !mono
+    for (const spark of current.accents) spark.visible = !mono
     contact.mesh.visible = floor.visible = day && !mono
     particles.visible = base.visible = !mono && !day
     stage.overrideMaterial = mono ? flat : null

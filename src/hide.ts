@@ -234,7 +234,13 @@ export function membrane() {
      float twig=abs(fract(v*9.-abs(branch)*1.4+.31*sin(vein*5.))-.5);
      float capillary=exp(-twig*26.)*(1.-smoothstep(.12,.47,abs(branch)));
      float fold=sin(vein*11.+sin(v*7.))+.52*sin(vein*24.-v*11.);
-     float blood=.37*mainVein+.207*capillary;
+     float blood=.42*mainVein+.263*capillary;
+     float edgeFold=smoothstep(.79,1.,v);
+     float ripple=sin(53.*u+10.*v+.8*fold);
+     float freckle=fract(54.123*fract(dot(floor(web*vec2(62.,100.)),vec2(.0659,.0053))));
+     float fleck=smoothstep(.969,.998,freckle)*thin;
+     diffuseColor.rgb*=1.+.091*ripple*edgeFold+.296*fleck;
+     diffuseColor.rgb+=edgeFold*edgeFold*sqrt(diffuseColor.rgb)*.11;
      float membraneLight=thin*(1.-blood)*(.94+.068*pleat+.11*(grain-.5));
      diffuseColor.rgb*=.79+.14*thin+.149*(grain-.5)+thin*(.061*fold+.064*pleat-blood);
    `,
@@ -245,10 +251,10 @@ export function membrane() {
      #include <normal_fragment_maps>
      vec3 rib=dFdx(-vViewPosition)*dFdy(v)-dFdy(-vViewPosition)*dFdx(v);
      rib*=inversesqrt(max(1.e-14,dot(rib,rib)));
-     normal=normalize(normal+rib*(.058*pleat+.033*fold)*thin);
+     normal=normalize(normal+rib*(.097*pleat+.051*fold+.069*ripple*edgeFold)*thin);
      ${backlight}
      vec3 tint=mix(vec3(1.,.72,.53),vec3(.63,.88,1.),smoothstep(-.05,.10,diffuseColor.b-diffuseColor.r));
-     totalEmissiveRadiance+=sqrt(diffuseColor.rgb)*transmitted*(.012+.206*membraneLight)*tint;
+     totalEmissiveRadiance+=sqrt(diffuseColor.rgb)*transmitted*(.011+.367*membraneLight)*tint;
    `,
         )
   }
@@ -342,11 +348,11 @@ export function fibers(feather: boolean, physical = false) {
       float group=coarse*.51+.47*sign(x);
       float split=smoothstep(.6,.96,fiberNoise(floor(group)+1.))*
         (1.-smoothstep(.005,.14,abs(fract(group)-.47)));
-      float nick=.36*split+.134*noise+.054*ridge*fine;
+      float nick=.407*split+.129*noise+.057*ridge*fine;
       if(s>1.023-nick && loose<.5)discard;
       float grooves=(.063*sin(6.283185*coarse)+.037*cos(12.56637*coarse))*
          (1.-smoothstep(.36,1.14,fwidth(coarse)))*(1.-loose);
-      float bevel=(.102*ridge+.32*(noise-.5))*fine+.49*shaft-.121*s;
+      float bevel=(.143*ridge+.39*(noise-.5))*fine+.49*shaft-.121*s;
       float seam=exp(-s*11.)*(1.-shaft)*(1.-loose);
       diffuseColor.rgb*=max(.21,.625+.43*t+.196*(vane-.5)+bevel+grooves-.32*seam);
 
@@ -378,8 +384,9 @@ export function fibers(feather: boolean, physical = false) {
       float distal=smoothstep(.23,1.,t);
       float fringe=${feather ? '(.28+.72*s)*(1.-shaft)' : '(.54+.46*edge)'};
       vec3 tint=mix(diffuseColor.rgb,sqrt(diffuseColor.rgb),.39);
-      totalEmissiveRadiance+=diffuseColor.rgb*(.21*glint+.113*silk);
-      totalEmissiveRadiance+=transmitted*tint*(.018+.122*fringe+.044*edge)*distal;
+      totalEmissiveRadiance+=diffuseColor.rgb*(.244*glint+.152*silk);
+      totalEmissiveRadiance+=transmitted*tint*(.018+.162*fringe+.062*edge)*distal;
+      ${feather ? 'totalEmissiveRadiance += tint*(.064+.21*fringe*distal+.082*glint)*max(0.,diffuseColor.b-diffuseColor.g)*2.;' : ''}
     `,
         )
   }
@@ -403,11 +410,11 @@ export function keratin() {
   #include <color_fragment>
   float angle=6.283185*hornUV.x;
   float t=hornUV.y;
-  float ring=t*(13.+4.*t)+.045*sin(angle*7.+t*15.)+.046*sin(angle*3.-t*7.);
+  float ring=t*(13.+4.*t)+.084*sin(angle*7.+t*15.)+.083*sin(angle*3.-t*7.)+.019*sin(angle*23.+4.*t);
   float trench=1.-smoothstep(.01,.108,abs(fract(ring+.5)-.5));
   float cut=1.-smoothstep(.005,.057,abs(fract(ring+.41)-.5));
   float striation=sin(angle*43.+sin(angle*17.+4.*t)+t*6.)*.108+.085*cos(angle*86.+t*19.);
-  diffuseColor.rgb*=1.-.49*trench+.43*cut+striation*(1.-smoothstep(.025,.11,fwidth(hornUV.x)));
+  diffuseColor.rgb*=1.-.55*trench+.46*cut+.097*cos(6.283*ring)+striation*(1.-smoothstep(.025,.11,fwidth(hornUV.x)));
   `,
       )
   }

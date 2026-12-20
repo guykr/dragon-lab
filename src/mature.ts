@@ -1,4 +1,4 @@
-import { MathUtils, Float32BufferAttribute, type BufferGeometry } from 'three'
+import { Color, MathUtils, Float32BufferAttribute, type BufferGeometry } from 'three'
 import { Part, grad, plus, lerp, type V } from './mesh.ts'
 import { maturity, random, type DNA } from './dna.ts'
 import type { Style } from './dragon.ts'
@@ -147,6 +147,7 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
   ]
   // The inherited bill keeps the hatchling's smooth finish on both mandibles.
   const finish = raptor ? 'satin' : 'armor'
+  const coal = new Color(0xff4b08)
   const hot = skin.clone().lerp(c.gold, 0.63)
   for (const s of [-1, 1]) {
     const xyz: number[] = [],
@@ -190,7 +191,7 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
           const root = k >= 13 ? 0.5 + 0.009 * (k - 13) : 0.54 - 0.06 * sin((PI * k) / 8)
           const keratin = c.gold
             .clone()
-            .lerp(ink, age * (d.element === 3 ? 0.68 : 0.31))
+            .lerp(ink, age * (d.element === 3 ? 0.88 : 0.31))
             .lerp(belly, 0.13 * max(0, 1 - k / 5))
             .lerp(ink, smooth(t, 0.81, 1) * 0.96)
           if (k >= 13) keratin.multiplyScalar(0.8)
@@ -198,7 +199,10 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
         }
         if (k === 7 || k === 13) color.lerp(ink, 0.41 * (1 - smooth(t, 0.36, 0.68)))
         if (fire && k >= 7 && k <= 13)
-          color.lerp(hot, smooth(t, 0.22, 0.92) * (k === 7 || k === 13 ? 0.154 : 0.478))
+          color.lerp(
+            hot,
+            smooth(t, 0.22, 0.92) * (k === 7 || k === 13 ? 0.17 : 0.23 + 0.19 * sin(83 * t + 2 * k)),
+          )
         if (k <= 4) color.lerp(light, 0.21 * (1 - k / 5))
         return color
       },
@@ -266,10 +270,13 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
           tri,
           (t, r) => {
             const heat =
-              (0.528 + 0.296 * cos(73 * t + r * 4) + 0.127 * sin(131 * t)) *
+              (0.603 +
+                0.235 * cos(73 * t + r * 4) +
+                0.146 * sin(131 * t) -
+                0.356 * smooth(t, 0.958, 1)) *
               sin(PI * r) *
               smooth(t, 0.26, 0.64)
-            return grad([ink, skin, hot, c.gold, c.white], heat)
+            return grad([ink, skin, coal, c.gold, c.white], Math.max(0, heat))
           },
           'light',
         )

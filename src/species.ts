@@ -83,7 +83,13 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
     if (face && jawGrowth(d) && a.x < -0.94 + 1.09 * jawGrowth(d) - 0.14 * rng()) continue
     const density = brush ? 0.73 : face ? (feather ? 0.245 : 0.293) : feather ? 0.176 : 0.18
     const coverage =
-      d.body === 6 ? 0.14 : d.body === 10 && d.element === 1 ? 1 - age * (brush ? 0.91 : 0.998) : 1
+      feather && !face
+        ? 1 - age * 0.84 * smooth(cheek, 0.427, 0.829) * (1 - smooth(a.y, 1.39, 2.08))
+        : d.body === 6
+          ? 0.14
+          : d.body === 10 && d.element === 1
+            ? 1 - age * (brush ? 0.91 : 0.998)
+            : 1
     if (rng() > coverage * density * (preview ? 2.79 : 1) * clearance) continue
     const col = new T.Color().fromBufferAttribute(color as T.BufferAttribute, i)
     const brow = face ? smooth(a.y, 0.039, 0.43) * smooth(orbit, 0.264, 0.45) : 0
@@ -135,6 +141,13 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
       flow.z += nape * (0.25 * a.z - 0.51 * wave * Math.sign(a.z))
       len *= 1 + nape * (feather ? 0.18 : 0.11)
       if (feather) col.multiplyScalar(1 - 0.27 * nape * smooth(-a.y, 0.06, 0.51))
+    }
+    if (feather && !face && age) {
+      // Follow the sternum, exposing the haunch scales beneath the coverts.
+      const breast = smooth(-a.x, 0.66, 1.51) * smooth(a.y, 0.77, 1.61)
+      flow.x *= 1 - 0.91 * breast * age
+      len *= 1 + age * (0.24 * breast - 0.46 * smooth(cheek, 0.49, 0.93))
+      col.multiplyScalar(1 + age * (0.184 * tuft + 0.177 * stream - 0.063))
     }
     if (baby && !face) flow.x *= 0.59
     flow.x *= 1 - 0.74 * limb

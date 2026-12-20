@@ -324,7 +324,60 @@ export function elemental(
   }
   if (d.tail === 6) point(plus(tail, [0.24, 0.63, 0]), 1.19, c.light, 0.59)
   else if (d.body >= 10 && tailElement === 3) point(tail, 0.48, c.iris, 0.57)
-  else if (tailElement === 1) flame(tail, d.body === 10 ? 0.56 : 1.343, 0.22)
+  else if (
+    maturity(d) > 0.6 &&
+    ((d.body === 10 && tailElement === 1) || (d.body === 11 && tailElement === 4))
+  ) {
+    // Follow the rising tip, then peel away from it in a curl. Split the
+    // sheet into ribbons of spray or tapering tongues of flame.
+    const water = tailElement === 4
+    const spray = random(d.seed + 133)
+    const paint = water ? [c.skin, aqua, c.white, aqua] : [hot, color(0xff8d17), sun, hot]
+    const lead = spine.at(-2)!
+    for (let i = -2; i <= 2; i++) {
+      const curl = 0.61 + spray() * 0.52
+      const w = (water ? 0.065 : 0.05) * (1 - abs(i) * 0.196)
+      const path: V[] = [
+        lerp(lead, tail, 0.28),
+        plus(lerp(lead, tail, 0.67), [0.14, 0.06, 0.12 + i * 0.062]),
+        plus(tail, [0.146, 0.076, 0.18 + i * 0.114]),
+        plus(tail, [0.14 + 0.094 * i, 0.43 * curl, 0.238 + 0.144 * i]),
+        plus(tail, [-0.083 + 0.129 * i, 0.703 * curl, 0.34 + 0.131 * i]),
+        plus(tail, [-0.316 + 0.176 * i, 0.951 * curl, 0.223 + 0.18 * i]),
+      ]
+      const widths = [0.007, w, w * 1.2, w * 0.89, w * 0.42, 0.001]
+      p.tube(path, widths, paint, 0.56, [0, 0, 1], 'glass', 7, 27)
+      energy.tube(
+        path,
+        widths.map((k) => k * (water ? 0.148 : 0.4)),
+        paint,
+        0.9,
+        [0, 0, 1],
+        'light',
+        6,
+        29,
+      )
+      for (let j = 0; j < 8; j++) {
+        const o = plus(path[2 + (j % 4)], [
+          (spray() - 0.5) * 0.58,
+          spray() * 0.48,
+          (spray() - 0.5) * 0.72,
+        ])
+        const radius = 0.011 + 0.047 * spray() ** 3
+        if (water)
+          p.oval(
+            o,
+            [radius, radius * 1.31, radius],
+            [c.dark, aqua, c.white],
+            [0, 0, spray()],
+            'glass',
+            8,
+          )
+        point(o, radius * (water ? 2.6 : 5), water ? aqua : hot, 1.9)
+      }
+    }
+    point(plus(tail, [0.04, 0.31, 0.279]), 0.962, water ? aqua : hot, 0.69)
+  } else if (tailElement === 1) flame(tail, d.body === 10 ? 0.56 : 1.343, 0.22)
   else if (tailElement === 0) {
     for (const sign of [-1, 1]) {
       const end = plus(tail, [sign * 0.482, 0.516, 0.153])

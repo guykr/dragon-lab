@@ -484,7 +484,15 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
           // deeper and rounds back to the pelvis above the bent knee.
           const anchor = A(back ? -0.112 : 0.245, h * (back ? 1.14 : 1.27), -0.121)
           const muscle = A(back ? -0.093 : 0.118, h * 0.844, 0.074)
-          field.oval(hip, [w * (back ? 1.076 : 1.16), w * 1.18, w * 0.963], 0.216)
+          field.oval(
+            hip,
+            [
+              w * (back ? 1.076 : 1.16 - age * 0.138),
+              w * (1.18 + age * 0.127),
+              w * (0.963 - age * 0.046),
+            ],
+            0.216 + age * 0.09,
+          )
           field.stroke(
             [anchor, hip, muscle, knee],
             [w * 0.52, w * 0.871, w * 0.926, w * (back ? 0.778 : 0.719)],
@@ -495,11 +503,11 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
             // The scapular spine and the two heads of the triceps converge
             // at the elbow. Keep the lower leg narrower than the upper arm.
             const power = w * age
-            const high = A(back ? 0.08 : 0.32, h * (back ? 1.1 : 1.35), -0.08)
-            const outer = A(back ? -0.14 : -0.106, h * 0.95, w * 0.57)
+            const high = A(back ? 0.08 : 0.41, h * (back ? 1.1 : 1.45), -0.025)
+            const outer = A(back ? -0.14 : -0.162, h * 0.95, w * 0.536)
             field.stroke(
               [high, outer, plus(knee, [-0.063, 0.061, 0.068 * s])],
-              [power * 0.45, power * 0.628, power * 0.405],
+              [power * 0.412, power * 0.589, power * 0.49],
               0.114,
               [1, 1, 0.87],
             )
