@@ -1,7 +1,7 @@
 import { shadeCreases } from './occlusion.ts'
 import { hatchlingWing, flukes } from './hatchling.ts'
 import { deepJaw, jawGrowth, facePlates } from './mature.ts'
-import { eyes, expression } from './eyes.ts'
+import { eyes, expression, type GazeInput } from './eyes.ts'
 import { matureSnout, bill, muzzle, sweptHorn } from './face.ts'
 import { coat, headTraits, features, lacewings } from './species.ts'
 import { elemental, mantle, infuseWing } from './elements.ts'
@@ -411,8 +411,8 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   const flare = grow && !deepJaw(d) && control(pores, 'Nostrils')
   const arches = grow ? brows.map((part, i) => control(part, i ? 'Right brow' : 'Left brow')) : []
   const look = d.body === 5 ? () => {} : eyes(head, d, c, finishes, preview)
-  function emote(mood: ReturnType<ReturnType<typeof expression>>) {
-    look(mood)
+  function emote(mood: ReturnType<ReturnType<typeof expression>>, gaze?: GazeInput) {
+    look(mood, gaze)
     if (bite && flare) {
       bite(mood.bite)
       flare(mood.flare)
@@ -1058,7 +1058,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   root.add(torso, head, ...wings)
   const breathe = !preview && age ? bindBreath(torso, spine, plan.breast, age) : undefined
   const sparks = accents(d, materials, torso, head, wings)
-  function pose(t: number) {
+  function pose(t: number, gaze?: GazeInput) {
     advance(t)
     fx.tick(t)
     sparks.update(t)
@@ -1066,7 +1066,6 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     breathe?.(b)
     head.position.y = hy + b * 0.032
     const mood = emotion(t)
-    emote(mood)
     head.rotation.set(
       mood.roll + 0.032 * sin(t * 0.86),
       (d.body >= 10
@@ -1082,6 +1081,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
         0.033 +
         age * (d.body === 12 ? 0.222 : d.body === 10 ? 0.333 : d.body === 11 ? 0.178 : 0.112),
     )
+    emote(mood, gaze)
     wings.forEach((g, i) => {
       g.rotation.x = sides[i] * b * 0.034
       g.rotation.z =

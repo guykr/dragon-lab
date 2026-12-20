@@ -248,6 +248,33 @@ export function studio(host: HTMLElement, progress: (completed: number, total: n
     if (quality && !dirty) progress(0, samples)
     dirty = true
   }
+  const pointer = new T.Vector2()
+  let hovering = false
+  function releaseGaze() {
+    hovering = false
+  }
+  function aim(event: PointerEvent) {
+    if (event.pointerType !== 'mouse' || event.buttons || quality || mono || motion.matches)
+      return releaseGaze()
+    const rect = canvas.getBoundingClientRect()
+    if (!rect.width || !rect.height) return releaseGaze()
+    pointer.set(
+      (2 * (event.clientX - rect.left)) / rect.width - 1,
+      1 - (2 * (event.clientY - rect.top)) / rect.height,
+    )
+    // OrbitControls can deliver the release outside the captured canvas.
+    hovering = Math.abs(pointer.x) <= 1 && Math.abs(pointer.y) <= 1
+  }
+  canvas.addEventListener('pointermove', aim)
+  canvas.addEventListener('pointerup', aim)
+  canvas.addEventListener('pointerenter', aim)
+  for (const event of ['pointerdown', 'pointerleave', 'pointercancel'])
+    canvas.addEventListener(event, releaseGaze)
+  window.addEventListener('blur', releaseGaze)
+  motion.addEventListener('change', () => {
+    releaseGaze()
+    invalidate()
+  })
   controls.addEventListener('change', invalidate)
   function fit() {
     if (!current) return
@@ -305,7 +332,7 @@ export function studio(host: HTMLElement, progress: (completed: number, total: n
     if (reset) fit()
     else render()
   }
-  function render() {
+  function render(dt = 0) {
     if (!current) return
     current.sparkles.visible = !mono
     for (const spark of current.accents) spark.visible = !mono
@@ -314,7 +341,11 @@ export function studio(host: HTMLElement, progress: (completed: number, total: n
     stage.overrideMaterial = mono ? flat : null
     // Hold a neutral, open-eyed pose during a photograph. Never blend
     // different poses, cameras, models or canvas sizes into one image.
-    current.pose(quality ? 0 : t)
+    const live = !quality && !mono && !motion.matches
+    current.pose(
+      quality || motion.matches ? 0 : t,
+      live ? { camera: cam, pointer: hovering ? pointer : null, dt } : undefined,
+    )
     particles.rotation.y = (quality ? 0 : t) * 0.026
     dirty = false
     completed = 0
@@ -329,7 +360,7 @@ export function studio(host: HTMLElement, progress: (completed: number, total: n
     last = now
     if (!quality && !motion.matches) t += dt
     const moving = controls.update(dt)
-    if (moving || dirty || (!quality && !motion.matches)) render()
+    if (moving || dirty || (!quality && !motion.matches)) render(dt)
     else if (quality && completed < samples && now >= settleAt) {
       refiner ??= createRefiner(renderer, mat)
       refiner.sample(stage, cam, current.root, key, completed)
@@ -430,11 +461,13 @@ export function studio(host: HTMLElement, progress: (completed: number, total: n
       fit()
     },
     silhouette(on: boolean) {
+      releaseGaze()
       mono = on
       host.classList.toggle('mono', on)
       render()
     },
     fidelity(on: boolean) {
+      releaseGaze()
       quality = on
       if (!on) {
         refiner?.release()

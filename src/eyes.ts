@@ -247,6 +247,60 @@ export function sockets(g: T.BufferGeometry, d: DNA) {
   g.computeVertexNormals()
 }
 
+export type GazeInput = {
+  camera: T.OrthographicCamera
+  pointer: T.Vector2 | null // normalized device coordinates on the canvas
+  dt: number
+}
+
+// Use one target for the pair. Bias its origin toward the nearer eye in
+// profile, then resolve the screen offset along the tilted head's axes.
+function cursorGaze(head: T.Group, frame: T.Matrix4, age: number) {
+  const view = new T.Matrix4()
+  const origin = new T.Vector3(),
+    up = new T.Vector2(),
+    aim = new T.Vector2()
+  let weight = 0
+  return (input?: GazeInput) => {
+    if (!input) {
+      weight = 0
+      return
+    }
+    const { pointer, camera, dt } = input
+    let attention = 0
+    if (pointer) {
+      head.updateWorldMatrix(true, false)
+      camera.updateMatrixWorld()
+      view.multiplyMatrices(camera.matrixWorldInverse, head.matrixWorld)
+      const e = view.elements
+      // Local -X points out of the snout. Fade out beyond profile.
+      const facing = -e[2] / Math.hypot(e[0], e[1], e[2])
+      attention = smooth(facing, -0.31, 0.12)
+      const side = e[10] / Math.hypot(e[8], e[9], e[10])
+      origin.setFromMatrixPosition(frame)
+      origin.z *= Math.tanh(2 * side)
+      origin.applyMatrix4(view).applyMatrix4(camera.projectionMatrix)
+      const aspect = (camera.right - camera.left) / (camera.top - camera.bottom)
+      const dx = (pointer.x - origin.x) * aspect,
+        dy = pointer.y - origin.y
+      up.set(e[4], e[5]).normalize()
+      // A soft elliptical limit keeps the iris under the lids. Adult
+      // eyes have less vertical clearance, especially during a squint.
+      const reach = Math.hypot(0.49, dx, dy)
+      const x = ((dx * up.y - dy * up.x) * 0.353) / reach
+      const y = ((dx * up.x + dy * up.y) * (0.286 - 0.109 * age)) / reach
+      if (!weight) aim.set(x, y)
+      else {
+        aim.x = T.MathUtils.damp(aim.x, x, 17, dt)
+        aim.y = T.MathUtils.damp(aim.y, y, 17, dt)
+      }
+    }
+    weight = T.MathUtils.damp(weight, attention, attention > weight ? 15 : 8, dt)
+    if (weight < 0.001) weight = 0
+    return weight ? { x: aim.x, y: aim.y, weight } : undefined
+  }
+}
+
 // Two continuous eyelids sweep over the fixed lens. Each strip starts at
 // the wet edge, rounds over the orbital rim and sinks back into the skull.
 export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boolean) {
@@ -375,7 +429,16 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
   const foldWidth = [0, 0, 0.013, 0.034, 0.081, 0.158, 0.26, 0.391, 0.554]
   const padding = [0, 0, -0.003, -0.008, -0.012, -0.002, 0.032, 0.073, 0.089]
   const relief = [0.011, 0.019, 0.022, 0.023, 0.022, 0.019, 0.011, -0.018, -0.115]
-  return ({ closed, x, y, squint, raise, asym }: ReturnType<ReturnType<typeof expression>>) => {
+  const follow = cursorGaze(head, matrix, age)
+  return (
+    { closed, x, y, squint, raise, asym }: ReturnType<ReturnType<typeof expression>>,
+    input?: GazeInput,
+  ) => {
+    const gaze = follow(input)
+    if (gaze) {
+      x = T.MathUtils.lerp(x, gaze.x, gaze.weight)
+      y = T.MathUtils.lerp(y, gaze.y, gaze.weight)
+    }
     if (x !== lastX || y !== lastY) {
       lastX = x
       lastY = y

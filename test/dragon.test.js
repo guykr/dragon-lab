@@ -15,7 +15,16 @@ import { finishes, dispose } from '../src/mesh.ts'
 import { anatomy } from '../src/anatomy.ts'
 import { adultJaw } from '../src/mature.ts'
 import { Part } from '../src/mesh.ts'
-import { Box3, Group, Mesh, PlaneGeometry, Float32BufferAttribute } from 'three'
+import {
+  Box3,
+  Group,
+  Mesh,
+  PlaneGeometry,
+  Float32BufferAttribute,
+  OrthographicCamera,
+  Vector2,
+  Vector3,
+} from 'three'
 import { shadeCreases } from '../src/occlusion.ts'
 
 test('seeded generation is stable and covers every trait family', () => {
@@ -471,4 +480,43 @@ test('a flight feather curves away from its shaft and tapers to both ends', () =
   assert.ok(Math.max(...widths) > 0.25)
   assert.ok(widths[0] < 0.01 && widths.at(-1) < 0.01)
   dispose(part.finish(materials))
+})
+
+test('cursor gaze follows the camera, respects eye limits and yields to idle and still poses', () => {
+  const materials = finishes()
+  const camera = new OrthographicCamera(-3, 3, 2, -2, 0.1, 60)
+  for (const dna of [hatchlings[0], { ...portraitStudies[1], generation: 7 }]) {
+    const { root, head, pose } = dragon(dna, materials, true)
+    const eye = head.children.find((m) => m.material === materials.cornea).geometry.attributes.look
+    const gaze = () => [eye.getX(0), eye.getX(eye.count / 2), eye.getY(0)]
+    const rest = gaze()
+    const center = head.getWorldPosition(new Vector3())
+    const aim = (pointer, frames = 45) => {
+      for (let i = 0; i < frames; i++) pose(0, { camera, pointer, dt: 1 / 60 })
+      return gaze()
+    }
+    for (const side of [-1, 1]) {
+      camera.position.copy(head.localToWorld(new Vector3(-7, 0, 5 * side)))
+      camera.lookAt(center)
+      const left = aim(new Vector2(-1, 0.9)),
+        right = aim(new Vector2(1, -0.9))
+      assert.ok(left[0] > right[0] + 0.35 && left[1] < right[1] - 0.35)
+      assert.ok(left[2] > right[2] + 0.1)
+      assert.equal(eye.getY(0), eye.getY(eye.count / 2))
+      for (const [x1, x2, y] of [left, right]) {
+        assert.ok(Math.abs(x1) < 0.52 && Math.abs(x2) < 0.52 && Math.abs(y) < 0.34)
+      }
+      assert.notDeepEqual(aim(null, 1), rest)
+      assert.deepEqual(aim(null, 60), rest)
+    }
+    camera.position.copy(head.localToWorld(new Vector3(10, 0, 0)))
+    camera.lookAt(center)
+    assert.deepEqual(aim(new Vector2(0.9, 0.2)), rest)
+    camera.position.copy(head.localToWorld(new Vector3(-10, 0, 0)))
+    camera.lookAt(center)
+    assert.notDeepEqual(aim(new Vector2(0.9, 0.2)), rest)
+    pose(0)
+    assert.deepEqual(gaze(), rest)
+    dispose(root)
+  }
 })
