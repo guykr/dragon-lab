@@ -1,4 +1,4 @@
-import { scaledHide } from './hide.ts'
+import { fibers, scaledHide } from './hide.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -18,6 +18,8 @@ export function finishes() {
     new T.MeshStandardMaterial({ vertexColors: true, roughness, metalness, side: T.DoubleSide })
   return {
     stone: make(1),
+    pelt: fibers(false),
+    plume: fibers(true),
     glass: new T.MeshPhysicalMaterial({
       vertexColors: true,
       side: T.DoubleSide,
@@ -50,7 +52,9 @@ export class Part {
         typeof c === 'function' ? c(uv.getX(i), uv.getY(i)) : Array.isArray(c) ? grad(c, uv.getY(i)) : c
       col.toArray(colors, i * 3)
     }
-    g.deleteAttribute('uv')
+    if (m === 'plume' || m === 'pelt') {
+      for (let i = 0; i < p.count; i++) uv.setX(i, Math.sin(2 * Math.PI * uv.getX(i)))
+    } else g.deleteAttribute('uv')
     g.setAttribute('color', new T.BufferAttribute(colors, 3))
     if (!this.batches.has(m)) this.batches.set(m, [])
     this.batches.get(m)!.push(g)

@@ -27,6 +27,8 @@ export const mutationLevel = 4
 export const mutationChance = 0.08
 export const inheritanceChance = 0.35
 export const level = (d: DNA) => (d.generation ?? 0) + 1
+// Skeletal maturity peaks at level 8. Older dragons still gain scale.
+export const maturity = (d: DNA) => Math.min(1, ((level(d) - 1) / 7) ** 0.86)
 // Fast juvenile growth tapers so even old bloodlines stay on the plinth.
 export const growth = (d: DNA) => 1 + 0.85 * (1 - Math.pow(level(d), -0.46))
 export interface DNA {

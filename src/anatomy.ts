@@ -1,7 +1,7 @@
 import { MathUtils } from 'three'
 import { Sculpt } from './sculpt.ts'
 import { type V, Part, plus, grad } from './mesh.ts'
-import { type DNA, random, level } from './dna.ts'
+import { type DNA, random, maturity } from './dna.ts'
 import type { Style } from './dragon.ts'
 const { sin, cos, abs, max } = Math
 const clamp = (t: number) => MathUtils.clamp(t, 0, 1)
@@ -15,7 +15,10 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
   const titan = d.build === 0,
     low = d.build === 1
   const bulk = (titan ? 1.19 : low ? 0.84 : 0.95) * Math.sqrt(d.size / 100)
-  const baby = level(d) === 1
+  const age = maturity(d)
+  const grow = (a: number, b: number) => a + (b - a) * age
+  const wolf = d.body === 10,
+    bird = d.body === 12
   const insect = d.body === 5,
     sea = d.body === 7,
     coil = d.body === 4,
@@ -24,7 +27,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
   const pup = d.body >= 10,
     upright = d.body === 11
   const claws = new Part()
-  const h = insect
+  const juvenileHeight = insect
     ? 1.42
     : sea
       ? 1.63
@@ -33,9 +36,26 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
         : heavy
           ? 1.02 + (bulk - 1) * 0.45
           : pup || cat
-            ? 0.9 + (bulk - 1) * 0.43
+            ? 1.01 + (bulk - 1) * 0.43
             : (wyvern ? 1.41 : 1.025) * (titan ? 0.88 : low ? 0.85 : 1.19) + max(0, bulk - 1) * 0.45
-  const hx = coil
+  const h = grow(
+    juvenileHeight,
+    juvenileHeight +
+      (insect
+        ? 0.36
+        : heavy
+          ? 0.28
+          : sea
+            ? 0
+            : upright
+              ? 0.48
+              : bird
+                ? 0.88
+                : wolf || cat
+                  ? 0.41
+                  : 0.53),
+  )
+  const youngX = coil
     ? -2.1
     : sea
       ? -1.93
@@ -62,7 +82,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
                     : low
                       ? -1.78
                       : -1.31
-  const hy = coil
+  const youngY = coil
     ? 2.91
     : sea
       ? 1.85
@@ -84,10 +104,45 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
                         : 3.27
                     : h + (low ? 0.558 : titan ? 0.944 : 1.62)) +
                   0.14 * rnd()
-  const headSize = pup
-    ? baby
-      ? 1.16
-      : 1.04
+  // A broader, longer ribcage carries a projected head. An ambush predator
+  // leads with its jaw while a soaring gryphon holds the head above the breast.
+  const hx = grow(
+    youngX,
+    coil || sea
+      ? -2.99
+      : wyrm
+        ? -2.26
+        : insect
+          ? -2.17
+          : upright
+            ? -1.94
+            : heavy
+              ? -2.35
+              : bird
+                ? -1.94
+                : wolf || cat
+                  ? -2.45
+                  : wyvern
+                    ? -2.14
+                    : -2.32,
+  )
+  const hy = grow(
+    youngY,
+    coil
+      ? 3.76
+      : wyrm
+        ? 3.54
+        : sea
+          ? 2.02
+          : insect
+            ? 1.73
+            : upright
+              ? 3.16
+              : h +
+                (heavy ? 0.44 : bird ? 1.74 : wolf || cat ? 0.706 : wyvern ? 1.29 : low ? 0.63 : 1.12),
+  )
+  const youngSize = pup
+    ? 1.104
     : coil
       ? 0.75
       : insect
@@ -98,9 +153,12 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
             ? 1.03
             : cat
               ? 1
-              : (baby ? 1.09 : 1) *
-                (wyrm ? 0.82 : wyvern ? 0.813 : 0.914) *
-                (titan ? 1.15 : low ? 0.9 : 0.98)
+              : 1.09 * (wyrm ? 0.82 : wyvern ? 0.813 : 0.914) * (titan ? 1.15 : low ? 0.9 : 0.98)
+  const headSize = grow(
+    youngSize,
+    (insect ? 0.67 : sea ? 0.973 : heavy ? 0.96 : coil || wyrm ? 0.737 : 0.825) *
+      (titan ? 1.065 : low ? 0.946 : 1),
+  )
   const spine: V[] = wyrm
     ? [
         [hx, hy, 0],
@@ -234,83 +292,205 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
       [0.4, 0.49, 0.59, 0.68, 0.59, 0.47, 0.27, 0.205, 0.15, 0.09],
     )
   }
-  const field = new Sculpt([-2.89, -0.7, -2.12], [3.74, 4.04, 2.04], preview ? 0.073 : 0.044)
+  // Retain homologous joints along the spine for the catalyst and species attachments.
+  const settle = (i: number, target: V, width: number) => {
+    spine[i] = spine[i].map((v, k) => grow(v, target[k])) as V
+    radii[i] = grow(radii[i], width * Math.sqrt(bulk))
+  }
+  if (age > 0) {
+    if (wyrm || coil || sea || insect) {
+      // Stretch the swimming stroke / coils, lift the forebody and taper the trailing arc.
+      for (let i = 1; i < spine.length; i++) {
+        const [x, y, z] = spine[i]
+        const neck = i < 4,
+          offset = i === 1 ? (hx - youngX) * 0.52 : 0
+        spine[i] = [
+          x * (1 + (x > 0 ? 0.31 : 0.18) * age) + offset,
+          y + age * (insect ? 0.37 : sea ? 0.09 * i : neck ? 0.26 : 0.18 * Math.max(0, y - 0.65)),
+          z * (1 + 0.15 * age),
+        ]
+        radii[i] *= 1 + age * (neck ? 0.24 : 0.075)
+      }
+    } else {
+      const chest = upright ? -0.77 : heavy ? -0.78 : -1.04
+      const neckRise = upright ? 0.939 : bird ? 0.64 : 0.31
+      settle(1, [hx + 0.525, hy + (wolf || cat || heavy ? 0.086 : -0.204), 0], 0.466)
+      settle(2, [chest - 0.32, h + neckRise, 0], 0.606)
+      settle(3, [chest, h + (upright ? 0.32 : 0.114), 0], 0.814)
+      settle(4, [0, h - 0.093, 0], 0.545)
+      settle(5, [upright ? 0.19 : 1.08, h - 0.105, 0], 0.625)
+      const count = spine.length - 6
+      for (let i = 6; i < spine.length; i++) {
+        const u = (i - 5) / count
+        const x = (upright ? 0.16 : 1.08) + (upright ? 4.21 : 3.46) * Math.sin(1.86 * u)
+        const y =
+          0.38 +
+          (h - 0.49) * Math.max(0, 1 - 1.52 * u) ** 1.27 +
+          (wolf ? 0.64 : 1.29) * Math.max(0, (u - 0.6) / 0.4) ** 2
+        settle(i, [x, y, -0.57 * sin(Math.PI * u * 1.45) + 0.64 * u], 0.101 + 0.437 * (1 - u) ** 1.37)
+      }
+    }
+  }
+  const field = new Sculpt(
+    [-3.04 - age, -0.68, -2.23 - age * 0.35],
+    [3.78 + age * 1.45, 4.09 + age * 0.55, 2.19 + age * 0.55],
+    preview ? 0.071 : 0.044 + age * 0.005,
+  )
   field.stroke(spine, radii, 0.076)
   const { ink, dark, skin, light, belly, accent, gold } = c
   if (insect) {
     for (const s of [-1, 1])
       for (let i = -1; i <= 1; i++) {
         const Q = (x: number, y: number, z: number): V => [x, y, z * s]
-        const knee = Q(i * 0.94, 1.34 + Math.abs(i) * 0.22, 0.88)
-        const foot = Q(i * 1.24 + 0.07, 0.11, 1.24)
-        const leg = [Q(i * 0.5 - 0.16, 1.39, 0.07), knee, foot, plus(foot, [-0.31, -0.062, s * 0.035])]
+        const knee = Q(
+          i * (0.94 + 0.4 * age),
+          1.34 + Math.abs(i) * 0.22 + age * 0.92,
+          0.88 + age * 0.38,
+        )
+        const foot = Q(i * (1.24 + 0.72 * age) + 0.07, 0.11, 1.24 + 0.49 * age)
+        const leg = [Q(i * 0.5 - 0.16, h, 0.07), knee, foot, plus(foot, [-0.31, -0.062, s * 0.035])]
         p.tube(leg, [0.129, 0.098, 0.049, 0.003], [dark, skin, ink, gold])
         p.oval(knee, [0.142, 0.137, 0.14], [dark, light])
       }
   }
   if (upright) {
-    field.oval([-0.13, 1.14, 0], [0.79, 0.951, 0.78], 0.23)
+    field.oval(
+      [grow(-0.13, -0.47), grow(1.14, 1.85), 0],
+      [grow(0.79, 0.91), 0.951, 0.78 + 0.11 * age],
+      0.23,
+    )
     for (const s of [-1, 1]) {
-      field.oval([0.1, 0.591, s * 0.53], [0.46, 0.535, 0.371], 0.14)
-      field.oval([-0.05, 0.195, s * 0.59], [0.398, 0.188, 0.271], 0.145)
-      const hand: V = [-0.881, 1.02, s * 0.76]
+      const Q = (x: number, y: number, z: number): V => [x, y, z * s]
+      field.oval(
+        Q(0.1 + 0.152 * age, 0.591 + 0.75 * age, 0.53 + 0.22 * age),
+        [0.46 + 0.16 * age, 0.535 + 0.172 * age, 0.371 + 0.07 * age],
+        0.14,
+      )
+      const heel = Q(0.04 + age * 0.53, 0.21 + 0.28 * age, 0.59 + 0.17 * age)
       field.stroke(
-        [[-0.23, 1.63, s * 0.49], [-0.52, 1.32, s * 0.79], hand],
-        [0.245, 0.209, 0.155],
+        [
+          Q(0.11, h, 0.52),
+          Q(-0.07 - age * 0.29, 0.52 + age * 0.53, 0.56 + 0.23 * age),
+          heel,
+          Q(-0.05, 0.2, 0.59 + 0.22 * age),
+        ],
+        [0.376, 0.318 + age * 0.09, 0.197, 0.185],
+        0.093,
+      )
+      field.oval(
+        Q(-0.05, 0.195, 0.59 + 0.22 * age),
+        [0.398 + 0.176 * age, 0.188, 0.271 + 0.09 * age],
+        0.145,
+      )
+      const hand = Q(-0.881 - 0.618 * age, 1.02 + 0.103 * age, 0.76 + 0.43 * age)
+      field.stroke(
+        [
+          Q(-0.23 - 0.58 * age, 1.63 + 0.52 * age, 0.49 + 0.21 * age),
+          Q(-0.52 + 0.12 * age, 1.32 + 0.08 * age, 0.79 + 0.26 * age),
+          hand,
+        ],
+        [0.245 + 0.175 * age, 0.209 + 0.101 * age, 0.155 + 0.095 * age],
         0.097,
       )
       for (let j = -1; j <= 1; j++)
         for (const foot of [true, false]) {
           const toe: V = foot
-            ? [-0.34, 0.14, s * 0.6 + j * 0.161]
-            : plus(hand, [-0.082, -0.068, j * 0.094])
-          field.oval(toe, foot ? [0.171, 0.131, 0.105] : [0.119, 0.122, 0.068], 0.041)
+            ? [-0.34 - age * 0.21, 0.14, s * (0.6 + age * 0.22) + j * (0.161 + age * 0.06)]
+            : plus(hand, [-0.082, -0.068, j * (0.094 + age * 0.06)])
+          field.oval(
+            toe,
+            foot
+              ? [0.171 + 0.132 * age, 0.131, 0.105 + 0.047 * age]
+              : [0.119 + 0.053 * age, 0.122 + 0.077 * age, 0.068 + 0.045 * age],
+            0.041,
+          )
           p.blade(
             toe,
-            plus(toe, foot ? [-0.233, -0.12, 0] : [-0.164, -0.147, 0]),
-            foot ? 0.058 : 0.039,
+            plus(
+              toe,
+              foot ? [-0.233 - age * 0.221, -0.12, 0] : [-0.164 - age * 0.167, -0.147 - age * 0.32, 0],
+            ),
+            (foot ? 0.058 : 0.039) + 0.049 * age,
             [ink, belly],
             [0, 0, 1],
-            [0, 0.025, 0],
+            [0, 0.025 + 0.094 * age, 0],
             0.85,
           )
         }
     }
   }
   if (!wyrm && !coil && !sea && !insect && !upright) {
-    field.oval([-0.365, h + 0.068, 0], [0.825 * bulk, 0.714 * bulk, 0.664 * bulk], 0.273)
-    field.oval([0.649, h, 0], [0.686 * bulk, 0.56 * bulk, 0.57 * bulk], 0.24)
+    field.oval(
+      [-0.365 - 0.485 * age, h + 0.068, 0],
+      [(0.825 + 0.24 * age) * bulk, (0.714 + 0.144 * age) * bulk, (0.664 + 0.122 * age) * bulk],
+      0.273,
+    )
+    field.oval(
+      [0.649 + 0.45 * age, h - 0.08 * age, 0],
+      [(0.686 + 0.111 * age) * bulk, (0.56 + 0.11 * age) * bulk, 0.57 * bulk],
+      0.24,
+    )
     for (const s of [-1, 1])
       for (const slot of wyvern ? [1] : d.body === 8 ? [-1, 0, 1] : [-1, 1]) {
         const back = slot === 1
-        const x = d.body === 8 ? slot * 1.03 : back ? (wyvern ? 0.34 : 0.76) : -0.743,
-          z = (back ? 0.458 : 0.493) * bulk
-        const w = (heavy ? 1.13 : 1) * (wyvern ? 0.414 : back ? 0.408 : 0.313) * Math.sqrt(bulk)
+        const x =
+            slot * age * (wyvern ? 0.043 : 0.329) +
+            (d.body === 8 ? slot * 1.03 : back ? (wyvern ? 0.34 : 0.76) : -0.743),
+          z = (back ? 0.458 : 0.493) * bulk + 0.173 * age
+        const w =
+          (heavy ? 1.13 : 1) *
+          (1 + age * (back ? 0.232 : 0.42)) *
+          (wyvern ? 0.414 : back ? 0.408 : 0.313) *
+          Math.sqrt(bulk)
         const lead = d.body === 8 ? 0 : (s === 1 ? 1 : -1) * (low ? 0.229 : 0.095) * (back ? -1 : 1)
         const A = (dx: number, y: number, dz: number): V => [x + dx, y, s * (z + dz)]
-        const hip = A(back ? 0.063 : 0.062, h * 0.966, 0)
-        const knee = A(back ? -0.244 : 0.123, h * 0.65, 0.097)
-        const heel = A((back ? 0.152 : -0.053) + lead, 0.321, 0.137)
-        const paw = A((back ? -0.049 : -0.239) + lead, 0.191, 0.177)
+        const hip = A(back ? 0.063 : 0.062, h * 0.966 + (back ? -0.083 : 0.127) * age, 0)
+        const knee = A((back ? -0.244 : 0.123) * (1 + age * 0.76), h * 0.65, 0.097 + 0.12 * age)
+        const heel = A((back ? 0.152 : -0.053) + lead, 0.321 + 0.124 * age, 0.137 + 0.175 * age)
+        const paw = A(
+          (back ? -0.049 : -0.239) + lead + age * (back ? 0.104 : s === 1 ? -0.51 : -0.066),
+          0.191 + 0.028 * age,
+          0.177 + 0.158 * age,
+        )
         field.oval(hip, [w * 1.19, w * 1.084, w * 1.053], 0.204)
         field.stroke(
           [hip, knee, heel, paw],
-          [w * 0.936, w * (back ? 0.851 : 0.776), w * 0.443, 0.194],
+          [w * 0.936, w * (back ? 0.851 : 0.776), w * 0.443, 0.194 + 0.039 * age],
           0.092,
         )
-        field.oval(paw, cat ? [0.38, 0.22, 0.337] : [0.257, 0.144, 0.24], 0.09)
+        field.oval(
+          paw,
+          cat ? [0.38, 0.22, 0.337] : [0.257 + 0.108 * age, 0.144 + 0.061 * age, 0.24 + 0.089 * age],
+          0.09,
+        )
         for (let j = -1; j <= 1; j++) {
-          const toe = plus(paw, [-0.163 + 0.042 * abs(j), -0.048, (cat ? 0.226 : 0.165) * j])
-          field.oval(toe, cat ? [0.284, 0.178, 0.17] : [0.191, 0.131, 0.113], 0.055)
+          const toe = plus(paw, [
+            -0.163 - 0.104 * age + 0.042 * abs(j),
+            -0.048,
+            (cat ? 0.226 : 0.165 + 0.055 * age) * j,
+          ])
+          field.oval(
+            toe,
+            cat ? [0.284, 0.178, 0.17] : [0.191 + 0.06 * age, 0.131 + 0.033 * age, 0.113 + 0.038 * age],
+            0.055,
+          )
           const nails = cat ? claws : p
           nails.tube(
             [
               toe,
-              plus(toe, [cat ? -0.34 : -0.16, cat ? 0.03 : -0.022, 0.014 * j]),
-              plus(toe, [-(cat ? 0.515 : wyvern ? 0.334 : 0.266), -0.13, 0.046 * j]),
+              plus(toe, [
+                (cat ? -0.34 : -0.16) - 0.12 * age,
+                (cat ? 0.03 : -0.022) + age * 0.092,
+                0.014 * j,
+              ]),
+              plus(toe, [
+                -(cat ? 0.515 : wyvern ? 0.334 : 0.266) - 0.252 * age,
+                -0.13 - 0.021 * age,
+                0.046 * j,
+              ]),
             ],
-            [0.059, cat ? 0.093 : 0.071, 0.001],
-            [dark, gold, belly],
+            [0.059, cat ? 0.093 : 0.071 + age * 0.041, 0.001],
+            [ink, dark, belly],
             0.76,
             [0, 0, 1],
             'gold',
@@ -334,7 +514,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
   }
   const frequency = wyrm ? 5.5 : 6.9
   field.bake(p, (x, y, z, nx, ny, nz) => {
-    if (pup && baby && d.pattern === 3) {
+    if (pup && age < 0.38 && d.pattern === 3) {
       const bib = upright
         ? clamp((-nx - 0.38) * 4) * clamp((-x - 0.31) * 4) * clamp((0.64 - abs(z)) * 8)
         : clamp((-nx - 0.5) * 4) * clamp((y - 0.48) * 2)
@@ -363,19 +543,33 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     return base.multiplyScalar((0.67 + 0.33 * clamp(y * 2.3)) * (1 - 0.098 * hatching))
   })
   const socket: V = upright
-    ? [0.21, 1.59, 0.47]
+    ? [0.21 - 0.604 * age, 1.59 + 0.586 * age, 0.47 + 0.091 * age]
     : wyrm || coil
       ? [spine[2][0], spine[2][1], radii[2] * 0.5]
-      : [-0.441, h + 0.361 * bulk, 0.312 * bulk]
+      : [-0.441 - 0.39 * age, h + 0.361 * bulk, 0.312 * bulk + 0.113 * age]
   return { spine, radii, hx, hy, headSize, socket, claws, h, bulk }
 }
 
 export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean) {
-  const f = new Sculpt([-2.1, -1.08, -1.197], [1.172, 1.095, 1.197], preview ? 0.056 : 0.032)
+  const f = new Sculpt([-3.32, -1.08, -1.197], [1.172, 1.095, 1.197], preview ? 0.056 : 0.032)
   f.oval([0, 0, 0], [0.914, 0.834, 0.919], 0.13)
   for (const side of [-1, 1]) f.oval([-0.253, -0.215, side * 0.606], [0.449, 0.345, 0.316], 0.16)
-  const hasSnout = d.face === 0 || d.face === 3
-  if (hasSnout) f.oval([-nose * 0.79, -0.176, 0], [nose * 0.635, 0.327, 0.66], 0.149)
+  const hasSnout = d.face !== 1 && (d.body !== 7 || d.face === 2)
+  const closed = hasSnout && maturity(d) < 0.24
+  if (closed) {
+    f.oval([-nose * 0.813, -0.406, 0], [nose * 0.561, 0.237, d.face === 2 ? 0.47 : 0.566], 0.125)
+    f.oval([-nose * 1.154, -0.34, 0], [nose * 0.24, 0.188, d.face === 2 ? 0.303 : 0.432], 0.118)
+  }
+  if (hasSnout)
+    f.oval(
+      [-nose * 0.79, -0.176, 0],
+      [nose * 0.635, d.face === 2 ? 0.298 : 0.327, d.face === 2 ? 0.51 : 0.615],
+      0.149,
+    )
+  if (hasSnout) {
+    f.oval([-nose * 0.669, 0.026, 0], [0.508, 0.334, 0.311], 0.193)
+    f.oval([-nose * 1.186, -0.197, 0], [nose * 0.251, 0.232, d.face === 2 ? 0.382 : 0.491], 0.102)
+  }
   f.bake(p, (x, y, z, nx, ny, nz) => {
     const t = clamp((y + 0.631) * 0.71)
     const core = grad([c.belly, c.skin, c.skin, c.light], t)
@@ -385,6 +579,14 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       core.lerp(c.ink, clamp((sin(m * 15 + x * 4) - 0.47) * 2) * clamp(y * 3.22) * 0.82)
     if (d.body < 10 && (d.pattern === 3 || d.element === 2))
       core.lerp(c.belly, clamp((0.32 - abs(z) - y * 0.22) * 9) * clamp((y + 0.33) * 3))
-    return core.multiplyScalar(0.956 + ny * 0.104)
+    if (closed && x < -0.42) {
+      const towardNose = clamp((-x - 0.44) / (1.416 * nose - 0.44))
+      const seam = y + 0.297 + 0.095 * sin(towardNose * 2.57)
+      core.lerp(d.face === 2 ? c.light : c.belly, clamp(0.5 - seam * 15) * clamp(towardNose * 6))
+      core.lerp(c.ink, clamp((0.032 - abs(seam)) * 42) * clamp(towardNose * 10))
+    }
+    const orbit = (x + 0.673) ** 2 + (abs(z) - 0.61) ** 2 + (y - 0.052) ** 2
+    core.lerp(c.ink, 0.64 * Math.exp(-orbit / 0.128))
+    return core.multiplyScalar(0.91 + ny * 0.119)
   })
 }

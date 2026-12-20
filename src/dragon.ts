@@ -1,9 +1,10 @@
+import { eye as buildEye, muzzle, sweptHorn } from './face.ts'
 import { coat, headTraits, features, lacewings } from './species.ts'
 import { elemental, mantle, infuseWing } from './elements.ts'
 import { anatomy, skull } from './anatomy.ts'
 import * as T from 'three'
 import { Part, grad, plus, times, lerp, type V, type Materials, type Tint } from './mesh.ts'
-import { growth, level, random, swatches, type DNA } from './dna.ts'
+import { growth, level, maturity, random, swatches, type DNA } from './dna.ts'
 
 const { sin, cos, PI } = Math
 const sides = [-1, 1]
@@ -51,19 +52,18 @@ function flower(p: Part, o: V, w: number, s: number, c: Style) {
 
 // Local space is centered between the eyes, facing toward negative X.
 function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
-  const { dark, skin, light, belly, accent, iris, ink, gold, white, black } = c
+  const { dark, skin, light, belly, accent, iris, ink, gold, white } = c
   const h = new Part(),
     blink = new Part(),
     rng = random(d.seed + 29)
-  const baby = level(d) === 1,
-    soft = baby && d.body >= 10
+  const age = maturity(d),
+    soft = d.body >= 10 && age < 0.39
   const long = d.face === 3,
     beak = d.face === 1,
     cat = d.face === 2,
     raptor = (d.body === 1 && !cat) || beak,
-    M = (d.horns / 100) * (baby ? 0.77 : 1 + 0.145 * Math.log(level(d)))
-  const brow = soft ? -0.045 : raptor ? 0.14 : long ? 0.03 : 0,
-    nose = long ? 1.17 : raptor ? 1.05 : 0.93
+    M = (d.horns / 100) * (0.82 + 0.742 * age)
+  const nose = (long ? 1.13 : cat ? 0.823 : raptor ? 1.04 : 0.924) + age * (cat ? 0.382 : 0.464)
   const fork = 0.84 + rng() * 0.39,
     sweep = rng() * 0.29
   skull(h, d, c, nose, preview)
@@ -78,10 +78,10 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         [-0.344, -0.24, 0],
         [-0.81, -0.235, 0],
         [-1.176, -0.258, 0],
-        [-1.396, -0.425, 0],
-        [-1.42, -0.624, 0],
+        [-1.284, -0.394, 0],
+        [-1.316, -0.551, 0],
       ],
-      [0.184, 0.373, 0.216, 0.108, 0],
+      [0.184, 0.331, 0.191, 0.089, 0],
       [gold, belly, gold, ink],
       1.27,
       [0, 0, 1],
@@ -90,116 +90,23 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
       36,
     )
     h.oval([-0.761, -0.493, 0], [0.463, 0.166, 0.339], [gold, ink], [0, 0, 0.06], 'satin', 28)
-  } else if (cat) {
-    h.oval([-0.644, -0.39, 0], [0.438, 0.26, 0.507], belly)
-    for (const s of sides)
-      h.oval(
-        [-0.791, -0.246, s * 0.198],
-        soft ? [0.343, 0.232, 0.314] : [0.373, 0.258, 0.334],
-        soft ? [belly, light] : [belly, white],
-        [0, 0, 0],
-        'satin',
-        30,
-      )
-    h.oval([-1.135, -0.113, 0], [0.092, 0.084, 0.148], ink, [0, 0, -0.39], 'gloss', 20)
-    h.tube(
-      [
-        [-1.146, -0.117, 0],
-        [-1.111, -0.247, 0],
-        [-1.071, -0.382, 0],
-      ],
-      [0.016, 0.015, 0.009],
-      ink,
-    )
-  } else {
-    h.oval(
-      [-0.51, -0.397, 0],
-      [nose * 0.788, 0.342, 0.708],
-      [belly, belly, light],
-      [0, 0, -0.055],
-      'satin',
-      36,
-    )
-    h.oval([-nose * 0.76, -0.332, 0], [nose * 0.63, 0.162, 0.616], ink, [0, 0, 0.038], 'satin', 32)
-  }
+  } else muzzle(h, d, c, nose)
   for (const s of sides) {
     const P = (x: number, y: number, z: number): V => [x, y, s * z]
-
-    if (cat && soft) {
-      h.tube(
-        [P(-1.112, -0.262, 0), P(-1.082, -0.34, 0.2), P(-0.985, -0.309, 0.44)],
-        [0.011, 0.015, 0.002],
-        ink,
-      )
-    } else if (cat) {
+    if (beak) h.oval(P(-1.035, -0.166, 0.304), [0.063, 0.037, 0.04], dark, [0, -s * 0.475, 0.35])
+    if (cat && !soft && d.body !== 10)
       for (let i = 0; i < 3; i++) {
-        const a = P(-1.018, -0.256 - 0.052 * i, 0.407)
+        const start = P(-nose * 1.203, -0.246 - 0.039 * i, 0.39)
         h.tube(
-          [a, P(-1.03, -0.147 - 0.143 * i, 0.882), P(-0.85, -0.067 - 0.225 * i, 1.282)],
-          [0.012, 0.011, 0],
+          [start, P(-nose * 1.112, -0.186 - 0.105 * i, 0.88), P(-0.83, -0.055 - 0.239 * i, 1.363)],
+          [0.012, 0.009, 0],
           belly,
           1,
           [0, 1, 0],
         )
       }
-      h.tube(
-        [P(-1.078, -0.364, 0), P(-1.108, -0.394, 0.245), P(-1.042, -0.352, 0.399)],
-        [0.009, 0.017, 0],
-        ink,
-      )
-    } else if (beak) {
-      h.oval(P(-1.03, -0.166, 0.359), [0.096, 0.041, 0.034], dark, [0, -s * 0.475, 0.35])
-    } else {
-      h.oval(
-        P(-nose * 1.297, -0.064, 0.345),
-        [0.075, 0.048, 0.089],
-        dark,
-        [0, s * 0.25, -0.56],
-        'satin',
-        18,
-      )
-      h.oval(
-        P(-nose * 1.32, -0.051, 0.356),
-        [0.056, 0.034, 0.065],
-        ink,
-        [0, s * 0.25, -0.56],
-        'satin',
-        16,
-      )
-      h.tube(
-        [
-          P(-nose * 1.028, -0.313, 0.568),
-          P(-nose * 1.014, -0.424, 0.583),
-          P(-nose * 0.972, -0.515, 0.555),
-        ],
-        [0.059, 0.048, 0],
-        white,
-      )
-      h.tube(
-        [
-          P(-nose * 1.35, -0.351, 0.025),
-          P(-nose * 1.237, -0.377, 0.303),
-          P(-nose * 1.08, -0.37, 0.516),
-          P(-nose * 0.896, -0.311, 0.606),
-          P(-nose * 0.752, -0.256, 0.639),
-        ],
-        [0.014, 0.016, 0.015, 0.019, 0.001],
-        ink,
-      )
-      for (let i = 0; i < 3; i++)
-        h.oval(
-          P(-0.72 - i * 0.133, 0.115 - i * 0.039, 0.414 - i * 0.017),
-          [0.029, 0.024, 0.026],
-          belly,
-          [0, 0, 0],
-          'satin',
-          10,
-        )
-    }
-    // Glossy, nested iris with a permanent specular catchlight for small previews.
     const eye = soft ? P(-0.65, 0.022, 0.566) : P(-0.59, 0.071, 0.618)
     const E = (x: number, y: number, z: number) => plus(eye, P(x, y, z))
-    const lens = (p: V, r: V, t: Tint) => blink.oval(p, r, t, [0, -s * 0.76, -0.05], 'gloss', 30)
     if (d.body === 5) {
       blink.oval(eye, [0.412, 0.439, 0.314], [ink, iris, ink], [0, -s * 0.76, 0], 'facet', 13)
       for (let j = -3; j <= 3; j++)
@@ -220,65 +127,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
             6,
           )
         }
-    } else {
-      lens(eye, [0.302, 0.344 - brow * 0.35, 0.153], ink)
-      if (soft) {
-        blink.oval(
-          E(-0.051, 0, 0.052),
-          [0.269, 0.301, 0.132],
-          (u, v) => {
-            const streak = 0.88 + 0.093 * sin(140 * v + 81 * u) + 0.045 * sin(386 * u)
-            return grad([ink, iris, iris, dark, ink], v).multiplyScalar(streak)
-          },
-          [0, -s * 0.76, -0.05],
-          'gloss',
-          56,
-        )
-      } else
-        lens(
-          E(-0.048, 0.001, 0.047),
-          [0.257, 0.297 - brow * 0.34, 0.128],
-          [iris, iris, mix(iris, ink, 0.26), ink],
-        )
-      lens(
-        E(-0.096, 0.034, 0.072),
-        [
-          baby ? 0.146 : long ? 0.107 : raptor ? 0.147 : 0.195,
-          baby ? 0.181 : 0.251 - brow * 0.3,
-          0.108,
-        ],
-        black,
-      )
-      blink.oval(
-        E(-0.186, 0.142, 0.071),
-        soft ? [0.044, 0.044, 0.044] : [0.071, 0.072, 0.07],
-        white,
-        [0, 0, 0],
-        'light',
-        16,
-      )
-      blink.oval(E(-0.12, -0.084, 0.152), [0.028, 0.028, 0.029], white, [0, 0, 0], 'light', 12)
-    }
-    if (soft) {
-      h.tube(
-        [P(-0.88, 0.173, 0.39), P(-0.706, 0.363, 0.511), P(-0.45, 0.402, 0.715), P(-0.187, 0.28, 0.85)],
-        [0.024, 0.047, 0.062, 0.016],
-        [skin, light, skin],
-      )
-    } else
-      h.tube(
-        [
-          P(-0.86, 0.294 - brow, 0.325),
-          P(-0.67, 0.404 - brow, 0.516),
-          P(-0.46, 0.448 - brow * 0.35, 0.707),
-          P(-0.18, 0.421, 0.815),
-          P(0.06, 0.465, 0.87),
-        ],
-        [0.025, 0.094, 0.108, 0.074, 0],
-        [skin, light, light],
-        1,
-        [0, 0, 1],
-      )
+    } else buildEye(blink, h, d, c, s, preview)
     if (!soft)
       for (let i = 0; i < 4; i++) {
         const r = i === 1 ? 0.062 : 0.037
@@ -296,7 +145,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         )
       }
     // Swallow-shaped cheek fringe
-    if (!soft)
+    if (!soft && d.body < 10)
       for (let j = 0; j < 3; j++) {
         h.blade(
           P(0.026, 0.135 - j * 0.165, 0.736),
@@ -337,7 +186,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         'gold',
       )
     }
-    if (d.crown !== 3 && (!soft || d.crown === 5)) {
+    if (d.crown !== 3 && (!soft || d.crown === 5) && (d.body < 10 || d.crown === 5)) {
       const ear = P(cat ? 0.54 : 0.85, d.crown === 5 ? 1.65 : cat ? 1.15 : 0.7, 1.16)
       h.blade(
         P(0.04, 0.15, 0.62),
@@ -440,18 +289,8 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         }
         break
       case 4:
-        if (soft) {
-          const hornColor =
-            d.body === 11
-              ? [dark, skin, light]
-              : d.body === 10
-                ? [dark, ink, dark]
-                : [dark, gold, belly]
-          horn(
-            [C(0, 0, 0), C(0.42, 0.278, 0.18), C(0.904, 0.571, 0.31), C(1.12, 0.984, 0.43)],
-            [0.362, 0.254, 0.138, 0],
-            hornColor,
-          )
+        if (d.body >= 10) {
+          sweptHorn(h, c, d, s)
           break
         }
         horn(
@@ -473,7 +312,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         )
     }
   }
-  if (!soft && d.body !== 5) {
+  if (!soft && d.body !== 5 && d.body < 10) {
     mantle(h, d, c)
     // Forehead gem and layered crest
     for (let j = 0; j < 3; j++)
@@ -506,13 +345,13 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
     arm = W(0.245, 0.782, 0.58),
     wrist = W(0.466, 1.22, 0.843)
   const span = 0.9 + random(d.seed + 158)() * 0.31
-  function membrane(start: V, end: V, pole: V, shade: T.Color) {
+  function membrane(start: V, end: V, pole: V, shade: T.Color, scallop = 0.153) {
     const pos = [],
       uv = [],
       idx = []
     for (let j = 0; j <= 12; j++) {
       const t = j / 12,
-        rim = lerp(lerp(start, end, t), pole, sin(t * PI) * 0.153)
+        rim = lerp(lerp(start, end, t), pole, sin(t * PI) * scallop)
       for (let k = 0; k <= 10; k++) {
         const a = k / 10,
           point = lerp(pole, rim, a)
@@ -548,16 +387,15 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
       W(0.84, -0.23, 0.538),
       base,
     ]
+    // Use the same curving leading edge on the arm and first panel.
+    const knuckle = W(1.183, 1.671 * span, 1.284)
+    membrane(wrist, tip, knuckle, dark, -0.18)
     edgeTips.push(...ribs.slice(0, 4))
     for (let j = 1; j < ribs.length; j++) {
       membrane(ribs[j - 1], ribs[j], wrist, j % 2 ? skin : mix(skin, light, 0.24))
       p.tube([wrist, lerp(wrist, ribs[j], 0.8), ribs[j]], [0.071, 0.031, 0], [ink, dark, belly])
     }
-    p.tube(
-      [base, arm, wrist, W(1.183, 1.671 * span, 1.284), tip],
-      [0.21, 0.15, 0.118, 0.087, 0],
-      [skin, dark, ink, gold],
-    )
+    p.tube([base, arm, wrist, knuckle, tip], [0.21, 0.15, 0.118, 0.087, 0], [skin, dark, ink, gold])
     p.tube(
       [wrist, W(0.455, 1.525, 0.932), W(0.61, 1.699, 1.077)],
       [0.102, 0.071, 0],
@@ -637,6 +475,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
         N,
         bend,
         0.337,
+        leaf || fin ? 'satin' : 'plume',
       )
       const shaft = plus(lerp(root, end, 0.59), plus(bend, times(N, 0.062)))
       p.tube([root, shaft, end], [0.024, 0.016, 0], [dark, light, belly], 1, N, 'satin', 5, 10)
@@ -669,6 +508,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
           N,
           bend,
           0.48,
+          'plume',
         )
     }
     p.tube([base, arm, wrist, W(0.971, 1.6, 1.279)], [0.227, 0.191, 0.146, 0], [skin, skin, light])
@@ -682,15 +522,16 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
         N,
         W(0, 0.046, 0.169),
         0.5,
+        'plume',
       )
     }
   }
-  if (level(d) > 1 || d.body < 10) infuseWing(p, d, c, s, wrist, edgeTips)
+  if (level(d) >= 3 || d.body < 10) infuseWing(p, d, c, s, wrist, edgeTips)
   if (level(d) >= 3 && edgeTips.length) {
     // The wrist sprouts a hooked spur, a fan of coverts and finally
     // long outer flight feathers. Everything follows the wing beat.
-    const maturity = Math.log2(level(d) / 2)
-    const hook = plus(wrist, W(0.27, 0.32 + 0.3 * maturity, 0.29))
+    const spurLength = Math.log2(level(d) / 2)
+    const hook = plus(wrist, W(0.27, 0.32 + 0.3 * spurLength, 0.29))
     p.tube(
       [arm, wrist, plus(wrist, W(0.017, 0.31, 0.16)), hook],
       [0.117, 0.178, 0.125, 0],
@@ -702,7 +543,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
     p.oval(plus(wrist, W(-0.047, 0.033, 0.169)), [0.111, 0.148, 0.09], accent, [0, 0, -0.29], 'gloss')
     for (let i = 0; i < Math.min(10, level(d)); i++) {
       const a = lerp(arm, base, i / 10)
-      const b = plus(a, W(0.679 + 0.14 * maturity, 0.581 - i * 0.1, 0.742))
+      const b = plus(a, W(0.679 + 0.14 * spurLength, 0.581 - i * 0.1, 0.742))
       p.blade(a, b, 0.125, [ink, skin, light, gold], N, W(-0.09, 0, 0.21), 0.53, 'gold')
     }
     if (level(d) >= 6) {
@@ -725,7 +566,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
   const k = (d.span / 100) * (d.body === 1 ? 1.13 : d.body === 2 ? 0.77 : 1)
   g.scale.setScalar(
     k *
-      (level(d) === 1 && d.body >= 10 ? (d.body === 11 ? 0.671 : 0.82) : 1) *
+      (d.body >= 10 ? 1 - (d.body === 11 ? 0.316 : 0.171) * (1 - maturity(d)) ** 2 : 1) *
       (d.body === 3 ? 0.49 : 1) *
       (1 + 0.097 * Math.log(level(d))),
   )
@@ -735,25 +576,26 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
 function tailTip(p: Part, d: DNA, c: Style, o: V) {
   const { dark, skin, light, belly, accent, gold, ink } = c
   const P = (x: number, y: number, z: number): V => plus(o, [x, y, z])
-  if (level(d) === 1 && d.body >= 10) {
+  if (d.body >= 10) {
     if (d.tail === 0) {
       const wolf = d.body === 10
-      for (let i = 0; i < 38; i++) {
+      for (let i = 0; i < 62; i++) {
         const a = i * 2.4,
-          r = Math.sqrt(i / 38)
+          r = Math.sqrt(i / 62)
         p.blade(
           P(-0.29, -0.32, 0),
-          P(0.49 + 0.45 * r * cos(a), wolf ? 0.86 - 0.42 * r : 0.34 - 0.58 * r, 0.51 * r * sin(a)),
-          wolf ? 0.151 : 0.146,
+          P(0.49 + 0.45 * r * cos(a), wolf ? 0.741 - 0.411 * r : 0.34 - 0.58 * r, 0.51 * r * sin(a)),
+          wolf ? 0.092 : 0.121,
           [dark, skin, light, belly],
           [0, 0, 1],
           [0.14, -0.11, 0.19 * r * sin(a)],
-          0.61,
+          0.56,
+          wolf ? 'pelt' : 'plume',
         )
       }
       return
     }
-    if (d.tail === 2) {
+    if (level(d) === 1 && d.tail === 2) {
       for (const s of sides)
         p.tube(
           [P(-0.1, -0.23, 0), o, P(0.07 + 0.285 * s, 0.37, 0.03), P(0.16 + 0.627 * s, 0.71, 0.06)],
@@ -828,6 +670,7 @@ function tailTip(p: Part, d: DNA, c: Style, o: V) {
 
 export function dragon(d: DNA, materials: Materials, preview = false) {
   const c = style(d)
+  const age = maturity(d)
   const wyvern = d.body === 1
   const body = new Part(),
     root = new T.Group()
@@ -843,9 +686,13 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   if (d.tail !== 6) tailTip(body, d, secondary, spine.at(-1)!)
   const { head, eyes } = face(d, c, materials, preview)
   head.position.set(hx, hy, 0)
-  head.scale.setScalar(headSize)
+  head.scale.set(
+    headSize * (1 + age * (d.face === 1 ? 0.36 : 0.142)),
+    headSize * (1 - 0.126 * age),
+    headSize,
+  )
   if (d.face === 3) head.scale.multiply(new T.Vector3(1.13, 0.91, 0.966))
-  if (d.face === 2) head.scale.multiplyScalar(1.064)
+  if (d.face === 2) head.scale.multiplyScalar(1.025)
   const wings = sides.map((s) => {
     const g = wing(
       d,
@@ -874,8 +721,11 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     if (level(d) === 1 && d.body >= 10) {
       g.position.x += 0.276
       g.position.y += 0.134
-      g.scale.y *= d.body === 12 ? 1.32 : 1.21
+      g.scale.y *= d.body === 12 ? 1.26 : 1.21
     }
+    g.scale.multiply(
+      new T.Vector3(1 + age * 0.41, 1 + age * (d.body === 12 ? 0.123 : 0.46), 1 + age * 0.62),
+    )
     return g
   })
   root.add(body.finish(materials), head, ...wings)
@@ -886,14 +736,15 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     head.position.y = hy + b * 0.032
     head.rotation.set(
       0.032 * sin(t * 0.86),
-      (level(d) === 1 && d.body >= 10 ? 0.528 : wyvern ? 0.294 : 0.412) + 0.071 * sin(t * 0.763),
-      0.021 * b - 0.031,
+      (d.body >= 10 ? 0.373 - 0.023 * age : wyvern ? 0.262 : 0.4 - age * 0.181) +
+        0.071 * sin(t * 0.763),
+      0.021 * b - 0.033 + age * (d.body === 12 ? 0.147 : 0.112),
     )
     const closed = Math.min(1, Math.max(0, (cos((t - 2.2) * 1.571) - 0.983) * 61))
     eyes.scale.y = 1 - 0.949 * closed
     wings.forEach((g, i) => {
       g.rotation.x = sides[i] * b * 0.034
-      g.rotation.z = (d.build === 1 ? 0.033 : d.build === 0 ? -0.084 : 0.049) + 0.033 * b
+      g.rotation.z = (d.build === 1 ? 0.033 : d.build === 0 ? -0.084 : 0.049) + 0.033 * b - age * 0.092
     })
   }
   pose(0)

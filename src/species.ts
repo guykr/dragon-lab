@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Part, grad, plus, lerp, type V, type Materials } from './mesh.ts'
-import { level, random, type DNA } from './dna.ts'
+import { maturity, level, random, type DNA } from './dna.ts'
 import type { Style } from './dragon.ts'
 import type { anatomy } from './anatomy.ts'
 const { sin, cos, PI } = Math,
@@ -16,69 +16,128 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean) {
   const { position, normal, color } = mesh.attributes
   const rng = random(d.seed + 119),
     pos: number[] = [],
+    normals: number[] = [],
+    uv: number[] = [],
     idx: number[] = [],
     rgb: number[] = []
   const feather = d.body === 12
+  const n = new T.Vector3(),
+    a = new T.Vector3(),
+    flow = new T.Vector3(),
+    side = new T.Vector3(),
+    tmp = new T.Vector3()
   for (let i = 0; i < position.count; i++) {
-    const a = new T.Vector3().fromBufferAttribute(position, i),
-      n = new T.Vector3().fromBufferAttribute(normal, i)
+    a.fromBufferAttribute(position, i)
+    n.fromBufferAttribute(normal, i)
+    const cheek = Math.abs(a.z)
+    // The muzzle and orbital rim get short nap. Long guard hairs follow
+    // the ruff, breast and jawline, leaving the paws and the eye clear.
     if (
       face
-        ? a.x < -0.93 ||
-          a.y < -0.57 ||
-          (a.x < -0.255 && Math.abs(a.z) > 0.29 && a.y < 0.395 && a.y > -0.282)
-        : a.y < 0.32 || a.x > 1.8
+        ? a.x < -1.075 || (a.x < -0.27 && cheek > 0.244 && a.y < 0.359 && a.y > -0.237)
+        : a.y < 0.27 || a.x > 1.94
     )
       continue
-    if (rng() > (preview ? 0.46 : 0.21)) continue
+    const density = feather ? 0.172 : 0.212
+    if (rng() > (preview ? density * 2.74 : density)) continue
     const col = new T.Color().fromBufferAttribute(color as T.BufferAttribute, i)
-    const flow = new T.Vector3(face ? 1.06 : 0.71, face ? a.y * 0.87 : -1.18, 0)
-    const tangent = flow.addScaledVector(n, -flow.dot(n)).normalize()
-    const side = n.clone().cross(tangent).normalize()
-    const w = (feather ? 0.072 : 0.042) * (preview ? 1.4 : 1) * (0.66 + rng() * 0.62)
-    const len =
-      (feather ? 0.316 : 0.235) *
-      (0.61 + rng() * 0.84) *
-      (face ? T.MathUtils.smoothstep(a.x, -1, -0.05) * 0.82 + 0.18 : 1)
-    const k = pos.length / 3
-    function vertex(x: number, y: number, z: number, shade: number) {
-      pos.push(
-        ...a
-          .clone()
-          .addScaledVector(side, x * w)
-          .addScaledVector(tangent, y * len)
-          .addScaledVector(n, z * len)
-          .toArray(),
-      )
-      col.clone().multiplyScalar(shade).toArray(rgb, rgb.length)
+    const ruff = face
+      ? T.MathUtils.smoothstep(a.x, -0.94, 0.09)
+      : T.MathUtils.smoothstep(a.y, 0.24, 0.86)
+    const shag = face ? 0.32 + 0.68 * ruff : 0.4 + 0.6 * ruff
+    const w =
+      (feather ? 0.068 : 0.033) * (preview ? 1.477 : 1) * (0.71 + rng() * 0.57) * (0.51 + 0.49 * shag)
+    const len = (feather ? 0.327 : 0.239) * (0.72 + rng() * 0.74) * shag
+    flow.set(
+      face ? 1 : 0.81 + Math.max(0, a.x) * 0.61,
+      face ? a.y * 1.51 - 0.14 : -1.22 + 0.58 * n.y,
+      0.24 * (rng() - 0.5),
+    )
+    flow.addScaledVector(n, -flow.dot(n)).normalize()
+    side.crossVectors(flow, n).normalize()
+    const offset = (rng() - 0.5) * 1.32,
+      k = pos.length / 3
+    const shade = (0.66 + rng() * 0.51) * (0.95 + 0.05 * ruff)
+    function vertex(x: number, t: number, z: number, light: number) {
+      tmp
+        .copy(a)
+        .addScaledVector(side, (x + offset * t) * w)
+        .addScaledVector(flow, t * len)
+        .addScaledVector(n, z * len)
+      pos.push(tmp.x, tmp.y, tmp.z)
+      tmp
+        .copy(n)
+        .addScaledVector(side, 0.31 * x)
+        .addScaledVector(flow, (t - 0.5) * 0.33)
+        .normalize()
+      normals.push(tmp.x, tmp.y, tmp.z)
+      uv.push(x, t)
+      rgb.push(col.r * shade * light, col.g * shade * light, col.b * shade * light)
     }
-    vertex(0, 0, -0.14, 0.28)
-    vertex(-1, 0.41, 0.2, 0.77)
-    vertex(0, 0.38, 0.32, 1.17)
-    vertex(1, 0.41, 0.2, 0.74)
-    vertex(rng() - 0.5, 1, 0.44, 1.5)
-    idx.push(k, k + 1, k + 2, k, k + 2, k + 3, k + 2, k + 1, k + 4, k + 3, k + 2, k + 4)
+    vertex(-0.48, 0, -0.068, 0.51)
+    vertex(0.48, 0, -0.068, 0.51)
+    vertex(-1, 0.47, 0.236, 0.76)
+    vertex(0, 0.52, 0.294, 1.13)
+    vertex(1, 0.47, 0.236, 0.81)
+    vertex(-0.042, 1, 0.389, 1.36)
+    vertex(0.042, 1, 0.389, 1.29)
+    idx.push(
+      k,
+      k + 1,
+      k + 3,
+      k,
+      k + 3,
+      k + 2,
+      k + 1,
+      k + 4,
+      k + 3,
+      k + 2,
+      k + 3,
+      k + 5,
+      k + 3,
+      k + 6,
+      k + 5,
+      k + 3,
+      k + 4,
+      k + 6,
+    )
+    // Thin guard hairs split off from the ribbon and break up the
+    // silhouette. These share the existing batch and follow the skin.
+    if (!preview && !feather) {
+      for (let j = 0; j < 4; j++) {
+        const start = pos.length / 3
+        const x = rng() * 1.32 - 0.66
+        const z = 0.46 + 0.26 * rng()
+        vertex(x - 0.147, 0.16, 0.05, 0.45)
+        vertex(x + 0.147, 0.16, 0.05, 0.66)
+        vertex(x + rng() * 0.94 - 0.47, 0.74 + rng() * 0.531, z, 1.35 + rng() * 0.46)
+        idx.push(start, start + 1, start + 2)
+      }
+    }
   }
   const fur = new T.BufferGeometry()
   fur.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   fur.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+  fur.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  fur.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   fur.setIndex(idx)
-  fur.computeVertexNormals()
-  if (!p.batches.has('satin')) p.batches.set('satin', [])
-  p.batches.get('satin')!.push(fur)
+  const finish = feather ? 'plume' : 'pelt'
+  if (!p.batches.has(finish)) p.batches.set(finish, [])
+  p.batches.get(finish)!.push(fur)
 }
 
 export function headTraits(p: Part, d: DNA, c: Style) {
   const { ink, skin, dark, belly, light, white, gold, accent } = c
   if (d.body === 3) {
+    const lance = maturity(d)
     p.tube(
       [
         [-1.04, 0, 0],
         [-1.12, 0.27, 0],
         [-1.2, 0.64, 0],
-        [-1.35, 0.91, 0],
+        [-1.35 - 0.54 * lance, 0.91 + 0.21 * lance, 0],
       ],
-      [0.245, 0.183, 0.092, 0],
+      [0.245 + 0.116 * lance, 0.183, 0.092, 0],
       [ink, gold, belly],
       1,
       [0, 0, 1],
@@ -101,6 +160,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
           [1, 0, 0],
           [-0.19, 0, 0],
           0.64,
+          'pelt',
         )
       }
   }
@@ -197,7 +257,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
         p.blade(pole, tip, 0.23, [dark, skin, light], Q(-0.6, 0, 1), Q(0.05, 0.02, 0.114), 0.37)
       }
     }
-    if (level(d) >= 4) {
+    if (level(d) >= 4 && d.body < 10) {
       for (let j = 0; j < Math.min(6, level(d) - 2); j++) {
         const o = Q(-0.06, 0.06 - j * 0.073, 0.73)
         const end = Q(1.125 - 0.106 * j, -0.28 - j * 0.213, 1.41 - j * 0.051)
@@ -215,7 +275,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
     }
     // Each early level adds a pair of swept crown branches; later tiers
     // lengthen them, cap the tips and grow matching dorsal scales.
-    for (let j = 0; j < Math.min(5, level(d) - 1); j++) {
+    for (let j = 0; j < Math.min(3, level(d) - 1); j++) {
       const end = Q(0.98 + 0.19 * j, 0.55 + 0.16 * j + 0.29 * Math.log(level(d)), 1.3 - j * 0.156)
       p.tube(
         [Q(0.14, 0.38, 0.66), Q(0.53, 0.57, 0.91 - j * 0.057), end],
@@ -225,7 +285,6 @@ export function headTraits(p: Part, d: DNA, c: Style) {
         [0, 1, 0],
         'gold',
       )
-      if (level(d) >= 4) p.oval(end, [0.053, 0.076, 0.051], accent, zero, 'light', 8)
     }
   }
 }
@@ -286,6 +345,7 @@ export function lacewings(p: Part, c: Style, s: number) {
 type Frame = ReturnType<typeof anatomy>
 export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Materials, root: T.Group) {
   const { spine, radii, h, bulk, claws } = f
+  const age = maturity(d)
   const { skin, dark, light, belly, accent, ink, gold, white } = c
   const floating = new Part(),
     hammer = new Part(),
@@ -321,13 +381,13 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
   if (d.body === 3 || d.body === 8) {
     const lava = d.body === 8
     for (let i = 0; i < 6; i++) {
-      const x = -1.063 + 0.469 * i,
+      const x = -1.063 - 0.33 * age + (0.469 + 0.149 * age) * i,
         y = h + (0.55 - 0.084 * i) * bulk
       for (const s of sides) {
         const a: V = [x, y, s * bulk * 0.451]
         body.oval(
           a,
-          [0.569, 0.489 * bulk, 0.471 * bulk],
+          [0.569 + 0.097 * age, 0.489 * bulk, 0.471 * bulk],
           lava ? [ink, color(0x2b2039), color(0x675070)] : [ink, dark, light],
           [0, -s * 0.15, -0.41],
           'facet',
@@ -407,8 +467,12 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
   if (d.body === 7) {
     for (const s of sides) {
       for (let j = 0; j < 9; j++) {
-        const a: V = [-0.87 + 0.09 * j, 1.53, s * 0.48],
-          b: V = [0.21 + j * 0.33, 0.42 + 0.225 * j, s * (2.86 - 0.168 * j)]
+        const a: V = plus(lerp(spine[2], spine[3], j / 8), [0, -0.097, s * 0.48]),
+          b: V = [
+            0.21 + j * (0.33 + 0.131 * age),
+            0.42 + 0.225 * j + age * 0.21,
+            s * (2.86 + age * 1.23 - 0.168 * j),
+          ]
         body.blade(
           a,
           b,
@@ -434,8 +498,8 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
     }
     for (let j = 0; j < 8; j++)
       body.blade(
-        [-0.89 + 0.26 * j, 1.77, 0],
-        [0.06 + 0.36 * j, 3.46 - 0.188 * j, 0],
+        [-0.89 + 0.26 * j, 1.77 + age * 0.28, 0],
+        [0.06 + (0.36 + 0.092 * age) * j, 3.46 + age * 0.88 - 0.188 * j, 0],
         0.36,
         [dark, skin, light],
         [0, 0, 1],

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { hatchlings, specimens, mutations, starters, generate, valid, traits } from '../src/dna.ts'
 import { dragon } from '../src/dragon.ts'
 import { finishes, dispose } from '../src/mesh.ts'
+import { anatomy } from '../src/anatomy.ts'
+import { Part } from '../src/mesh.ts'
 import { Box3 } from 'three'
 
 test('seeded generation is stable and covers every trait family', () => {
@@ -71,5 +73,31 @@ test('rare meshes stay finite on every atlas body, with growth on the actual mod
       assert.ok([...box.min.toArray(), ...box.max.toArray()].every(Number.isFinite))
       dispose(root)
     }
+  }
+})
+
+test('all body plans extend their spines and change skull proportions before world scaling', () => {
+  const materials = finishes()
+  for (const d of [...hatchlings, ...specimens, ...starters.slice(0, 3)]) {
+    const { root, c } = dragon(d, materials, true)
+    dispose(root)
+    const sample = (generation) => {
+      const body = new Part()
+      const plan = anatomy({ ...d, generation }, body, c, true)
+      const length = plan.spine.reduce(
+        (sum, joint, i) =>
+          i === 0 ? 0 : sum + Math.hypot(...joint.map((x, k) => x - plan.spine[i - 1][k])),
+        0,
+      )
+      dispose(body.finish(materials))
+      dispose(plan.claws.finish(materials))
+      return { length, x: plan.hx, ratio: plan.headSize / length }
+    }
+    const baby = sample(0),
+      juvenile = sample(3),
+      adult = sample(7)
+    assert.ok(adult.x < juvenile.x && juvenile.x < baby.x, traits.body[d.body])
+    assert.ok(adult.length > baby.length, traits.body[d.body])
+    assert.ok(adult.ratio < baby.ratio, traits.body[d.body])
   }
 })
