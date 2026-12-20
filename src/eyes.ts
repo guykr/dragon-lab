@@ -12,13 +12,19 @@ const smooth = T.MathUtils.smoothstep
 export function cornea() {
   const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
   mat.onBeforeCompile = (shader) => {
-    const varying = 'varying vec2 lens; varying vec3 aim;\n'
+    const varying = 'varying vec2 lens; varying vec3 aim; varying vec2 parallax;\n'
     shader.vertexShader =
       varying +
       'attribute vec3 look;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n lens=uv;aim=look;',
+        `#include <begin_vertex>
+        lens=uv;
+        aim=look;
+        // Project the viewing direction onto each eye's local axes.
+        vec3 horizontal=normalize(mat3(modelViewMatrix)*vec3(.684,0.,.729*sign(position.z)));
+        parallax=vec2(horizontal.z,normalize(modelViewMatrix[1].xyz).z);
+        `,
       )
     shader.fragmentShader =
       varying +
@@ -30,25 +36,32 @@ export function cornea() {
       float age=aim.z;
       p.y*=1.-.29*age;
       float r=length(p), phi=atan(p.y,p.x+.00001);
-      float pupil=length(p/vec2(.448-.214*age,.535+.059*age));
+      float pupil=length(p/vec2(.482-.248*age,.574+.02*age));
       float ray=phi*41.+2.6*sin(phi*12.+r*4.);
-      float lines=.13*sin(ray)+.09*sin(ray*2.7+r*6.)+.076*cos(phi*113.-3.*r);
-      float light=clamp(.45-.78*lens.y,.062,1.15)+age*.108;
+      float lines=.11*sin(ray)+.095*sin(ray*2.7+r*6.)+.076*cos(phi*113.-3.*r)+.076*sin(135.*r+3.*sin(phi*31.)+sin(67.*phi));
+      float light=clamp(.49-.98*lens.y,.048,1.32)+age*.108;
       light*=1.-.38*(1.-age)*smoothstep(.0,.43,lens.y);
-      vec3 pigment=diffuseColor.rgb*(.85+lines+.19*sin(r*16.)+.084*sin(phi*27.+r*21.))*light;
+      vec3 pigment=diffuseColor.rgb*(.86+lines+.13*sin(r*16.)+.084*sin(phi*27.+r*21.))*light;
       pigment+=vec3(.29,.135,.039)*exp(-abs(pupil-1.)*6.)*light;
       vec3 dark=vec3(.004,.003,.006);
       pigment*=1.-.73*smoothstep(.57,1.,length(lens*vec2(1.,1.09)));
       vec3 eye=mix(dark,pigment,smoothstep(.96,1.036,pupil)*(1.-smoothstep(.78,.99,r)));
-      // Skylight, softbox, and two pin reflections on the wet surface.
-      vec2 box=(lens-vec2(-.1,.46)+vec2(.0,lens.x*lens.x*.31))/vec2(.56,.19);
-      eye+=vec3(.42,.58,.83)*((.091+.016*age)*exp(-dot(box,box))+.04*smoothstep(.02,.76,lens.y));
-      eye+=vec3(1.,.95,.86)*(1.-smoothstep(.088,.117+.028*age,length(lens-vec2(-.312,.32))));
-      eye+=vec3(.88,.91,1.)*(1.-smoothstep(.029,.05,length(lens-vec2(-.09,.423))));
-      eye+=vec3(.81,.69,.57)*.46*(1.-smoothstep(.016,.04,length(lens-vec2(.35,-.46))));
-      float glass=1.-smoothstep(.73,.982,length(lens));
-      vec2 sky=(lens-vec2(-.048,.452-.31*lens.x*lens.x))*vec2(1.61,5.2);
-      eye+=glass*(1.-age)*(vec3(.102,.136,.178)*exp(-dot(sky,sky))*(1.-smoothstep(.82,1.1,length(sky)))+.026*exp(-pow(abs(r-.741)*17.,2.)));
+      // Fixed studio windows move across the curved cornea as the view turns.
+      // Keep the glints separate from the iris so a glance doesn't move them.
+      vec2 q=lens-parallax*vec2(.39,.33);
+      q.y+=.32*q.x*q.x;
+      vec2 pane=(q-vec2(-.064,.489))*vec2(1.77,5.13);
+      float sky=exp(-dot(pane,pane))*(1.-smoothstep(.8,1.17,length(pane)));
+      float frame=1.-.36*exp(-abs(pane.x+.47)*43.);
+      float glint=length((q-vec2(-.284,.348))*vec2(.84,1.16));
+      float reflection=(1.-smoothstep(.056,.099,glint))+.104*exp(-glint*9.);
+      reflection+=.89*(1.-smoothstep(.028,.052,length(q-vec2(-.064,.425))));
+      float edge=length(lens*vec2(1.,1.055));
+      float fresnel=smoothstep(.55,.98,edge);
+      float meniscus=exp(-abs(edge-.854)*42.)*max(0.,-lens.y);
+      eye+=(1.-smoothstep(.77,1.,edge))*(vec3(.109,.154,.214)*sky*frame+
+        vec3(1.,.95,.86)*reflection+vec3(.073,.096,.126)*smoothstep(.13,.78,q.y)*fresnel);
+      eye+=vec3(.27,.22,.16)*(meniscus+.44*exp(-45.*length(q-vec2(.414,-.5))));
       diffuseColor.rgb=eye;
     `,
       )
@@ -223,7 +236,7 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
           const col = palette[j]
             .clone()
             .multiplyScalar([0.37, 0.45, 0.62, 0.73, 0.825, 1, 0.96, 0.91, 0.86][j])
-          if (d.body >= 10 && !age) col.lerp(c.ink, (sign > 0 ? 0.72 : 0.37) * (1 - smooth(j, 1, 6)))
+          if (d.body >= 10 && !age) col.lerp(c.ink, (sign > 0 ? 0.72 : 0.29) * (1 - smooth(j, 0, 5)))
           lidColor.push(col.r, col.g, col.b)
         }
       }

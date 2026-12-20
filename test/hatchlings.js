@@ -42,8 +42,9 @@ try {
       ['hatchlings', -2.403],
       ['side', -0.099],
       ['rear', 2.42],
+      ['hatchling-faces', -0.872],
     ]) {
-      for (const [i, { root }] of models.entries()) {
+      for (const [i, { root, head }] of models.entries()) {
         // Mirror the stance for the right-facing plate, keeping the gaze toward the lens.
         root.scale.z = name === 'hatchlings' ? -root.scale.x : root.scale.x
         scene.add(root)
@@ -72,6 +73,18 @@ try {
         camera.position.add(
           new T.Vector3((box.min.x + box.max.x) / 2, 0, 0).applyQuaternion(camera.quaternion),
         )
+        if (name === 'hatchling-faces') {
+          const target = head.localToWorld(new T.Vector3(-0.105, 0.204, 0))
+          const half = 1.445 * head.getWorldScale(new T.Vector3()).x
+          camera.position.set(Math.sin(theta), 0.071, Math.cos(theta)).multiplyScalar(15).add(target)
+          camera.lookAt(target)
+          Object.assign(camera, {
+            left: -half,
+            right: half,
+            bottom: (-half * height) / width,
+            top: (half * height) / width,
+          })
+        }
         camera.updateProjectionMatrix()
         renderer.render(scene, camera)
         ctx.drawImage(renderer.domElement, width * i, 0, width, height)
