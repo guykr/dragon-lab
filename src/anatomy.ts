@@ -663,10 +663,10 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
   const lipHeight = (x: number) => {
     const t = clamp((-x - 0.44) / (1.416 * nose - 0.44))
     if (smile)
-      return -0.188 - 0.178 * MathUtils.smoothstep(t, 0.08, 0.81) - 0.013 * sin(Math.PI * t * 2.4)
+      return -0.156 - 0.242 * MathUtils.smoothstep(t, 0.042, 0.96) - 0.045 * sin(Math.PI * t * 2.27)
     if (d.body === 10 && !maturity(d))
       return (
-        -0.173 - 0.213 * MathUtils.smoothstep(t, 0.025, 0.82) + 0.029 * MathUtils.smoothstep(t, 0.79, 1)
+        -0.21 - 0.184 * MathUtils.smoothstep(t, 0.24, 0.86) + 0.018 * MathUtils.smoothstep(t, 0.77, 1)
       )
     return (
       -0.258 -
@@ -708,7 +708,12 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
   f.bake(p, (x, y, z, nx, ny, nz) => {
     const t = clamp((y + 0.631) * 0.71)
     const core = grad([c.belly, c.skin, c.skin, c.light], t)
-    if (hasSnout) core.lerp(c.light, clamp((-x - 0.83) * 1.846) * 0.63)
+    if (juvenile && bill)
+      core.lerp(
+        c.belly,
+        juvenile * 0.76 * MathUtils.smoothstep(-y, 0.201, 0.556) * MathUtils.smoothstep(-x, 0.13, 0.77),
+      )
+    if (hasSnout) core.lerp(c.light, clamp((-x - 0.83) * 1.846) * (0.63 - 0.313 * juvenile))
     const m = abs(z) - 0.248 + 0.186 * cos(x * 7 + y * 6)
     if (d.pattern === 1 || (d.face === 2 && d.body < 10))
       core.lerp(c.ink, clamp((sin(m * 15 + x * 4) - 0.47) * 2) * clamp(y * 3.22) * 0.82)
@@ -733,20 +738,20 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
         )
       core.lerp(d.face === 2 ? c.light : c.belly, clamp(0.5 - seam * 15) * clamp(towardNose * 6))
       const width = smile
-        ? 0.013 + 0.026 * MathUtils.smoothstep(-x, 0.845, 1.16)
+        ? 0.012 + 0.039 * MathUtils.smoothstep(-x, 0.945, 1.265)
         : d.body === 10
-          ? 0.023
+          ? 0.02
           : 0.035
       core.lerp(
         smile ? c.ink.clone().setHex(0x421c16) : c.ink,
-        clamp((width - abs(seam)) * 42) * clamp(towardNose * 10),
+        clamp((width - abs(seam)) * 42) * clamp((towardNose - (blunt ? 0.247 * juvenile : 0)) * 6),
       )
     }
     const orbit = (x + 0.673) ** 2 + (abs(z) - 0.61) ** 2 + (y - 0.052) ** 2
     const upper = MathUtils.smoothstep(y, -0.16, 0.17)
     core.lerp(
       c.ink,
-      (0.948 + juvenile * (0.23 * upper - 0.295)) *
+      (0.948 + juvenile * (0.34 * upper - 0.301)) *
         Math.exp(-orbit / (0.116 + juvenile * (upper * 0.033 - 0.019))),
     )
     if (growth) {
@@ -773,8 +778,12 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       if (!start) continue
       if (closed) {
         const dy = y - lipHeight(x)
-        const roll = juvenile * start * 0.011 * Math.exp(-(((dy - 0.058) / 0.051) ** 2))
-        const cut = (smile ? 0.033 : 0.027) * start * Math.exp(-(dy * dy) / 0.0013) - roll
+        const roll = juvenile * start * 0.017 * Math.exp(-(((dy - 0.066) / 0.069) ** 2))
+        const cut =
+          (smile ? 0.039 : 0.027 - 0.006 * juvenile) *
+            (blunt && juvenile ? MathUtils.smoothstep(-x, 0.627, 0.919) : start) *
+            Math.exp(-(dy * dy) / 0.0013) -
+          roll
         const cleft = blunt
           ? juvenile * 0.023 * Math.exp(-(z * z) / 0.0023) * MathUtils.smoothstep(y, -0.414, -0.304)
           : 0
@@ -819,7 +828,7 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       p.tube(
         [gum, plus(gum, [0.004, -0.026, 0]), plus(gum, [0.007, -0.037 - 0.008 * cos(j * 3), 0])],
         [0.014, 0.015, 0.003],
-        [c.ink, c.belly, c.belly],
+        [c.ink, c.belly.clone().lerp(c.ink, 0.38), c.belly],
         0.79,
         [0, 0, 1],
         'satin',

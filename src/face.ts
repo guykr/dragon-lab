@@ -190,7 +190,7 @@ export function bill(p: Part, c: Style, chick = false) {
   // Keep the nostrils and both mandibles in the same compact chick profile.
   if (chick)
     for (const piece of p.batches.get('satin')!.slice(first))
-      piece.translate(0.779, 0.308, 0).scale(0.744, 0.783, 0.825).translate(-0.779, -0.308, 0)
+      piece.translate(0.779, 0.308, 0).scale(0.732, 0.835, 0.73).translate(-0.779, -0.308, 0)
 }
 
 export function muzzle(p: Part, d: DNA, c: Style, nose: number) {
@@ -208,7 +208,7 @@ export function muzzle(p: Part, d: DNA, c: Style, nose: number) {
         [tip + 0.005, -0.224, 0],
         [tip + 0.012, -0.264, 0],
       ],
-      [0.021, 0.099, 0.099, 0.059, 0.009],
+      [0.021, 0.081, 0.088, 0.052, 0.009],
       [c.dark, c.ink, c.ink, c.black],
       1.64,
       [0, 0, 1],
@@ -218,7 +218,7 @@ export function muzzle(p: Part, d: DNA, c: Style, nose: number) {
     )
     const pad = p.batches.get('satin')!.at(-1)!
     for (const s of sides)
-      nostril(p, pad, [tip - 0.093, -0.135, 0.095 * s], [-0.902, 0.233, 0.36 * s], 0.05, c.ink, c)
+      nostril(p, pad, [tip - 0.077, -0.136, 0.088 * s], [-0.856, 0.22, 0.467 * s], 0.047, c.ink, c)
     p.tube(
       [
         [tip - 0.025, -0.218, 0],

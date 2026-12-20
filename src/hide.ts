@@ -82,12 +82,19 @@ export function scaledHide(nap = false, armor = false, pearl = false) {
    vec3 fur=skinP;
    fur.z=abs(fur.z);
    float fine=1.-smoothstep(.003,.016,length(fwidth(skinP)));
+   // A combed part along the bridge, widening around the brows. Fade
+   // from the frontal projection to the sweep along the cheek.
    vec2 st=vec2(fur.x+.76*fur.z, (fur.y-.12)*exp(-.43*fur.x)+.29*fur.z);
    st.y+=.007*sin(36.*fur.x+fur.z*22.)+.027*hair(st*14.);
    float hairs=hair(st*vec2(39.,133.))*.77+hair(st.yx*vec2(87.,26.))*.44;
-   hairs+=hair(fur.zy*vec2(93.,110.))*.6;
-   diffuseColor.rgb*=1.+visible*(.39+.19*fine)*hairs;
-   float relief=hairs*.00127*visible;
+   float angle=atan(fur.z+.001,fur.y+.28);
+   vec2 brow=vec2(angle*max(.33,.82+.28*fur.y),fur.y-.71*fur.x);
+   brow.x+=.026*hair(brow*11.)+.017*sin(brow.y*17.+brow.x*7.);
+   float down=hair(brow*vec2(139.,16.))+.64*hair(brow*vec2(217.,44.));
+   hairs=mix(hairs,down,smoothstep(.22,.79,-n.x)*smoothstep(-.34,.18,fur.y));
+   hairs+=hair(fur.zy*vec2(93.,110.))*.33;
+   diffuseColor.rgb*=1.+visible*(.46+.32*fine)*hairs;
+   float relief=hairs*.00178*visible;
    `
        : `
    vec3 weights=pow(abs(n),vec3(5.));
