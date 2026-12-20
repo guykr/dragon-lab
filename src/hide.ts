@@ -40,13 +40,15 @@ export function scaledHide(nap = false, armor = false, pearl = false) {
     for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){
       vec2 o=vec2(float(i),float(j));
       float seed=hashHair(cell+o);
-      vec2 delta=o+.5+.68*(vec2(seed,hashHair(cell+o+13.77))-.5)-f;
+      vec2 delta=o+.5+.874*(vec2(seed,hashHair(cell+o+13.77))-.5)-f;
       float d=dot(delta,delta);
       if(d<near1){near2=near1;near1=d;tint=seed;}
       else near2=min(near2,d);
     }
-    float bevel=smoothstep(.0,.23,sqrt(near2)-sqrt(near1));
-    return vec2(.53*bevel-.41*near1,.439+.491*bevel+.31*(tint-.5));
+    float gap=sqrt(near2)-sqrt(near1);
+    float bevel=smoothstep(.0,.21,gap);
+    float edge=smoothstep(.03,.13,gap)*(1.-smoothstep(.13,.27,gap));
+    return vec2(.58*bevel-.47*near1+.083*edge,.36+.61*bevel+.119*edge+.427*(tint-.5));
   }
   vec2 scute(vec2 p){
     p*=vec2(15.2,17.4);
@@ -104,23 +106,29 @@ export function scaledHide(nap = false, armor = false, pearl = false) {
        ? `
    // Separate fixed grids avoid stretching the scales at the jaw hinge.
    // Broader shields on the orbital arch give way to fine, soft lip scales.
-   vec3 q=skinP+.006*sin(27.*skinP.zxy)+.013*sin(12.*skinP.yzx);
+   vec3 q=skinP+.005*sin(39.*skinP.zxy)+.017*sin(11.*skinP.yzx);
+   float mottle=hair(q.xy*3.7+q.z)+.66*hair(q.zy*8.+q.x)+.33*hair(q.xz*18.-q.y);
+   q+=.018*mottle;
+   q.y+=.009*sin(q.x*23.+q.z*7.);
+   q.x-=.147*q.y;
    float brow=smoothstep(.11,.39,q.y)*(1.-smoothstep(.71,1.06,q.y))
              *smoothstep(.04,.41,-q.x)*(1.-smoothstep(.91,1.25,-q.x));
    float lip=(1.-smoothstep(-.36,.04,q.y))*smoothstep(.46,1.11,-q.x);
-   vec3 shield=q*vec3(8.6,10.4,9.4);
-   vec3 fine=q*vec3(29.,36.,32.);
-   vec3 mid=q*vec3(14.,19.,17.);
+   vec3 shield=q*vec3(10.,12.,11.);
+   vec3 fine=q*vec3(36.,43.,39.);
+   vec3 mid=q*vec3(15.,19.,17.);
    vec2 detail=plates(mid.xy)*weights.z+plates(mid.zy)*weights.x+plates(mid.xz)*weights.y;
    vec2 large=plates(shield.xy)*weights.z+plates(shield.zy)*weights.x+plates(shield.xz)*weights.y;
    vec2 small=plates(fine.xy)*weights.z+plates(fine.zy)*weights.x+plates(fine.xz)*weights.y;
-   detail=mix(detail,large*vec2(1.43,1.04),brow);
+   detail=mix(detail,large*vec2(1.28,1.02),max(brow*.55,smoothstep(.065,.47,mottle)*.78));
+   detail+=vec2(.18,.25)*(small-vec2(.3,.85));
    detail=mix(detail,small*vec2(.38,.83)+vec2(0.,.15),lip);
    float grain=hair(q.xy*58.+q.z);
    float fold=q.y+.29+.24*(q.x+.92)+.022*sin(19.*q.x)+.013*grain;
    float crease=exp(-fold*fold*1100.)*smoothstep(.41,.72,-q.x)*(1.-smoothstep(.87,1.14,-q.x))
                 *smoothstep(.27,.6,abs(q.z));
-   detail.x+=.126*grain-.541*crease;
+   detail.x+=.182*grain-.541*crease+.117*mottle;
+   detail.y*=1.+.257*mottle+.099*grain;
    detail.y*= (.946+.189*hair(q.xy*4.2))*(1.-.52*crease);
    `
        : `vec2 detail=scute(texP.xy)*weights.z+scute(texP.zy)*weights.x+scute(texP.xz)*weights.y;`
@@ -151,7 +159,16 @@ export function scaledHide(nap = false, armor = false, pearl = false) {
    float area=dot(du,ca);
    vec3 slope=ca*dFdx(relief)+cb*dFdy(relief);
    normal=normalize(normal-sign(area)*slope/max(abs(area),.0000001));
-   float sheen=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
+   float sheen=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+   ${
+     armor
+       ? `
+   float scaleEdge=smoothstep(.24,.64,detail.x)*mask;
+   roughnessFactor=clamp(.672-.172*scaleEdge-.11*grain+.124*mottle,.296,.817);
+   totalEmissiveRadiance+=sqrt(diffuseColor.rgb)*(.025*scaleEdge+.115*sheen);
+   `
+       : ''
+   }
    totalEmissiveRadiance+=${nap ? 'vec3(.012,.009,.008)' : 'vec3(.023,.043,.057)'}*sheen;
    ${
      pearl

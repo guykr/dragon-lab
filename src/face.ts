@@ -117,7 +117,7 @@ export function matureSnout(
       shell[i],
       [pore[0], pore[1], pore[2] * s],
       [-0.28, 0.56, s * 0.78],
-      beak ? 0.061 : d.face === 2 ? 0.089 : 0.072,
+      beak ? 0.055 : d.face === 2 ? 0.102 : 0.087,
       beak ? c.gold.clone().lerp(c.dark, 0.5) : c.skin.clone().lerp(c.dark, 0.29),
       c,
       true,
@@ -366,9 +366,9 @@ export function sweptHorn(p: Part, c: Style, d: DNA, s: number) {
     for (let i = 0; i <= 80; i++) {
       const t = i / 80
       const angle = PI * t * 0.792
-      const x = blue ? 2.32 * t : wolf ? 0.64 * sin(angle) + 0.121 * t : 0.519 * sin(angle) + 0.179 * t
+      const x = blue ? 2.634 * t : wolf ? 0.81 * sin(angle) + 0.105 * t : 0.812 * sin(angle) + 0.147 * t
       const y = blue ? 0.778 * t + 0.391 * t ** 3 : wolf ? 2.137 * t ** 1.48 : 2.31 * t ** 1.47
-      const z = blue ? 0.679 * t : (wolf ? 0.993 : 0.742) * sin(t * PI * 0.808)
+      const z = blue ? 0.679 * t : (wolf ? 1.086 : 0.964) * sin(t * PI * 0.808)
       const baby: V = [
         0.041 + (0.966 * t + 0.155 * sin(PI * t)) * k,
         0.533 + (0.39 * t + 0.315 * t ** 5) * k,
@@ -386,7 +386,7 @@ export function sweptHorn(p: Part, c: Style, d: DNA, s: number) {
         ),
       )
       width.push(
-        (0.25 + (wolf ? 0.109 : 0.043) * age) *
+        (0.25 + (wolf ? 0.128 : 0.064) * age) *
           (1 - t) ** 0.803 *
           (0.51 + 0.49 * MathUtils.smoothstep(t, 0, 0.105)) *
           (1 + (blue ? 0.006 : 0.026) * cos(2 * PI * (t * 13 + t * t * 4))),

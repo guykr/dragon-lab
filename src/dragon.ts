@@ -6,6 +6,7 @@ import { matureSnout, bill, muzzle, sweptHorn } from './face.ts'
 import { coat, headTraits, features, lacewings } from './species.ts'
 import { elemental, mantle, infuseWing } from './elements.ts'
 import { anatomy, skull } from './anatomy.ts'
+import { scutes } from './scutes.ts'
 import { adultPlan } from './development.ts'
 import * as T from 'three'
 import { Part, grad, plus, times, lerp, type V, type Materials, type Tint } from './mesh.ts'
@@ -102,6 +103,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
     sweep = rng() * 0.29
   skull(h, d, c, nose, preview)
   coat(h, d, true, preview)
+  scutes(h, d, true, preview)
   headTraits(h, d, c)
   const grow = jawGrowth(d)
   // Scooped lower jaw, dark lip and a soft muzzle.
@@ -911,6 +913,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   const frame = anatomy(d, body, c, preview)
   const { hx, hy, spine, radii, headSize, socket } = frame
   coat(body, d, false, preview)
+  scutes(body, d, false, preview)
   const advance = features(body, d, c, frame, materials, root)
   root.scale.setScalar(0.86 * growth(d))
   const fx = elemental(d, c, materials, spine, radii, hy, hx, headSize)

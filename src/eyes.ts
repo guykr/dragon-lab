@@ -36,13 +36,13 @@ export function cornea() {
       float age=aim.z;
       p.y*=1.-.29*age;
       float r=length(p), phi=atan(p.y,p.x+.00001);
-      float pupil=length(p/vec2(.439-.205*age,.516+.078*age));
+      float pupil=length(p/vec2(.439-.276*age,.516+.126*age));
       float ray=phi*41.+2.6*sin(phi*12.+r*4.);
       float lines=.11*sin(ray)+.095*sin(ray*2.7+r*6.)+.076*cos(phi*113.-3.*r)+.076*sin(135.*r+3.*sin(phi*31.)+sin(67.*phi));
       // Short, irregular spokes catch light at the inner edge of the iris.
       float flare=sin(phi*97.+3.*sin(phi*17.)+r*12.);
       lines+=.157*flare*sin(56.*phi+4.*r)+.069*sin(141.*phi+flare*4.-r*18.);
-      float light=clamp(.364-1.02*lens.y,.063,1.298)+age*.108;
+      float light=clamp(.364-1.02*lens.y,.063,1.298)+age*.222;
       light*=1.-.38*(1.-age)*smoothstep(.0,.43,lens.y);
       vec3 pigment=diffuseColor.rgb*(.86+lines+.13*sin(r*16.)+.084*sin(phi*27.+r*21.))*light;
       pigment+=mix(diffuseColor.rgb,vec3(.72,.42,.19),.16)*exp(-abs(pupil-1.12)*7.)*.42*light;
@@ -72,6 +72,7 @@ export function cornea() {
       eye*=1.-.33*(1.-age)*smoothstep(.36,.82,lens.y+.23*lens.x*lens.x);
       eye+=(1.-smoothstep(.77,1.,edge))*(vec3(.107,.132,.174)*sky*frame+vec3(.066,.042,.023)*bounce+
         vec3(1.,.95,.86)*reflection+vec3(.036,.047,.062)*smoothstep(.13,.78,q.y)*fresnel);
+      eye+=age*diffuseColor.rgb*(.213+.31*exp(-abs(r-.496)*9.))*(1.-smoothstep(.38,.94,r))*smoothstep(.91,1.32,pupil);
       eye+=vec3(.27,.22,.16)*(meniscus+.44*exp(-45.*length(q-vec2(.414,-.5))));
       diffuseColor.rgb=eye;
     `,
@@ -157,8 +158,8 @@ function eyeFrame(d: DNA) {
     height =
       0.273 -
       young * (d.face === 0 ? 0.009 : 0.003) -
-      0.109 * age -
-      [-0.008, 0.011, 0.012, 0.028][d.face] * adult
+      0.119 * age -
+      [0.012, 0.026, 0.012, 0.022][d.face] * adult
 
   const slope = d.face === 0 || d.face === 3 ? 0.062 : 0
   const matrix = new T.Matrix4().set(
@@ -209,7 +210,7 @@ export function sockets(g: T.BufferGeometry, d: DNA) {
     const r = Math.hypot(p.x, p.y / (1 - young * (1 - taper(corner)) * 0.69))
     if (r > 2.25) continue
     const brow = smooth(p.y, 0, 1.17)
-    const ridge = (0.024 + 0.086 * age) * brow
+    const ridge = (0.024 + 0.054 * age) * brow
     const base = -0.082 + (0.095 + ridge) * smooth(r, 0.75, 1.26) - 0.052 * Math.max(0, r - 1.35)
     // Roll the lower lid onto the cheek and continue the upper arch
     // toward the temple, leaving a fine recess for the wet margin.
@@ -381,7 +382,7 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
       const r = radial[j] * (1 - young * (0.15 + abs(v) * (upper ? -0.1 : 0.11)))
       const px = u * (1 + r)
       const py = v * ((aperture + r) * (1 - fold) + (upper ? -0.23 : 0.205) * fold)
-      const ridge = 0.91 + abs(v) * (upper ? 0.23 + 1.62 * age + 2 * squint + 0.58 * asym * s : -0.19)
+      const ridge = 0.91 + abs(v) * (upper ? 0.23 + 1.19 * age + 2 * squint + 0.58 * asym * s : -0.19)
       const z =
         depth(px, py) +
         (1 - young * (0.34 + abs(v) * (upper ? -0.18 : 0.15))) * relief[j] * ridge +
