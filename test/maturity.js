@@ -149,6 +149,17 @@ try {
   await click('#saved')
   await click('#collection button:first-child')
   assert.equal(await page.locator('#level').innerText(), 'Level 8')
+  const url = new URL(page.url())
+  url.hash = 'portrait'
+  await page.goto(url.href)
+  await page.reload()
+  await page.waitForFunction(
+    () => document.querySelector('#portrait')?.getAttribute('aria-pressed') === 'true',
+  )
+  assert.equal(await page.locator('#light').getAttribute('aria-pressed'), 'true')
+  await capture('portrait-studio', 'body')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await capture('portrait-phone', '#viewer')
   assert.deepEqual(errors, [])
   console.log('Maturity preview and breeding passed')
 } finally {

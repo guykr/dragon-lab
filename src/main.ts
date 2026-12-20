@@ -671,3 +671,8 @@ if (location.hash === '#adult') {
   ages.value = '8'
   update()
 }
+
+if (location.hash === '#portrait') {
+  el('light').click()
+  el('portrait').click()
+}

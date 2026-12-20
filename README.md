@@ -4,7 +4,7 @@ A local Three.js studio for exploring procedural creature designs. Open `dist/in
 
 ## Explore
 
-- Drag to orbit and scroll or pinch to zoom. Use the sun button for a light studio with contact shadows. The other three buttons toggle auto rotation, reset the camera and switch to silhouette mode.
+- Drag to orbit and scroll or pinch to zoom. Use the sun button for a light studio with contact shadows. Use the magnifying glass for a face close-up. It follows the selected dragon as you change ages or choose a sibling. Open `#portrait` directly for a close-up in the light studio. The other three buttons toggle auto rotation, reset the camera to the whole dragon and switch to silhouette mode.
 - Open Dragon atlas (`#atlas`) for Ashling, Skipper and Aurelia plus seven other level 1 specimens. All ten are available in the parent picker. The Body menu also includes the original Drake, Wyvern and Wyrm.
 - Choose one of six specimens, open Gallery to compare twelve or roll a new batch. Generate dragon adds an individual to the front of the tray.
 - Change the body, build, element, face, crown, wings, tail and skin pattern independently. The sliders change proportions and hue. Reset traits restores the selected specimen.
@@ -44,13 +44,15 @@ npm run build
 
 The dev server uses http://127.0.0.1:5188. Run `npm run capture`, `node test/combine.js`, `node test/evolution.js` and `node test/maturity.js` with the server active and Google Chrome installed to run the browser smoke test and generate ignored desktop, phone, gallery and orbit captures in `previews/`. On macOS the offline test can also run from the project root with `LAB_URL="file://$PWD/dist/index.html" npm run capture`.
 
+Run `node test/expression.js` with the Vite server active to capture portraits, side profiles and exact blink frames using the live generator and studio lights.
+
 ## Generator
 
 - `src/dna.ts` defines the trait vocabulary, starter specimens, palettes and deterministic random stream.
 - `src/mesh.ts` builds tapered sweeps using transported frames. It batches the colored geometry by material for each independently posed part.
 - `src/anatomy.ts` and `src/sculpt.ts` combine the spine, shoulders, limbs and feet into a smooth distance field and extract its surface. The skull uses the same technique. Thumbnails use a coarser grid.
-- `src/face.ts` generates eyes with radial iris detail, curved lids and changing pupils, along with horns and the opening jaws. The head, feet, shoulder positions, spinal curve and wing spread develop at different rates. Age is derived from the existing generation field, so saved dragons use the new shapes automatically.
-- `src/species.ts` builds coats, species anatomy, rare features and animated appendages on the sculpted frame.
+- `src/eyes.ts` shapes the orbital sockets and curved eyelids in the same local frame as the cornea. Each dragon has seeded glance and blink timing. Prismantis keeps its compound eyes. Reduced motion holds the neutral expression. `src/face.ts` adds nostrils on the generated muzzle or bill, horns and the opening jaws. The head, feet, shoulder positions, spinal curve and wing spread develop at different rates. Age is derived from the existing generation field, so saved dragons use the new shapes automatically.
+- `src/species.ts` grows short fur or feathers into longer locks around the ruff and breast. It also builds species anatomy, rare features and animated appendages on the sculpted frame.
 - `src/hide.ts` adds directional coat and feather shading plus local-space scale relief to the body and face. `src/dragon.ts` assembles the features, pose groups and wing surfaces.
 - `src/elements.ts` builds elemental crests, wing and tail growths, lights, animated flame tongues and lightning. `src/breeding.ts` handles deterministic recombination.
 - `src/stage.ts` frames the meshes with an orthographic camera, lights and shadows. Gallery images are rendered from the same generator in one shared thumbnail renderer.
