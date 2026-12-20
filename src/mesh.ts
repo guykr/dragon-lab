@@ -32,6 +32,7 @@ export function finishes() {
       iridescence: 1,
     }),
     hide: scaledHide(),
+    nap: scaledHide(true),
     satin: make(0.59),
     gloss: make(0.22),
     gold: make(0.34, 0.34),
@@ -144,7 +145,9 @@ export class Part {
   ) {
     this.tube(
       [a, plus(lerp(a, b, 0.36), bend), plus(lerp(a, b, 0.72), times(bend, 0.86)), b],
-      [0.001, w, w * 0.73, 0],
+      m === 'plume'
+        ? [0.004, w * 0.79, w, w * 0.91, w * 0.77, w * 0.53, 0.003]
+        : [0.001, w, w * 0.73, 0],
       c,
       thickness,
       axis,

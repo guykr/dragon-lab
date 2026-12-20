@@ -569,7 +569,7 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       -0.258 -
       0.113 * sin(t * 2.42) -
       0.032 * t +
-      (d.face === 2 ? 0.037 * sin(2 * Math.PI * t) : 0.016 * cos(t * 4 * Math.PI))
+      (d.face === 2 ? 0.021 * sin(2 * Math.PI * t) : 0.024 * cos(t * 3 * Math.PI))
     )
   }
   if (closed) {
@@ -602,7 +602,7 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       core.lerp(c.ink, clamp((0.035 - abs(seam)) * 42) * clamp(towardNose * 10))
     }
     const orbit = (x + 0.673) ** 2 + (abs(z) - 0.61) ** 2 + (y - 0.052) ** 2
-    core.lerp(c.ink, 0.85 * Math.exp(-orbit / 0.082))
+    core.lerp(c.ink, 0.948 * Math.exp(-orbit / 0.116))
     return core.multiplyScalar(0.91 + ny * 0.119)
   })
 

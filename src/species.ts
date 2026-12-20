@@ -10,9 +10,9 @@ const color = (n: number) => new T.Color(n)
 
 // Grow locks directly on the sculpted skin. Each tapered lock has a raised
 // midrib, a directional sweep and a darker root. Batch all locks in one mesh.
-export function coat(p: Part, d: DNA, face: boolean, preview: boolean) {
+export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T.BufferGeometry) {
   if (d.body !== 10 && d.body !== 12) return
-  const mesh = p.batches.get('hide')![0]
+  const mesh = brush ?? p.batches.get('hide')![0]
   const { position, normal, color } = mesh.attributes
   const rng = random(d.seed + 119),
     pos: number[] = [],
@@ -26,61 +26,83 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean) {
     flow = new T.Vector3(),
     side = new T.Vector3(),
     tmp = new T.Vector3()
+  const age = maturity(d)
   for (let i = 0; i < position.count; i++) {
     a.fromBufferAttribute(position, i)
     n.fromBufferAttribute(normal, i)
+    const smooth = T.MathUtils.smoothstep
     const cheek = Math.abs(a.z)
-    // The muzzle and orbital rim get short nap. Long guard hairs follow
-    // the ruff, breast and jawline, leaving the paws and the eye clear.
-    if (
-      face
-        ? a.x < -1.075 || (a.x < -0.27 && cheek > 0.244 && a.y < 0.359 && a.y > -0.237)
-        : a.y < 0.27 || a.x > 1.94
-    )
-      continue
-    const density = feather ? 0.172 : 0.212
-    if (rng() > (preview ? density * 2.74 : density)) continue
+    const orbit = Math.hypot(a.x + 0.68, (a.y - 0.084) * (1 + 0.47 * age), cheek - 0.644)
+    // Blend from short muzzle nap to the heavy ruff, and from the paws
+    // up to the chest. Keep the lid margin, nostrils and smile unobstructed.
+    const ruff = brush
+      ? 1
+      : face
+        ? smooth(a.x, -0.82, 0.19) * smooth(orbit, 0.316, 0.63)
+        : smooth(a.y, 0.2, 0.91) * (1 - smooth(a.x, 1.67, 2.16))
+    const clearance = brush
+      ? 1
+      : face
+        ? smooth(orbit, 0.271, 0.379) *
+          smooth(a.x, -1.23, -0.74) *
+          (1 - smooth(-a.x, 0.24, 0.443) * (1 - smooth(Math.abs(a.y + 0.335), 0.095, 0.204)))
+        : smooth(a.y, 0.169, 0.311) * (1 - smooth(a.x, 1.75, 2.31))
+    const density = brush ? 0.73 : face ? (feather ? 0.24 : 0.278) : feather ? 0.182 : 0.181
+    if (rng() > density * (preview ? 2.79 : 1) * clearance) continue
     const col = new T.Color().fromBufferAttribute(color as T.BufferAttribute, i)
-    const ruff = face
-      ? T.MathUtils.smoothstep(a.x, -0.94, 0.09)
-      : T.MathUtils.smoothstep(a.y, 0.24, 0.86)
-    const shag = face ? 0.32 + 0.68 * ruff : 0.4 + 0.6 * ruff
+    const brow = face ? smooth(a.y, 0.039, 0.43) * smooth(orbit, 0.264, 0.45) : 0
+    const shag =
+      (0.073 + 0.927 * Math.sqrt(ruff) + 0.26 * brow * (1 - ruff)) * (0.43 + 0.57 * clearance)
+    const short = face ? 1 - smooth(a.x, -0.62, -0.19) : 0
     const w =
-      (feather ? 0.068 : 0.033) * (preview ? 1.477 : 1) * (0.71 + rng() * 0.57) * (0.51 + 0.49 * shag)
-    const len = (feather ? 0.327 : 0.239) * (0.72 + rng() * 0.74) * shag
+      (1 - 0.55 * short) *
+      (feather ? 0.055 : 0.029) *
+      (preview ? 1.38 : 1) *
+      (0.68 + rng() * 0.63) *
+      (0.099 + 0.901 * Math.sqrt(shag))
+    const len = (feather ? 0.349 : 0.285) * (0.66 + rng() * 0.76) * shag
+    const stream = Math.sin(a.x * 8.3 + Math.abs(a.z) * 5.8 + a.y * 4.7)
+    // Sweep away from the center line of the forehead, fan around the
+    // eyes and comb the breast downwards. Curl adjacent locks together.
+    const fan = face ? 1 - smooth(a.x, -0.65, 0.24) : 0
+    const wave = 0.31 * stream + 0.39 * (rng() - 0.5)
     flow.set(
-      face ? 1 : 0.81 + Math.max(0, a.x) * 0.61,
-      face ? a.y * 1.51 - 0.14 : -1.22 + 0.58 * n.y,
-      0.24 * (rng() - 0.5),
+      face ? 1 : 0.96 + Math.max(0, a.x) * 0.39,
+      face ? (a.y - 0.105) * (1.26 + 2.56 * fan) + wave * 0.63 : -1.35 + 0.67 * n.y + wave,
+      (fan * 0.524 + wave) * Math.sign(a.z),
     )
+    if (brush) flow.set(0.38 + 0.2 * wave, 1, 0.21 * stream)
     flow.addScaledVector(n, -flow.dot(n)).normalize()
     side.crossVectors(flow, n).normalize()
-    const offset = (rng() - 0.5) * 1.32,
+    const offset = (rng() - 0.5) * 1.87,
       k = pos.length / 3
-    const shade = (0.66 + rng() * 0.51) * (0.95 + 0.05 * ruff)
-    function vertex(x: number, t: number, z: number, light: number) {
+    const shade = (0.77 + rng() * 0.39) * (0.94 + 0.06 * ruff)
+    const lift = (1 - short * 0.45) * (0.233 + 0.29 * rng()) * (0.69 + 0.31 * ruff)
+    const bend = (rng() - 0.5) * 0.96 + wave
+    function vertex(x: number, t: number, z: number, light: number, u = x) {
       tmp
         .copy(a)
-        .addScaledVector(side, (x + offset * t) * w)
+        .addScaledVector(side, (x + offset * t + bend * t * t) * w)
         .addScaledVector(flow, t * len)
         .addScaledVector(n, z * len)
       pos.push(tmp.x, tmp.y, tmp.z)
       tmp
         .copy(n)
-        .addScaledVector(side, 0.31 * x)
+        .addScaledVector(side, (feather ? 0.23 : 0.126) * x)
         .addScaledVector(flow, (t - 0.5) * 0.33)
         .normalize()
       normals.push(tmp.x, tmp.y, tmp.z)
-      uv.push(x, t)
+      uv.push(u, t)
       rgb.push(col.r * shade * light, col.g * shade * light, col.b * shade * light)
     }
-    vertex(-0.48, 0, -0.068, 0.51)
-    vertex(0.48, 0, -0.068, 0.51)
-    vertex(-1, 0.47, 0.236, 0.76)
-    vertex(0, 0.52, 0.294, 1.13)
-    vertex(1, 0.47, 0.236, 0.81)
-    vertex(-0.042, 1, 0.389, 1.36)
-    vertex(0.042, 1, 0.389, 1.29)
+    vertex(-0.51, 0, -0.031, 0.62 + short * 0.3)
+    vertex(0.51, 0, -0.031, 0.62 + short * 0.3)
+    const tip = (feather ? 0.14 : 0.22) * (1 - 0.91 * short)
+    vertex(-1, 0.51, lift * 0.58, 0.85)
+    vertex(0, 0.54, lift * 0.69, 1.09)
+    vertex(1, 0.51, lift * 0.58, 0.87)
+    vertex(-tip, 1, lift, 1.32, -0.96)
+    vertex(tip, 0.96, lift, 1.29, 0.96)
     idx.push(
       k,
       k + 1,
@@ -103,14 +125,16 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean) {
     )
     // Thin guard hairs split off from the ribbon and break up the
     // silhouette. These share the existing batch and follow the skin.
-    if (!preview && !feather) {
-      for (let j = 0; j < 4; j++) {
+    if (!preview) {
+      const count = feather ? (face ? 2 : 1) : ruff > 0.41 ? 5 : 3
+      for (let j = 0; j < count; j++) {
         const start = pos.length / 3
-        const x = rng() * 1.32 - 0.66
-        const z = 0.46 + 0.26 * rng()
-        vertex(x - 0.147, 0.16, 0.05, 0.45)
-        vertex(x + 0.147, 0.16, 0.05, 0.66)
-        vertex(x + rng() * 0.94 - 0.47, 0.74 + rng() * 0.531, z, 1.35 + rng() * 0.46)
+        const x = rng() * 1.63 - 0.815,
+          thickness = (feather ? 0.054 : 0.112) * (0.75 + rng() * 0.56)
+        const z = lift * (0.87 + 0.52 * rng())
+        vertex(x - thickness, 0.09, 0.008, 0.64, -0.4)
+        vertex(x + thickness, 0.09, 0.008, 0.71, 0.4)
+        vertex(x + rng() * 0.92 - 0.46, 0.71 + rng() * 0.61, z, 1.4 + rng() * 0.47, 0)
         idx.push(start, start + 1, start + 2)
       }
     }

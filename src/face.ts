@@ -129,9 +129,9 @@ export function muzzle(p: Part, d: DNA, c: Style, nose: number) {
         [tip + 0.005, -0.224, 0],
         [tip + 0.012, -0.264, 0],
       ],
-      [0.023, 0.112, 0.098, 0.054, 0.009],
+      [0.021, 0.103, 0.094, 0.054, 0.009],
       [c.dark, c.ink, c.ink, c.black],
-      1.72,
+      1.64,
       [0, 0, 1],
       'satin',
       32,
@@ -139,7 +139,7 @@ export function muzzle(p: Part, d: DNA, c: Style, nose: number) {
     )
     const pad = p.batches.get('satin')!.at(-1)!
     for (const s of sides)
-      nostril(p, pad, [tip - 0.093, -0.135, 0.095 * s], [-0.902, 0.233, 0.36 * s], 0.059, c.ink, c)
+      nostril(p, pad, [tip - 0.093, -0.135, 0.095 * s], [-0.902, 0.233, 0.36 * s], 0.05, c.ink, c)
     p.tube(
       [
         [tip - 0.025, -0.218, 0],
@@ -171,7 +171,7 @@ export function muzzle(p: Part, d: DNA, c: Style, nose: number) {
     (u, t) =>
       grad([c.skin, c.light, c.belly, c.belly], t).lerp(
         rgb(0x371d29),
-        Math.max(0, sin(u * 2 * PI)) * 0.96,
+        Math.min(1, Math.max(0, (sin(u * 2 * PI) - 0.18) * 2.8)),
       ),
     w / 0.208,
     [0, 0, 1],
@@ -185,24 +185,55 @@ export function muzzle(p: Part, d: DNA, c: Style, nose: number) {
     [
       [-0.53, -0.36, 0],
       [tip * 0.62, -0.419 - gape * 0.28, 0],
-      [tip * 0.728, -0.436 - gape * 0.41, 0],
-      [tip * 0.88, -0.519 - gape * 0.61, 0],
+      [tip * 0.675, -0.453 - gape * 0.459, 0],
+      [tip * 0.767, -0.519 - gape * 0.83, 0],
     ],
-    [0.157, 0.137 + gape * 0.299, 0.124 + gape * 0.312, 0.009],
+    [0.157, 0.134 + gape * 0.294, 0.11 + gape * 0.198, 0.009],
     [c.black, gum, c.black],
     w / (0.205 + gape * 0.34),
     [0, 0, 1],
     'satin',
     24,
   )
-  p.oval(
-    [tip * 0.755, -0.414 - gape * 0.82, 0],
-    [nose * 0.168, 0.089, w * 0.591],
-    [gum, tongue],
-    [0, 0, 0.12],
+  // The tongue follows the floor of the jaw, joining the shadow in the throat.
+  p.tube(
+    [
+      [tip * 0.506, -0.387 - gape * 0.31, 0],
+      [tip * 0.684, -0.393 - gape * 0.562, 0],
+      [tip * 0.812, -0.402 - gape * 0.793, 0],
+      [tip * 0.88, -0.394 - gape * 0.978, 0],
+      [tip * 0.912, -0.433 - gape, 0],
+    ],
+    [0.129, 0.104, 0.094, 0.071, 0.003],
+    [c.black, gum, tongue, gum],
+    w * 4.87,
+    [0, 0, 1],
     'satin',
+    24,
+    21,
   )
   for (const s of sides) {
+    // Shorter teeth on the inside of the lower lip.
+    for (let j = 0; j < 6; j++) {
+      const t = j / 5,
+        x = tip * (0.94 - 0.292 * t)
+      const y = -0.407 - gape * (1 - 0.39 * t)
+      const z = s * w * (0.38 + 0.456 * Math.sin(1.72 * t))
+      p.tube(
+        [
+          [x, y - 0.061, z * 0.8],
+          [x, y, z],
+          [x + 0.029, y + 0.095 * a, z * 0.955],
+        ],
+        [0.031, 0.031, 0.001],
+        [gum, c.belly, c.white],
+        1,
+        [0, 0, 1],
+        'satin',
+        7,
+        6,
+      )
+    }
     for (let j = 0; j < 9; j++) {
       const t = j / 8
       const x = tip * (0.962 - 0.403 * t)

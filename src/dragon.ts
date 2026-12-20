@@ -311,6 +311,11 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
     h.oval([-0.796, 0.381, 0], [0.064, 0.154, 0.112], gold, [0, 0, -0.53], 'gold', 8)
     h.oval([-0.841, 0.414, 0], [0.038, 0.088, 0.069], accent, [0, 0, -0.53], 'gloss', 10)
   }
+  if (d.body === 10 || d.body === 12) {
+    // The skull and jaw are covered in fine down beneath the longer locks.
+    h.batches.set('nap', h.batches.get('hide')!)
+    h.batches.delete('hide')
+  }
   const head = h.finish(materials)
   if (d.body === 5) head.add(blink.finish(materials))
   const emote = d.body === 5 ? () => {} : eyes(head, d, c, materials, preview)
@@ -433,6 +438,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
   } else if (d.wings !== 5) {
     const fin = d.wings === 3,
       leaf = d.wings === 4
+    const quill = random(d.seed + 841)
     const n = leaf ? 6 : 11
     for (let j = 0; j < n; j++) {
       const t = j / (n - 1),
@@ -441,12 +447,46 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
         ? W(1.234 + 0.676 * sin(PI * t), 1.67 - 1.86 * t, 1.332 - t * 0.58)
         : W(1.93 + 0.185 * sin(PI * t) - t * 0.758, 2.063 * span * (1 - t) - 0.26 * t, 1.79 - t * 0.99)
       edgeTips.push(end)
+      if (!leaf && !fin) {
+        // A stepped fan of long primaries, then two staggered rows of
+        // overlapping coverts. Both wings share the same seeded variations.
+        end[0] += 0.173 * quill() + 0.14 * sin(j * 2.53)
+        end[1] += 0.52 * (1 - t) ** 3 - 0.22 * t + 0.105 * quill()
+        end[2] += s * (0.16 * t - (0.072 * j) / n)
+        const bend = W(0.136, -0.102 + 0.19 * t, 0.025)
+        const pale = j % 4 === 2 || j === 1
+        p.blade(
+          root,
+          end,
+          0.218 + 0.021 * quill(),
+          [dark, dark, skin, pale ? belly : light, pale ? light : skin],
+          N,
+          bend,
+          0.182,
+          'plume',
+        )
+        for (let row = 0; row < 2; row++) {
+          const t1 = row === 0 ? 0.711 : 0.442
+          const anchor = plus(root, W(-0.062 * row, 0.045, 0.053 + row * 0.039))
+          const tip = plus(
+            lerp(root, end, t1 + quill() * 0.103),
+            W(-0.074, 0.068 + 0.108 * row, 0.133 + 0.068 * row),
+          )
+          p.blade(
+            anchor,
+            tip,
+            0.196 - 0.034 * row,
+            [dark, skin, pale ? light : skin, row ? light : belly],
+            N,
+            W(0.06, -0.09, 0.09),
+            0.31,
+            'plume',
+          )
+        }
+        continue
+      }
       const bend = W(0.029, 0.133, 0.033)
-      const paint = leaf
-        ? [dark, skin, j % 2 ? light : skin, belly]
-        : fin
-          ? [dark, skin, accent, belly]
-          : [dark, dark, j % 2 ? skin : mix(light, skin, 0.25), light, belly]
+      const paint = leaf ? [dark, skin, j % 2 ? light : skin, belly] : [dark, skin, accent, belly]
       p.blade(
         root,
         end,
@@ -458,7 +498,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
         N,
         bend,
         0.337,
-        leaf || fin ? 'satin' : 'plume',
+        'satin',
       )
       const shaft = plus(lerp(root, end, 0.59), plus(bend, times(N, 0.062)))
       p.tube([root, shaft, end], [0.024, 0.016, 0], [dark, light, belly], 1, N, 'satin', 5, 10)
@@ -482,19 +522,23 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
           [0.042, 0.021, 0.002],
           belly,
         )
-      if (!fin && !leaf)
+    }
+    p.tube([base, arm, wrist, W(0.971, 1.6, 1.279)], [0.191, 0.132, 0.115, 0], [skin, skin, light])
+    if (!fin && !leaf)
+      for (let i = 0; i < 14; i++) {
+        const anchor = lerp(base, wrist, i / 14)
+        const start = plus(anchor, W(-0.118, 0, 0.082))
         p.blade(
-          plus(root, W(-0.07, -0.03, 0.065)),
-          plus(lerp(root, end, 0.665), W(-0.052, 0.046, 0.17)),
-          0.2,
-          [dark, skin, light],
+          start,
+          plus(start, W(0.339 + quill() * 0.2, 0.38 + quill() * 0.35, 0.33)),
+          0.106,
+          [dark, skin, i % 3 ? light : belly],
           N,
-          bend,
-          0.48,
+          W(-0.076, 0.05, 0.089),
+          0.38,
           'plume',
         )
-    }
-    p.tube([base, arm, wrist, W(0.971, 1.6, 1.279)], [0.227, 0.191, 0.146, 0], [skin, skin, light])
+      }
     for (let j = 0; j < 6; j++) {
       const a = lerp(arm, base, j / 6)
       p.blade(
@@ -556,24 +600,48 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
   return g
 }
 
-function tailTip(p: Part, d: DNA, c: Style, o: V) {
+function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
   const { dark, skin, light, belly, accent, gold, ink } = c
   const P = (x: number, y: number, z: number): V => plus(o, [x, y, z])
   if (d.body >= 10) {
     if (d.tail === 0) {
-      const wolf = d.body === 10
+      if (d.body === 10) {
+        p.tube(
+          [
+            P(-0.33, -0.27, 0),
+            P(-0.062, -0.053, 0),
+            P(0.29, 0.065, 0),
+            P(0.478, 0.289, 0),
+            P(0.466, 0.56, 0),
+          ],
+          [0.098, 0.182, 0.239, 0.175, 0.005],
+          [dark, skin, light, belly],
+          1,
+          [0, 0, 1],
+          'nap',
+          preview ? 23 : 42,
+          preview ? 21 : 43,
+        )
+        coat(p, d, false, preview, p.batches.get('nap')!.at(-1)!)
+        return
+      }
+      const tailRng = random(d.seed + 47)
       for (let i = 0; i < 62; i++) {
         const a = i * 2.4,
           r = Math.sqrt(i / 62)
         p.blade(
           P(-0.29, -0.32, 0),
-          P(0.49 + 0.45 * r * cos(a), wolf ? 0.741 - 0.411 * r : 0.34 - 0.58 * r, 0.51 * r * sin(a)),
-          wolf ? 0.092 : 0.121,
+          P(
+            0.74 + 0.48 * r * cos(a) + 0.19 * tailRng(),
+            0.28 - 0.46 * r + 0.22 * tailRng(),
+            0.45 * r * sin(a),
+          ),
+          0.095,
           [dark, skin, light, belly],
           [0, 0, 1],
-          [0.14, -0.11, 0.19 * r * sin(a)],
-          0.56,
-          wolf ? 'pelt' : 'plume',
+          [0.097, -0.048, 0.19 * r * sin(a)],
+          0.35,
+          'plume',
         )
       }
       return
@@ -666,7 +734,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   root.add(fx.group)
   fx.group.visible = level(d) > 1 || d.body < 10
   const secondary = d.echo === undefined ? c : style({ ...d, element: d.echo, hue: 0, echo: undefined })
-  if (d.tail !== 6) tailTip(body, d, secondary, spine.at(-1)!)
+  if (d.tail !== 6) tailTip(body, d, secondary, spine.at(-1)!, preview)
   const emotion = expression(d)
   const { head, emote } = face(d, c, materials, preview)
   head.position.set(hx, hy, 0)

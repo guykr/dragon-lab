@@ -2,8 +2,10 @@ import * as T from 'three'
 
 // Local-space triplanar scales stay attached when the head turns. The height
 // gradient perturbs the lit normal without a UV seam at the throat or hips.
-export function scaledHide() {
+export function scaledHide(nap = false) {
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.61, metalness: 0.034 })
+  mat.customProgramCacheKey = () => (nap ? 'nap' : 'scales')
+  if (nap) mat.side = T.DoubleSide
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec3 skinP; varying vec3 skinN;\n' +
@@ -15,6 +17,17 @@ export function scaledHide() {
       `
   varying vec3 skinP;
   varying vec3 skinN;
+  // Short directional fibers around the eyes and on the muzzle.
+  float hashHair(vec2 p) {
+    vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+  }
+  float hair(vec2 p){
+    vec2 q=floor(p), f=smoothstep(vec2(0.),vec2(1.),fract(p));
+    return mix(mix(hashHair(q),hashHair(q+vec2(1.,0.)),f.x),
+      mix(hashHair(q+vec2(0.,1.)),hashHair(q+vec2(1.)),f.x),f.y)-.5;
+  }
   vec2 scute(vec2 p){
     p*=vec2(15.2,17.4);
     p.y+=.24*sin(p.x*1.68)+.18*sin(p.x*.94+p.y*.74);
@@ -35,16 +48,34 @@ export function scaledHide() {
           `
    #include <color_fragment>
    vec3 n=normalize(skinN);
-   vec3 weights=pow(abs(n),vec3(5.));
-   weights/=max(.001,dot(weights,vec3(1.)));
    vec3 texP=skinP+.041*sin(skinP.zxy*5.3);
-   vec2 detail=scute(texP.xy)*weights.z+scute(texP.zy)*weights.x+scute(texP.xz)*weights.y;
    float visible=1.-smoothstep(.024,.108,length(fwidth(skinP)));
    float mask=visible*(1.-.58*smoothstep(.3,.95,-n.y));
-   diffuseColor.rgb*=mix(1.,detail.y,mask);
+
    float pore=fract(sin(dot(floor(texP*211.),vec3(12.9898,78.233,39.347)))*4375.54);
    diffuseColor.rgb*=1.+(pore-.5)*.17*mask;
+
+   ${
+     nap
+       ? `
+   vec3 fur=skinP;
+   fur.z=abs(fur.z);
+   float fine=1.-smoothstep(.003,.016,length(fwidth(skinP)));
+   vec2 st=vec2(fur.x+.76*fur.z, (fur.y-.12)*exp(-.43*fur.x)+.29*fur.z);
+   st.y+=.007*sin(36.*fur.x+fur.z*22.)+.027*hair(st*14.);
+   float hairs=hair(st*vec2(39.,133.))*.77+hair(st.yx*vec2(87.,26.))*.44;
+   hairs+=hair(fur.zy*vec2(93.,110.))*.6;
+   diffuseColor.rgb*=1.+visible*(.39+.19*fine)*hairs;
+   float relief=hairs*.00127*visible;
+   `
+       : `
+   vec3 weights=pow(abs(n),vec3(5.));
+   weights/=max(.001,dot(weights,vec3(1.)));
+   vec2 detail=scute(texP.xy)*weights.z+scute(texP.zy)*weights.x+scute(texP.xz)*weights.y;
+   diffuseColor.rgb*=mix(1.,detail.y,mask);
    float relief=detail.x*mask*.005;
+   `
+   }
   `,
         )
         .replace(
@@ -81,14 +112,17 @@ export function fibers(feather: boolean) {
           `
     #include <color_fragment>
     float s=abs(strand.x), t=strand.y;
-    float phase=${feather ? '(t-.22*s-.068*s*s)*52.' : '(strand.x + .047*sin(t*5.+strand.x))*15.'};
-    float noise=fract(sin(floor(phase)*37.12)*3589.43);
-    float fine=1.-smoothstep(.25,1.6,fwidth(phase));
-    float shaft=1.-smoothstep(.014,.055,s);
-    float notches=${feather ? 'smoothstep(.58,1.,s)*.55' : 'smoothstep(.04,1.,t)*.57'};
-    if(noise*notches*fine > (1.-s)*.54+(1.-t)*${feather ? '.23' : '.43'}) discard;
-    float filaments=.23*sin(6.283*phase)+.35*(noise-.5);
-    diffuseColor.rgb*=.86+.15*t+fine*filaments+${feather ? '.41*shaft' : '.035*shaft'};
+    float phase=${feather ? '(t-.137*s-.116*s*s+.018*strand.x)*41.' : '(strand.x + .084*sin(t*4.+strand.x*1.94))*9.'};
+    float slot=floor(phase);
+    float noise=fract(sin(slot*37.12+1.87)*3589.43);
+    float fine=1.-smoothstep(.24,1.48,fwidth(phase));
+    float shaft=(1.-smoothstep(.016,.069,s))*(1.-smoothstep(.7,.98,t));
+    float line=sin(6.283*phase);
+    float gap=${feather ? 'smoothstep(.35,.96,s)*smoothstep(.43,1.,noise)' : 'smoothstep(.33,.94,t)*noise'};
+    float border=${feather ? '1.-s+.42*(1.-t)' : '.49*(1.-s)+.19*(1.-t)'};
+    if(gap*(.58+.24*fine)>border)discard;
+    float filaments=(.163*line+.37*(noise-.5))*fine;
+    diffuseColor.rgb*=.79+.22*t+filaments+${feather ? '.52*shaft-.063*s' : '.033*shaft'};
   `,
         )
         .replace(
@@ -96,7 +130,7 @@ export function fibers(feather: boolean) {
           `
     #include <normal_fragment_maps>
     float glint=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-    totalEmissiveRadiance+=diffuseColor.rgb*.21*glint;
+    totalEmissiveRadiance+=diffuseColor.rgb*.39*glint;
   `,
         )
   }
