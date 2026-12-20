@@ -1,3 +1,4 @@
+import { hatchlingWing, flukes } from './hatchling.ts'
 import { jawGrowth, facePlates } from './mature.ts'
 import { eyes, expression } from './eyes.ts'
 import { matureSnout, bill, muzzle, sweptHorn } from './face.ts'
@@ -27,6 +28,14 @@ function style(d: DNA) {
   const gold = hex('ffbd54'),
     white = hex('fffbea'),
     black = hex('100c22')
+  if (d.body >= 10 && !maturity(d)) {
+    if (d.body === 10 && d.element === 2) {
+      skin.lerp(hex('786e68'), 0.41)
+      dark.lerp(hex('292323'), 0.63)
+    }
+    if (d.body === 12 && d.element === 1) skin.lerp(hex('985326'), 0.49)
+    iris.offsetHSL(d.element === 4 ? 0 : -0.019, 0.035, -0.055)
+  }
   if (d.echo !== undefined && d.echo !== d.element) {
     const echo = swatches[d.echo]
     iris.copy(hex(echo[2]))
@@ -79,7 +88,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   if (d.body === 7 && !beak && !cat) {
     h.oval([-0.89, -0.19, 0], [0.75, 0.285, 0.72], [dark, light])
   } else if (grow) matureSnout(h, jaw, pores, d, c, nose, preview)
-  else if (beak) bill(h, c)
+  else if (beak) bill(h, c, soft && !age)
   else muzzle(h, d, c, nose)
   for (const s of sides) {
     const P = (x: number, y: number, z: number): V => [x, y, s * z]
@@ -327,6 +336,10 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
     h.batches.set('nap', h.batches.get('hide')!)
     h.batches.delete('hide')
   }
+  if (!age && d.body === 11) {
+    h.batches.set('pearl', h.batches.get('hide')!)
+    h.batches.delete('hide')
+  }
   const head = h.finish(materials)
   if (d.body === 5) head.add(blink.finish(materials))
   function control(part: Part, name: string) {
@@ -395,7 +408,8 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
       'satin',
     )
   }
-  if (d.wings === 6) lacewings(p, c, s)
+  if (level(d) === 1 && d.body >= 10 && d.wings === 1) hatchlingWing(p, d, c, s)
+  else if (d.wings === 6) lacewings(p, c, s)
   else if (d.wings === 1) {
     const tip = W(1.986, 1.924 * span, 1.69)
     const ribs = [
@@ -635,8 +649,30 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
   const { dark, skin, light, belly, accent, gold, ink } = c
   const P = (x: number, y: number, z: number): V => plus(o, [x, y, z])
   if (d.body >= 10) {
+    if (level(d) === 1 && d.tail === 2) return flukes(p, c, o)
     if (d.tail === 0) {
       if (d.body === 10) {
+        if (level(d) === 1) {
+          p.tube(
+            [
+              P(-0.54, 0.018, 0),
+              P(-0.278, -0.125, 0),
+              o,
+              P(0.091, 0.267, 0),
+              P(-0.02, 0.52, 0),
+              P(-0.22, 0.669, 0.018),
+            ],
+            [0.125, 0.231, 0.309, 0.321, 0.215, 0.013],
+            [dark, skin, skin, light, belly],
+            1,
+            [0, 0, 1],
+            'nap',
+            preview ? 23 : 40,
+            preview ? 24 : 48,
+          )
+          coat(p, d, false, preview, p.batches.get('nap')!.at(-1)!)
+          return
+        }
         p.tube(
           [
             P(-0.33, -0.27, 0),
@@ -657,6 +693,29 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
         return
       }
       const tailRng = random(d.seed + 47)
+      if (level(d) === 1) {
+        for (let i = 0; i < 74; i++) {
+          const t = i / 74,
+            a = i * 2.4,
+            r = Math.sqrt(t)
+          const end = P(
+            0.791 - 0.302 * t + 0.239 * tailRng(),
+            0.024 + 0.409 * r * cos(a) + 0.15 * tailRng(),
+            0.465 * r * sin(a),
+          )
+          p.blade(
+            P(-0.481, 0.179, 0),
+            end,
+            0.121,
+            [dark, skin, i % 4 === 0 ? belly : light, skin, light],
+            [0, 0, 1],
+            [0, 0.137, 0.149 * r * sin(a)],
+            0.31,
+            'plume',
+          )
+        }
+        return
+      }
       for (let i = 0; i < 62; i++) {
         const a = i * 2.4,
           r = Math.sqrt(i / 62)
@@ -675,16 +734,6 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
           'plume',
         )
       }
-      return
-    }
-    if (level(d) === 1 && d.tail === 2) {
-      for (const s of sides)
-        p.tube(
-          [P(-0.1, -0.23, 0), o, P(0.07 + 0.285 * s, 0.37, 0.03), P(0.16 + 0.627 * s, 0.71, 0.06)],
-          [0.095, 0.117, 0.122, 0],
-          [skin, skin, light],
-          0.53,
-        )
       return
     }
   }
@@ -806,15 +855,30 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
       g.scale.y *= 1.084
     }
     if (level(d) === 1 && d.body >= 10) {
-      g.position.x += 0.276
-      g.position.y += 0.134
-      g.scale.y *= d.body === 12 ? 1.26 : 1.21
+      if (d.wings === 1) {
+        const small = d.body === 11
+        g.position.set(small ? 0.302 : -0.124, small ? 1.356 : 1.615, s * (small ? 0.318 : 0.369))
+        g.scale
+          .set(small ? 0.497 : 0.73, small ? 0.641 : 0.968, small ? 0.462 : 0.581)
+          .multiplyScalar(d.span / (small ? 78 : 84))
+      } else if (d.wings === 0) {
+        g.position.set(-0.339, 1.397, 0.399 * s)
+        g.scale.set(0.894, 1.009, 0.813).multiplyScalar(d.span / 103)
+      } else {
+        g.position.x += 0.276
+        g.position.y += 0.134
+        g.scale.y *= d.body === 12 ? 1.26 : 1.21
+      }
     }
     g.scale.multiply(
       new T.Vector3(1 + age * 0.41, 1 + age * (d.body === 12 ? 0.123 : 0.46), 1 + age * 0.62),
     )
     return g
   })
+  if (!age && d.body === 11) {
+    body.batches.set('pearl', body.batches.get('hide')!)
+    body.batches.delete('hide')
+  }
   root.add(body.finish(materials), head, ...wings)
   function pose(t: number) {
     advance(t)
@@ -825,10 +889,15 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     emote(mood)
     head.rotation.set(
       mood.roll + 0.032 * sin(t * 0.86),
-      (d.body >= 10 ? 0.373 - 0.023 * age : wyvern ? 0.262 : 0.4 - age * 0.181) +
+      (d.body >= 10
+        ? 0.373 - 0.023 * age - 0.149 * (1 - age) ** 3
+        : wyvern
+          ? 0.262
+          : 0.4 - age * 0.181) +
         mood.yaw +
         0.071 * sin(t * 0.763),
       mood.pitch +
+        (d.body >= 10 ? 0.086 * (1 - age) ** 3 : 0) +
         0.021 * b -
         0.033 +
         age * (d.body === 12 ? 0.159 : d.body === 10 ? 0.227 : d.body === 11 ? 0.063 : 0.112),

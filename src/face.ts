@@ -111,7 +111,8 @@ export function matureSnout(
     )
   }
 }
-export function bill(p: Part, c: Style) {
+export function bill(p: Part, c: Style, chick = false) {
+  const first = p.batches.get('satin')?.length ?? 0
   const { gold, belly, ink, dark } = c
   p.tube(
     [
@@ -165,6 +166,10 @@ export function bill(p: Part, c: Style) {
       7,
     )
   }
+  // Keep the nostrils and both mandibles in the same compact chick profile.
+  if (chick)
+    for (const piece of p.batches.get('satin')!.slice(first))
+      piece.translate(0.779, 0.308, 0).scale(0.791, 0.795, 0.867).translate(-0.779, -0.308, 0)
 }
 
 export function muzzle(p: Part, d: DNA, c: Style, nose: number) {
@@ -374,6 +379,43 @@ export function sweptHorn(p: Part, c: Style, d: DNA, s: number) {
       28,
       100,
     )
+    return
+  }
+  if (!a && blue) return // The gill sail forms the blue hatchling's swept crest.
+  if (!a && !wolf) {
+    for (let j = 0; j <= 48; j++) {
+      const t = j / 48
+      path.push([
+        -0.235 + k * (1.458 * t - 0.366 * t ** 5),
+        0.654 + k * (0.635 * t + 0.436 * t ** 4),
+        s * (0.398 + k * (0.548 * t + 0.093 * sin(PI * t))),
+      ])
+      width.push(0.154 * (1 - t) ** 0.82 * (1 + 0.045 * cos(t * PI * 32)))
+    }
+    p.tube(
+      path,
+      width,
+      (u, t) =>
+        grad([c.dark, c.gold, c.gold, c.light, c.gold], t).multiplyScalar(
+          0.84 + 0.173 * sin(PI * u * 16 + t * 5) + 0.09 * cos(t * PI * 36),
+        ),
+      1,
+      [0, 0, 1],
+      'gold',
+      26,
+      60,
+    )
+    for (let i = 11; i < 40; i += 6)
+      p.tube(
+        [path[i], plus(path[i], [0.089, 0.115, 0.042 * s]), plus(path[i], [0.106, 0.212, 0.077 * s])],
+        [0.052, 0.03, 0],
+        [c.dark, c.gold, c.light],
+        1,
+        [1, 0, 0],
+        'gold',
+        7,
+        9,
+      )
     return
   }
   const colors = blue

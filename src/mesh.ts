@@ -32,6 +32,7 @@ export function finishes() {
       iridescence: 1,
     }),
     hide: scaledHide(),
+    pearl: scaledHide(false, false, true),
     armor: scaledHide(false, true),
     horn: keratin(),
     nap: scaledHide(true),

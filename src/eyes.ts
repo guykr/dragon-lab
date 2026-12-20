@@ -30,10 +30,11 @@ export function cornea() {
       float age=aim.z;
       p.y*=1.-.29*age;
       float r=length(p), phi=atan(p.y,p.x+.00001);
-      float pupil=length(p/vec2(.473-.239*age,.535+.059*age));
+      float pupil=length(p/vec2(.448-.214*age,.535+.059*age));
       float ray=phi*41.+2.6*sin(phi*12.+r*4.);
       float lines=.13*sin(ray)+.09*sin(ray*2.7+r*6.)+.076*cos(phi*113.-3.*r);
       float light=clamp(.45-.78*lens.y,.062,1.15)+age*.108;
+      light*=1.-.38*(1.-age)*smoothstep(.0,.43,lens.y);
       vec3 pigment=diffuseColor.rgb*(.85+lines+.19*sin(r*16.)+.084*sin(phi*27.+r*21.))*light;
       pigment+=vec3(.29,.135,.039)*exp(-abs(pupil-1.)*6.)*light;
       vec3 dark=vec3(.004,.003,.006);
@@ -41,10 +42,13 @@ export function cornea() {
       vec3 eye=mix(dark,pigment,smoothstep(.96,1.036,pupil)*(1.-smoothstep(.78,.99,r)));
       // Skylight, softbox, and two pin reflections on the wet surface.
       vec2 box=(lens-vec2(-.1,.46)+vec2(.0,lens.x*lens.x*.31))/vec2(.56,.19);
-      eye+=vec3(.42,.58,.83)*((.33-.223*age)*exp(-dot(box,box))+.04*smoothstep(.02,.76,lens.y));
+      eye+=vec3(.42,.58,.83)*((.091+.016*age)*exp(-dot(box,box))+.04*smoothstep(.02,.76,lens.y));
       eye+=vec3(1.,.95,.86)*(1.-smoothstep(.088,.117+.028*age,length(lens-vec2(-.312,.32))));
       eye+=vec3(.88,.91,1.)*(1.-smoothstep(.029,.05,length(lens-vec2(-.09,.423))));
       eye+=vec3(.81,.69,.57)*.46*(1.-smoothstep(.016,.04,length(lens-vec2(.35,-.46))));
+      float glass=1.-smoothstep(.73,.982,length(lens));
+      vec2 sky=(lens-vec2(-.048,.452-.31*lens.x*lens.x))*vec2(1.61,5.2);
+      eye+=glass*(1.-age)*(vec3(.102,.136,.178)*exp(-dot(sky,sky))*(1.-smoothstep(.82,1.1,length(sky)))+.026*exp(-pow(abs(r-.741)*17.,2.)));
       diffuseColor.rgb=eye;
     `,
       )
@@ -128,15 +132,15 @@ function eyeFrame(d: DNA) {
     0.684 * width,
     0,
     -0.729,
-    -0.68 + 0.018 * adult,
+    -0.68 + 0.018 * adult - (d.body >= 10 ? 0.026 * (1 - age) ** 3 : 0),
     0.067 * age + adult * [-0.047, -0.011, -0.012, -0.016][d.face] + brow * 0.212 * (1 - age),
     height,
     0,
-    0.083 + 0.012 * age,
+    0.083 + 0.012 * age - (d.body >= 10 ? 0.039 * (1 - age) ** 3 : 0),
     0.729 * width,
     -slope * 0.45,
     0.684,
-    0.644 + slope * 0.58 + 0.017 * adult,
+    0.644 + slope * 0.58 + 0.017 * adult - (d.body >= 10 ? 0.043 * (1 - age) ** 3 : 0),
     0,
     0,
     0,
@@ -193,14 +197,15 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
     point.z *= s
     return point.toArray()
   }
-  const depth = (x: number, y: number) => (0.096 - 0.073 * (x * x + y * y)) * (1 - 0.39 * age)
+  const depth = (x: number, y: number) =>
+    (0.096 - (d.body >= 10 && !age ? 0.089 : 0.073) * (x * x + y * y)) * (1 - 0.39 * age)
   const index = (a: number, n: number, list: number[]) =>
     list.push(a - n - 1, a - n, a, a - n - 1, a, a - 1)
   for (const s of [-1, 1]) {
     for (let i = 0; i <= cols; i++) {
       const u = -cos((PI * i) / cols),
         arc = sin((PI * i) / cols)
-      const h = arc * (1 - 0.31 * age * abs(u))
+      const h = arc * (1 - (0.31 * age + (d.body >= 10 ? 0.136 * (1 - age) : 0)) * abs(u))
       for (let j = 0; j <= rows; j++) {
         const v = h * ((2 * j) / rows - 1)
         if (i * j) index(pos.length / 3, rows + 1, idx)
@@ -218,6 +223,7 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
           const col = palette[j]
             .clone()
             .multiplyScalar([0.37, 0.45, 0.62, 0.73, 0.825, 1, 0.96, 0.91, 0.86][j])
+          if (d.body >= 10 && !age) col.lerp(c.ink, (sign > 0 ? 0.72 : 0.37) * (1 - smooth(j, 1, 6)))
           lidColor.push(col.r, col.g, col.b)
         }
       }
@@ -255,7 +261,11 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
       lastX = x
       lastY = y
       for (let i = 0; i < look.count; i++)
-        look.setXY(i, -0.115 + (i < look.count / 2 ? -x : x), y + 0.026)
+        look.setXY(
+          i,
+          -0.115 - (d.body >= 10 ? 0.033 * (1 - age) ** 3 : 0) + (i < look.count / 2 ? -x : x),
+          y + 0.026,
+        )
       look.needsUpdate = true
     }
     if (prev === closed && squint === lastSquint && raise === lastRaise && asym === lastAsym) return
@@ -277,7 +287,10 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
       const py = v * ((aperture + r) * (1 - fold) + (upper ? -0.23 : 0.205) * fold)
       const ridge = 0.91 + abs(v) * (upper ? 0.23 + 1.62 * age + 2 * squint + 0.58 * asym * s : -0.19)
       const z =
-        depth(px, py) + relief[j] * ridge + 0.02 * r * (1 - fold) + closed * 0.044 * smooth(j, 4, 7)
+        depth(px, py) +
+        (d.body >= 10 && !age ? 0.7 : 1) * relief[j] * ridge +
+        0.02 * r * (1 - fold) +
+        closed * 0.044 * smooth(j, 4, 7)
       lids.setXYZ(i, ...lens(s, px, py, z))
     }
     lids.needsUpdate = true

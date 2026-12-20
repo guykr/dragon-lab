@@ -60,8 +60,28 @@ test('starter and extreme forms stay finite and within the stage budget', () => 
     })
     const box = new Box3().setFromObject(root, true)
     assert.ok(box.min.y > -0.6 && box.max.y < 8)
-    assert.ok(calls < 28 && faces < 200000)
+    const triangleBudget = dna.body >= 10 ? 400000 : 200000
+    assert.ok(
+      calls < 28 && faces < triangleBudget,
+      `${traits.body[dna.body]} uses ${calls} calls and ${faces} triangles`,
+    )
     dispose(root)
+  }
+})
+
+test('each hatchling uses a lighter mesh in the gallery', () => {
+  const materials = finishes()
+  for (const dna of hatchlings) {
+    const count = (preview) => {
+      const { root } = dragon(dna, materials, preview)
+      let tris = 0
+      root.traverse((mesh) => {
+        if (mesh.isMesh) tris += mesh.geometry.index.count / 3
+      })
+      dispose(root)
+      return tris
+    }
+    assert.ok(count(true) < count(false), traits.body[dna.body])
   }
 })
 

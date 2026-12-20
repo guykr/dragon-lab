@@ -2,9 +2,13 @@ import * as T from 'three'
 
 // Local-space triplanar scales stay attached when the head turns. The height
 // gradient perturbs the lit normal without a UV seam at the throat or hips.
-export function scaledHide(nap = false, armor = false) {
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.61, metalness: 0.034 })
-  mat.customProgramCacheKey = () => (armor ? 'armor' : nap ? 'nap' : 'scales')
+export function scaledHide(nap = false, armor = false, pearl = false) {
+  const mat = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: pearl ? 0.47 : 0.61,
+    metalness: 0.034,
+  })
+  mat.customProgramCacheKey = () => (armor ? 'armor' : nap ? 'nap' : pearl ? 'pearl' : 'scales')
   if (nap || armor) mat.side = T.DoubleSide
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
@@ -65,6 +69,7 @@ export function scaledHide(nap = false, armor = false) {
    #include <color_fragment>
    vec3 n=normalize(skinN);
    vec3 texP=skinP+.041*sin(skinP.zxy*5.3);
+   ${pearl ? 'texP*=1.72;' : ''}
    float visible=1.-smoothstep(.024,.108,length(fwidth(skinP)));
    float mask=visible*(1.-.58*smoothstep(.3,.95,-n.y));
 
@@ -114,7 +119,7 @@ export function scaledHide(nap = false, armor = false) {
        : `vec2 detail=scute(texP.xy)*weights.z+scute(texP.zy)*weights.x+scute(texP.xz)*weights.y;`
    }
    diffuseColor.rgb*=mix(1.,detail.y,mask);
-   float relief=detail.x*mask*${armor ? '.012' : '.005'};
+   float relief=detail.x*mask*${armor ? '.012' : pearl ? '.0021' : '.005'};
    `
    }
   `,

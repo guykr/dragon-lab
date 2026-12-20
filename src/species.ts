@@ -1,3 +1,4 @@
+import { crown, plumage, gills } from './hatchling.ts'
 import { jawGrowth } from './mature.ts'
 import * as T from 'three'
 import { Part, grad, plus, lerp, type V, type Materials } from './mesh.ts'
@@ -28,6 +29,7 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
     side = new T.Vector3(),
     tmp = new T.Vector3()
   const age = maturity(d)
+  const baby = !age
   for (let i = 0; i < position.count; i++) {
     a.fromBufferAttribute(position, i)
     n.fromBufferAttribute(normal, i)
@@ -58,14 +60,22 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
     const short = face ? 1 - smooth(a.x, -0.62, -0.19) : 0
     const w =
       (1 - 0.55 * short) *
-      (feather ? 0.055 : 0.029) *
+      (feather ? (baby ? 0.066 : 0.055) : baby ? 0.022 : 0.029) *
       (preview ? 1.38 : 1) *
       (0.68 + rng() * 0.63) *
       (0.099 + 0.901 * Math.sqrt(shag))
-    const len = (feather ? 0.349 : 0.285) * (0.66 + rng() * 0.76) * shag
+    let len = (feather ? 0.349 : 0.285) * (0.66 + rng() * 0.76) * shag
     const stream = Math.sin(a.x * 8.3 + Math.abs(a.z) * 5.8 + a.y * 4.7)
     // Sweep away from the center line of the forehead, fan around the
     // eyes and comb the breast downwards. Curl adjacent locks together.
+    const tuft = sin(a.y * 25 + cheek * 12 + sin(11 * a.x)) * cos(16 * a.x - 12 * cheek)
+    if (baby) {
+      const rootShade = face
+        ? 1 - smooth(a.x, -0.345, 0.364) * 0.23
+        : 1 - 0.28 * smooth(a.y, 0.721, 1.51)
+      col.multiplyScalar(rootShade * (0.895 + 0.232 * stream + 0.182 * tuft))
+      if (!brush) len *= face ? 1.057 + 0.324 * tuft : 1.007 + 0.191 * tuft
+    }
     const fan = face ? 1 - smooth(a.x, -0.65, 0.24) : 0
     const wave = 0.31 * stream + 0.39 * (rng() - 0.5)
     flow.set(
@@ -73,24 +83,30 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
       face ? (a.y - 0.105) * (1.26 + 2.56 * fan) + wave * 0.63 : -1.35 + 0.67 * n.y + wave,
       (fan * 0.524 + wave) * Math.sign(a.z),
     )
+    if (baby && face) flow.y = flow.y * 0.77 + 0.461 * tuft + 0.336 * stream
+    if (baby && !face) flow.x *= 0.59
     if (brush) flow.set(0.38 + 0.2 * wave, 1, 0.21 * stream)
     flow.addScaledVector(n, -flow.dot(n)).normalize()
     side.crossVectors(flow, n).normalize()
     const offset = (rng() - 0.5) * 1.87,
       k = pos.length / 3
     const shade = (0.77 + rng() * 0.39) * (0.94 + 0.06 * ruff)
-    const lift = (1 - short * 0.45) * (0.233 + 0.29 * rng()) * (0.69 + 0.31 * ruff)
+    const lift =
+      (baby ? 1.073 + 0.289 * tuft : 1) *
+      (1 - short * 0.45) *
+      (0.233 + 0.29 * rng()) *
+      (0.69 + 0.31 * ruff)
     const bend = (rng() - 0.5) * 0.96 + wave
     function vertex(x: number, t: number, z: number, light: number, u = x) {
       tmp
         .copy(a)
         .addScaledVector(side, (x + offset * t + bend * t * t) * w)
         .addScaledVector(flow, t * len)
-        .addScaledVector(n, z * len)
+        .addScaledVector(n, z * len * (baby ? 1 + 0.135 * sin(PI * t) : 1))
       pos.push(tmp.x, tmp.y, tmp.z)
       tmp
         .copy(n)
-        .addScaledVector(side, (feather ? 0.23 : 0.126) * x)
+        .addScaledVector(side, (baby ? 0.427 : feather ? 0.23 : 0.126) * x)
         .addScaledVector(flow, (t - 0.5) * 0.33)
         .normalize()
       normals.push(tmp.x, tmp.y, tmp.z)
@@ -128,11 +144,23 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
     // Thin guard hairs split off from the ribbon and break up the
     // silhouette. These share the existing batch and follow the skin.
     if (!preview) {
-      const count = feather ? (face ? 2 : 1) : ruff > 0.41 ? 5 : 3
+      const count = baby
+        ? feather
+          ? 3
+          : ruff > 0.4
+            ? 10
+            : 6
+        : feather
+          ? face
+            ? 2
+            : 1
+          : ruff > 0.41
+            ? 5
+            : 3
       for (let j = 0; j < count; j++) {
         const start = pos.length / 3
         const x = rng() * 1.63 - 0.815,
-          thickness = (feather ? 0.054 : 0.112) * (0.75 + rng() * 0.56)
+          thickness = (feather ? 0.054 : baby ? 0.077 : 0.112) * (0.75 + rng() * 0.56)
         const z = lift * (0.87 + 0.52 * rng())
         vertex(x - thickness, 0.09, 0.008, 0.64, -0.4)
         vertex(x + thickness, 0.09, 0.008, 0.71, 0.4)
@@ -205,7 +233,8 @@ export function headTraits(p: Part, d: DNA, c: Style) {
     p.oval([-0.89, -0.574, 0], [0.93, 0.32, 0.768], ink, [0, 0, 0.12])
     p.oval([-0.98, -0.723, 0], [1.018, 0.203, 0.808], [dark, light, belly], [0, 0, 0.13])
   }
-  if (d.body === 12 && jawGrowth(d) < 0.45) {
+  if (d.body === 12 && level(d) === 1) crown(p, c)
+  else if (d.body === 12 && jawGrowth(d) < 0.45) {
     for (const y of [0.78, 0.924])
       p.add(
         new T.TorusGeometry(0.422, 0.038, 7, 40).rotateX(PI / 2).translate(-0.17, y, 0),
@@ -276,7 +305,55 @@ export function headTraits(p: Part, d: DNA, c: Style) {
           [light, white],
         )
       }
-    if (d.body === 11 && jawGrowth(d) < 0.25) {
+    if (d.body === 11 && level(d) === 1 && s === 1) {
+      for (let j = 0; j < 7; j++) {
+        const a = j * 0.312 + 0.032
+        const start: V = [0.804 * sin(a), 0.758 * cos(a), 0]
+        const end: V = [1.042 * sin(a) + 0.101, 0.932 * cos(a), 0]
+        p.blade(start, end, 0.047, [skin, light, belly], [0, 0, 1], [0, 0.006, 0], 0.764)
+      }
+    }
+    if (d.body === 10 && level(d) === 1) {
+      // Dark inner ear, folded rim, and tufts on either side of the horn.
+      const tip = Q(0.941, 0.518, 1.324)
+      p.tube(
+        [Q(-0.142, 0.149, 0.624), Q(0.143, 0.212, 0.845), Q(0.474, 0.347, 1.15), tip],
+        [0.128, 0.18, 0.101, 0.002],
+        [skin, light, dark],
+        0.48,
+        Q(-0.76, 0.712, 0.32),
+        'nap',
+        18,
+        20,
+      )
+      p.blade(
+        Q(0.032, 0.277, 0.903),
+        Q(0.856, 0.505, 1.267),
+        0.111,
+        [dark, ink, skin],
+        Q(-0.75, 0.91, 0.224),
+        Q(-0.041, 0.074, 0.06),
+        0.24,
+        'nap',
+      )
+      for (let i = 0; i < 11; i++) {
+        const y = 0.238 - i * 0.064
+        const at = Q(-0.212, y, 0.794)
+        p.blade(
+          at,
+          Q(0.428 + 0.217 * cos(i * 2.6), y + 0.243 - 0.036 * i, 1.054 + 0.046 * sin(i * 3.1)),
+          0.082,
+          [dark, skin, light],
+          Q(0, 0, 1),
+          Q(-0.047, -0.064, 0.085),
+          0.56,
+          'pelt',
+        )
+      }
+    }
+    if (d.body === 12 && level(d) === 1) plumage(p, d, c, s)
+    if (d.body === 11 && level(d) === 1) gills(p, c, s, d.crown === 4 ? d.horns / 92 : 0.72)
+    else if (d.body === 11 && jawGrowth(d) < 0.25) {
       const pole = Q(0.08, 0.025, 0.699)
       for (let j = 0; j < 3; j++) {
         const tip = Q(1.1 - 0.119 * j, 0.54 - 0.489 * j, 1.164)
