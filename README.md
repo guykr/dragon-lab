@@ -17,6 +17,8 @@ Open [Ember](http://127.0.0.1:5188/#ember-face), [Tide](http://127.0.0.1:5188/#t
 
 The adult jaw starts forming at level 3. The face trait drives the shape of the snout and bite. The body contributes fins, cheek spurs or plumage. Scimitar horns follow the starter's silhouette. Ember adds light between the teeth of open jaws. Prismantis and Leviathan keep their specialized mouths.
 
+Adult expressions follow the inherited Face trait. Classic tilts its head to investigate, Griffin raises one brow and looks aside, Lynx curls its lip, and Eastern slowly nods and exhales. The seed varies the timing, preferred side and muzzle proportions. With reduced motion enabled the studio holds the resting pose.
+
 ## Combining dragons
 
 In Studio choose a starter, a saved dragon or your own edited design. Open Combine to use it as A. Click either parent portrait to pick a replacement. Choose an elemental to see six offspring, each with the source of its traits labeled A or B. Switch between elementals on the same sibling to keep its seed and proportions fixed. New clutch mixes the family again.
@@ -50,7 +52,7 @@ npm run build
 
 The dev server uses http://127.0.0.1:5188. Run `npm run capture`, `node test/combine.js`, `node test/evolution.js` and `node test/maturity.js` with the server active and Google Chrome installed to run the browser smoke test and generate ignored desktop, phone, gallery and orbit captures in `previews/`. On macOS the offline test can also run from the project root with `LAB_URL="file://$PWD/dist/index.html" npm run capture`.
 
-Run `node test/expression.js` with the Vite server active to capture portraits, side profiles and exact blink frames using the live generator and studio lights.
+Run `node test/expression.js` with the Vite server active to capture portraits, side profiles, three timed expressions per adult and exact blink frames using the live generator and studio lights.
 
 ## Generator
 

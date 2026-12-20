@@ -31,8 +31,9 @@ try {
       ['portraits', [0, 7], [0], 490, 380],
       ['blink', [0], [1.42, 2.16, 2.21, 2.32], 338, 267],
       ['profile', [0, 7], [0], 422, 340],
+      ['gestures', [7], [0, 1.41, 3.32], 450, 356],
       ['studies', [7], [0], 592, 521],
-      ['front', [7], [0], 436, 410],
+      ['head-on', [7], [0], 436, 410],
       ['transition', [2, 4, 6], [0], 384, 312],
     ]) {
       const canvas = document.createElement('canvas')
@@ -42,7 +43,7 @@ try {
       renderer.setSize(width * 1.5, height * 1.5)
       let i = 0
       for (const generation of ages)
-        for (const d of ['studies', 'front', 'transition'].includes(name)
+        for (const d of ['studies', 'head-on', 'transition', 'gestures'].includes(name)
           ? portraitStudies
           : hatchlings) {
           const { root, head, pose } = dragon({ ...d, generation }, m)
@@ -51,13 +52,20 @@ try {
             pose(t)
             const target = head.localToWorld(
               new T.Vector3(
-                -0.35,
-                ['studies', 'front', 'transition'].includes(name) ? 0.531 : 0.014,
+                name === 'profile' && generation ? -0.761 : name === 'gestures' ? -0.54 : -0.35,
+                ['studies', 'head-on', 'transition'].includes(name) ? 0.531 : 0.014,
                 0,
               ),
             )
             const scale = head.getWorldScale(new T.Vector3())
-            const size = (['studies', 'front', 'transition'].includes(name) ? 1.975 : 1.24) * scale.z
+            const extent =
+              name === 'studies' || name === 'head-on' ? Math.max(scale.z, scale.y * 1.12) : scale.z
+            const size =
+              (['studies', 'head-on', 'transition'].includes(name)
+                ? 1.975
+                : name === 'gestures' || (name === 'profile' && generation)
+                  ? 1.63
+                  : 1.24) * extent
             Object.assign(camera, {
               left: (-size * width) / height,
               right: (size * width) / height,
@@ -67,7 +75,7 @@ try {
             camera.updateProjectionMatrix()
             camera.position
               .set(
-                name === 'front'
+                name === 'head-on'
                   ? -2.05
                   : name === 'studies'
                     ? -0.517

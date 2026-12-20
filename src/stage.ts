@@ -247,7 +247,9 @@ export function studio(host: HTMLElement) {
       const age = current.age
       const target = head.localToWorld(new T.Vector3(-0.28, 0.012 + 0.507 * age, 0))
       const scale = head.getWorldScale(new T.Vector3())
-      const half = Math.max((1.35 + 0.65 * age) * scale.z, ((1.55 + 0.43 * age) * scale.x) / aspect)
+      // Account for a high vault and horns even when the cheeks are narrow.
+      const extent = Math.max(scale.z, scale.y * (1 + 0.12 * age))
+      const half = Math.max((1.35 + 0.65 * age) * extent, ((1.55 + 0.43 * age) * scale.x) / aspect)
       cam.position
         .set(-0.64 + 0.13 * age, 0.11, 0.785)
         .normalize()
