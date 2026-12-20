@@ -30,6 +30,7 @@ import {
   name,
   generate,
   hatchlings,
+  portraitStudies,
   specimens,
   level,
   growth,
@@ -307,6 +308,10 @@ function gallery(id: string, list: DNA[], onSelect?: (v: DNA, i: number) => void
         gallery('lineup', batch)
       }
       choose(v)
+      if (id === 'lineup' && studyIndex >= 0 && portraitStudies.includes(v)) {
+        ages.value = '8'
+        update()
+      }
       dialog.close()
     }
     img.alt = name(v)
@@ -661,18 +666,23 @@ el('edit').onclick = () => {
   mode(false)
   loadInStudio(d)
 }
+const studyIndex = ['#ember-face', '#tide-face', '#storm-face'].indexOf(location.hash)
+if (studyIndex >= 0) {
+  original = portraitStudies[studyIndex]
+  batch = [...portraitStudies, hatchlings[0], hatchlings[2], starters[1]]
+}
 choose(original)
 gallery('lineup', batch)
 
 if (location.hash === '#combine') el('combine').click()
 if (location.hash === '#atlas') el('atlas').click()
 
-if (location.hash === '#adult') {
+if (location.hash === '#adult' || studyIndex >= 0) {
   ages.value = '8'
   update()
 }
 
-if (location.hash === '#portrait') {
+if (location.hash === '#portrait' || studyIndex >= 0) {
   el('light').click()
   el('portrait').click()
 }

@@ -160,6 +160,23 @@ try {
   await capture('portrait-studio', 'body')
   await page.setViewportSize({ width: 375, height: 812 })
   await capture('portrait-phone', '#viewer')
+  await page.setViewportSize({ width: 1360, height: 895 })
+  for (const [i, element] of ['ember', 'tide', 'storm'].entries()) {
+    url.hash = element + '-face'
+    await page.goto(url.href)
+    await page.reload()
+    await page.waitForFunction(
+      () => document.querySelector('#portrait')?.getAttribute('aria-pressed') === 'true',
+    )
+    assert.equal(await page.locator('#age').inputValue(), '8')
+    assert.equal(await page.locator('#body').inputValue(), String(10 + i))
+    assert.match(await page.locator('#save span').textContent(), /^Saved? Lv 1$/)
+    await capture(element + '-study', 'body')
+  }
+  await page.locator('#lineup button').first().click()
+  assert.equal(await page.locator('#age').inputValue(), '8')
+  await click('#combine')
+  assert.equal(await page.locator('#level').innerText(), 'Level 2')
   assert.deepEqual(errors, [])
   console.log('Maturity preview and breeding passed')
 } finally {

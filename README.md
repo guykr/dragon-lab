@@ -11,6 +11,12 @@ A local Three.js studio for exploring procedural creature designs. Open `dist/in
 - Save keeps the full set of parameters in this browser's local storage. Click Saved in the header to restore a design. The heart on an already saved creature removes it. Browser profiles, dev server ports and local file origins can have separate collections.
 - Export PNG captures the current WebGL canvas with a transparent background, including the pedestal in studio mode. The seed drives procedural details. Recreating an edited specimen requires its full DNA.
 
+## Adult face studies
+
+Open [Ember](http://127.0.0.1:5188/#ember-face), [Tide](http://127.0.0.1:5188/#tide-face) or [Storm](http://127.0.0.1:5188/#storm-face) for a level 8 portrait. The first three entries in this lineup switch between studies at level 8. Drag to orbit or zoom closer to inspect the eyes and scales. Use Preview age to compare with the hatchling. These links select editable level 1 designs and keep the usual save and breeding rules.
+
+The adult jaw starts forming at level 3. The face trait drives the shape of the snout and bite. The body contributes fins, cheek spurs or plumage. Scimitar horns follow the starter's silhouette. Ember adds light between the teeth of open jaws. Prismantis and Leviathan keep their specialized mouths.
+
 ## Combining dragons
 
 In Studio choose a starter, a saved dragon or your own edited design. Open Combine to use it as A. Click either parent portrait to pick a replacement. Choose an elemental to see six offspring, each with the source of its traits labeled A or B. Switch between elementals on the same sibling to keep its seed and proportions fixed. New clutch mixes the family again.
@@ -52,6 +58,7 @@ Run `node test/expression.js` with the Vite server active to capture portraits, 
 - `src/mesh.ts` builds tapered sweeps using transported frames. It batches the colored geometry by material for each independently posed part.
 - `src/anatomy.ts` and `src/sculpt.ts` combine the spine, shoulders, limbs and feet into a smooth distance field and extract its surface. The skull uses the same technique. Thumbnails use a coarser grid.
 - `src/eyes.ts` shapes the orbital sockets and curved eyelids in the same local frame as the cornea. Each dragon has seeded glance and blink timing. Prismantis keeps its compound eyes. Reduced motion holds the neutral expression. `src/face.ts` adds nostrils on the generated muzzle or bill, horns and the opening jaws. The head, feet, shoulder positions, spinal curve and wing spread develop at different rates. Age is derived from the existing generation field, so saved dragons use the new shapes automatically.
+- `src/mature.ts` builds upper and lower jaws around a shared lip curve and adds teeth, facial plates, fin membranes and feather fans. The skull, lids and facial plates share the adult scale shader.
 - `src/species.ts` grows short fur or feathers into longer locks around the ruff and breast. It also builds species anatomy, rare features and animated appendages on the sculpted frame.
 - `src/hide.ts` adds directional coat and feather shading plus local-space scale relief to the body and face. `src/dragon.ts` assembles the features, pose groups and wing surfaces.
 - `src/elements.ts` builds elemental crests, wing and tail growths, lights, animated flame tongues and lightning. `src/breeding.ts` handles deterministic recombination.

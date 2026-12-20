@@ -17,7 +17,7 @@ try {
     const T = await import('/node_modules/three/build/three.module.js')
     const { lighting } = await import('/src/stage.ts')
     const { dragon } = await import('/src/dragon.ts')
-    const { hatchlings } = await import('/src/dna.ts')
+    const { hatchlings, portraitStudies } = await import('/src/dna.ts')
     const { finishes, dispose } = await import('/src/mesh.ts')
     const renderer = new T.WebGLRenderer({ antialias: true })
     const scene = new T.Scene()
@@ -31,6 +31,9 @@ try {
       ['portraits', [0, 7], [0], 490, 380],
       ['blink', [0], [1.42, 2.16, 2.21, 2.32], 338, 267],
       ['profile', [0, 7], [0], 422, 340],
+      ['studies', [7], [0], 592, 521],
+      ['front', [7], [0], 436, 410],
+      ['transition', [2, 4, 6], [0], 384, 312],
     ]) {
       const canvas = document.createElement('canvas')
       canvas.width = width * (times.length > 1 ? times.length : 3)
@@ -39,14 +42,22 @@ try {
       renderer.setSize(width * 1.5, height * 1.5)
       let i = 0
       for (const generation of ages)
-        for (const d of hatchlings) {
+        for (const d of ['studies', 'front', 'transition'].includes(name)
+          ? portraitStudies
+          : hatchlings) {
           const { root, head, pose } = dragon({ ...d, generation }, m)
           scene.add(root)
           for (const t of times) {
             pose(t)
-            const target = head.localToWorld(new T.Vector3(-0.35, 0.014, 0))
+            const target = head.localToWorld(
+              new T.Vector3(
+                -0.35,
+                ['studies', 'front', 'transition'].includes(name) ? 0.531 : 0.014,
+                0,
+              ),
+            )
             const scale = head.getWorldScale(new T.Vector3())
-            const size = 1.24 * scale.z
+            const size = (['studies', 'front', 'transition'].includes(name) ? 1.975 : 1.24) * scale.z
             Object.assign(camera, {
               left: (-size * width) / height,
               right: (size * width) / height,
@@ -55,7 +66,17 @@ try {
             })
             camera.updateProjectionMatrix()
             camera.position
-              .set(name === 'profile' ? 0.18 : -0.62, 0.097, 0.79)
+              .set(
+                name === 'front'
+                  ? -2.05
+                  : name === 'studies'
+                    ? -0.517
+                    : name === 'profile'
+                      ? 0.18
+                      : -0.62,
+                0.097,
+                0.79,
+              )
               .normalize()
               .multiplyScalar(18)
               .add(target)

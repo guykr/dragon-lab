@@ -155,6 +155,12 @@ export const hatchlings: DNA[] = [
   horns: 92,
   size: 100,
 }))
+// Regular level-one DNA. The portrait links only project these to level eight.
+export const portraitStudies: DNA[] = [
+  { ...hatchlings[0], seed: 78163, element: 1, hue: 6, horns: 113 },
+  { ...hatchlings[1] },
+  { ...hatchlings[2], seed: 71483, element: 3, hue: 7, horns: 103 },
+]
 const prefixes = [
   'Briar Fern Thistle Clover Moss Willow Sage',
   'Cinder Ash Pyre Flint Blaze Flare Soot',

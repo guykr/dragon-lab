@@ -1,6 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { hatchlings, specimens, mutations, starters, generate, valid, traits } from '../src/dna.ts'
+import {
+  portraitStudies,
+  hatchlings,
+  specimens,
+  mutations,
+  starters,
+  generate,
+  valid,
+  traits,
+} from '../src/dna.ts'
 import { dragon } from '../src/dragon.ts'
 import { finishes, dispose } from '../src/mesh.ts'
 import { anatomy } from '../src/anatomy.ts'
@@ -121,5 +130,32 @@ test('eyelids sweep across stationary corneas and reset after a glance', () => {
     assert.deepEqual(original, lid.array)
     assert.deepEqual(look, eye.look.array)
     dispose(root)
+  }
+})
+
+test('adult studies keep level one DNA and support every inherited face at both render resolutions', () => {
+  const materials = finishes()
+  for (const study of portraitStudies) {
+    assert.ok(valid(study))
+    assert.equal(study.generation, undefined)
+    const young = dragon(study, materials, true)
+    assert.ok(!young.head.children.some((child) => child.material === materials.armor))
+    dispose(young.root)
+    for (let face = 0; face < 4; face++)
+      for (const preview of [false, true]) {
+        const { root, head, pose } = dragon({ ...study, face, generation: 7 }, materials, preview)
+        const shell = head.children.find((child) => child.material === materials.armor)
+        assert.ok(shell)
+        const lens = head.children.find((child) => child.material === materials.cornea)
+        const original = lens.geometry.attributes.position.array.slice()
+        pose(2.21)
+        assert.deepEqual(lens.geometry.attributes.position.array, original)
+        head.traverse((part) => {
+          if (!part.isMesh) return
+          for (const attr of Object.values(part.geometry.attributes))
+            assert.ok(attr.array.every(Number.isFinite))
+        })
+        dispose(root)
+      }
   }
 })
