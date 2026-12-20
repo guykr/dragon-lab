@@ -23,8 +23,12 @@ function fan(
     const r = cheek ? 0.058 : j === 0 ? 0.09 : 0.052
     p.tube(
       Array.from({ length: 7 }, (_, k) => bone(j, k / 6)),
-      [r * 1.4, r, r * 0.73, r * 0.47, 0.002],
-      [dark, skin, skin, light],
+      [r * 1.31, r * 0.87, r * 0.63, r * 0.343, 0.002],
+      (u, v) =>
+        grad([dark, skin, skin, light], v).multiplyScalar(
+          (0.92 + 0.096 * sin(PI * u * 12 + v * 11) + 0.041 * cos(PI * u * 18 - v * 31)) *
+            (1 - 0.24 * sin(PI * v)),
+        ),
       0.81,
       [0, 0, 1],
       'satin',
@@ -44,6 +48,13 @@ function fan(
         const t = v * (1 - soft * arc * v ** 3)
         const a = lerp(bone(j - 1, t), bone(j, t), u)
         a[2] += s * arc * sin(PI * t) * (cheek ? 0.031 : 0.069)
+        // Folds radiate from the wrist, flattening at each finger.
+        a[2] +=
+          s *
+          arc *
+          t *
+          (cheek ? 0.009 : 0.023) *
+          (sin(u * PI * 6 + t * 5) + 0.45 * cos(u * PI * 10 - t * 7))
         const q = pos.length / 3
         pos.push(...a)
         uv.push(u, v)
@@ -107,7 +118,10 @@ export function hatchlingWing(p: Part, d: DNA, c: Style, s: number) {
   p.tube(
     [Q(0, 0, 0), Q(0.085, 0.26, 0.42), Q(0.32, 0.57, 0.746), wrist, hand],
     [0.166, 0.114, 0.085, 0.09, 0.002],
-    [c.skin, membrane.skin, membrane.dark, membrane.skin],
+    (u, v) =>
+      grad([c.skin, membrane.skin, membrane.dark, membrane.skin], v).multiplyScalar(
+        0.94 + 0.116 * cos(PI * u * 10 + v * 11) + 0.076 * sin(v * 138 + 4 * u),
+      ),
     0.89,
     [0, 0, 1],
     'satin',
@@ -263,6 +277,8 @@ export function plumage(p: Part, d: DNA, c: Style, s: number) {
 
 export function crown(p: Part, c: Style) {
   const { gold, ink, light } = c
+  const firstGold = p.batches.get('gold')?.length ?? 0
+  const firstGem = p.batches.get('gloss')?.length ?? 0
   const burnish = new Color(0xa65210),
     sun = new Color(0xffdc80)
   const at = (a: number, y: number, r: number): V => [-0.32 - r * cos(a), y, r * sin(a)]
@@ -292,7 +308,7 @@ export function crown(p: Part, c: Style) {
   )
   for (const y of [0.784, 0.871, 0.945]) {
     p.add(
-      new TorusGeometry(0.313 + (y - 0.784) * 0.1, y === 0.871 ? 0.013 : 0.024, 8, 48)
+      new TorusGeometry(0.313 + (y - 0.784) * 0.1, y === 0.871 ? 0.009 : 0.016, 8, 48)
         .rotateX(PI / 2)
         .translate(-0.32, y, 0),
       [burnish, gold, sun],
@@ -301,11 +317,11 @@ export function crown(p: Part, c: Style) {
   }
   for (let i = 0; i < 8; i++) {
     const a = (i * PI) / 4
-    p.oval(at(a, 1.293, 0.362), [0.029, 0.045, 0.029], sun, [0, 0, 0], 'gold', 9)
+    p.oval(at(a, 1.293, 0.362), [0.021, 0.032, 0.021], sun, [0, 0, 0], 'gold', 9)
     for (const j of [-1, 1])
       p.tube(
         [at(a + j * 0.371, 0.982, 0.352), at(a + j * 0.154, 1.048, 0.364), at(a, 1.287, 0.364)],
-        [0.016, 0.013, 0.009],
+        [0.013, 0.009, 0.006],
         [gold, sun, gold],
         1,
         [0, 1, 0],
@@ -316,11 +332,26 @@ export function crown(p: Part, c: Style) {
     p.oval(at(a, 1.016, 0.354), [0.046, 0.074, 0.046], gold, [0, 0, 0], 'gold', 10)
     p.oval(
       at(a, 1.017, 0.375),
-      [0.034, 0.056, 0.034],
+      [0.031, 0.063, 0.031],
       i % 2 ? light : new Color(0xc8210d),
       [0, 0, 0],
       'gloss',
       10,
     )
+  }
+  // Tiny raised lozenges on the lower band catch the moving key light.
+  for (let i = 0; i < 32; i++) {
+    const a = (i * PI) / 16
+    const b = at(a, 0.904, 0.334)
+    p.oval(b, [0.014, 0.024, 0.014], i % 4 ? gold : sun, [0, 0, 0], 'gold', 7)
+    const arch = [at(a - 0.097, 0.868, 0.331), at(a, 0.93, 0.339), at(a + 0.097, 0.868, 0.331)]
+    p.tube(arch, [0.005, 0.007, 0.005], sun, 1, [0, 1, 0], 'gold', 5, 5)
+  }
+  // Set the circlet into the down at the slope of the forehead.
+  for (const piece of [
+    ...p.batches.get('gold')!.slice(firstGold),
+    ...p.batches.get('gloss')!.slice(firstGem),
+  ]) {
+    piece.translate(0.32, -0.747, 0).scale(0.863, 0.85, 0.863).rotateZ(0.196).translate(-0.36, 0.764, 0)
   }
 }

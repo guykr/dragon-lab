@@ -17,11 +17,11 @@ const mix = (a: T.Color, b: T.Color, t: number) => a.clone().lerp(b, t)
 function style(d: DNA) {
   const coat =
     d.body === 10 && d.element === 2
-      ? ['373849', '797782', 'b1afad', 'ede0c9', '948379', 'ff9926', '212331']
+      ? ['373849', '777883', 'aaa8a8', 'ded6cb', '948379', 'ff9926', '212331']
       : d.body === 11 && d.element === 4
-        ? ['154975', '2d8cc1', '73bcdf', 'fff1d9', '92ccec', '2acbfc', '143558']
+        ? ['154975', '247eae', '69b4d9', 'fff1e2', '92ccec', '23abd0', '143558']
         : d.body === 12 && d.element === 1
-          ? ['6c3317', 'b9722e', 'eab45d', 'fff0cd', 'e1a74f', 'ffae21', '43211c']
+          ? ['6c3317', 'ad6628', 'e6a154', 'fff0cd', 'e1a74f', 'ffae21', '43211c']
           : swatches[d.element]
   const [dark, skin, light, belly, accent, iris, ink] = coat.map((s) =>
     hex(s).offsetHSL(d.hue / 360, 0, 0),
@@ -334,7 +334,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
     h.batches.delete('hide')
   } else if (d.body === 10 || d.body === 12) {
     // The skull and jaw are covered in fine down beneath the longer locks.
-    h.batches.set('nap', h.batches.get('hide')!)
+    h.batches.set('nap', [...h.batches.get('hide')!, ...(h.batches.get('nap') ?? [])])
     h.batches.delete('hide')
   }
   if (!age && d.body === 11) {

@@ -125,6 +125,13 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
       flow.y = flow.y * 0.64 + 0.265 * tuft + 0.24 * stream
       flow.z += Math.sign(a.z) * (0.49 * fan + 0.16 * tuft)
       len *= 1 - 0.34 * short
+      // At the nape a backward comb points straight out of the skull.
+      // Turn it down before projection so locks cascade toward the neck.
+      const nape = smooth(a.x, 0.13, 0.736)
+      flow.y += nape * (-1.53 - 0.68 * a.y)
+      flow.z += nape * (0.25 * a.z - 0.51 * wave * Math.sign(a.z))
+      len *= 1 + nape * (feather ? 0.18 : 0.11)
+      if (feather) col.multiplyScalar(1 - 0.27 * nape * smooth(-a.y, 0.06, 0.51))
     }
     if (baby && !face) flow.x *= 0.59
     flow.x *= 1 - 0.74 * limb

@@ -808,27 +808,34 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       const theta = j * 0.145,
         dx = -cos(theta),
         dz = sin(theta)
-      let score = Infinity,
-        at: V = [0, 0, 0]
+      // Fit a local radius to the lip instead of snapping each tooth
+      // to a single vertex, which crowds adjacent teeth at the corners.
+      let radius = 0,
+        weight = 0
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i),
           y = pos.getY(i),
           z = pos.getZ(i)
-        if (x > -0.871 || z * dz < 0) continue
+        if (x > -0.871) continue
         const cross = (x + 0.828) * dz - z * dx
-        const err = cross * cross + (y - lipHeight(x) - 0.045) ** 2
-        if (err < score) {
-          at = [x, y, z]
-          score = err
-        }
+        if (abs(cross) > 0.068) continue
+        const offset = y - lipHeight(x) - 0.022
+        const k = Math.max(0, 1 - (cross * cross + offset * offset) / 0.0045) ** 3
+        radius += k * ((x + 0.828) * dx + z * dz)
+        weight += k
       }
-      const [x, , z] = at
-      if (score > 0.002) continue
-      const gum: V = [x - 0.005 * dx, lipHeight(x) + 0.04, z - 0.005 * dz]
+      if (!weight) continue
+      const r = radius / weight - 0.006
+      const x = -0.828 + r * dx
+      const gum: V = [x, lipHeight(x) + 0.036, r * dz]
       p.tube(
-        [gum, plus(gum, [0.004, -0.026, 0]), plus(gum, [0.007, -0.037 - 0.008 * cos(j * 3), 0])],
-        [0.014, 0.015, 0.003],
-        [c.ink, c.belly.clone().lerp(c.ink, 0.38), c.belly],
+        [
+          plus(gum, [-0.016 * dx, 0.016, -0.016 * dz]),
+          plus(gum, [0, -0.019, 0]),
+          plus(gum, [-0.005 * dx, -0.038 - 0.009 * cos(j * 3), -0.005 * dz]),
+        ],
+        [0.014, 0.014, 0.002],
+        [c.ink, c.belly.clone().lerp(c.ink, 0.49), c.belly],
         0.79,
         [0, 0, 1],
         'satin',

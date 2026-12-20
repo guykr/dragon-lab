@@ -341,6 +341,20 @@ test('starter bodies plant a separate sole at each foot through growth', () => {
   }
 })
 
+test('both folded ears survive batching the cub skull with its nap', () => {
+  const materials = finishes()
+  const { root, head } = dragon(hatchlings[0], materials)
+  const skull = head.children.find((m) => m.material === materials.nap && m.name !== 'Eyelids')
+  const p = skull.geometry.attributes.position
+  const ears = new Set()
+  for (let i = 0; i < p.count; i++) {
+    if (p.getX(i) > 0.7 && p.getY(i) > 0.37 && Math.abs(p.getZ(i)) > 1.17)
+      ears.add(Math.sign(p.getZ(i)))
+  }
+  assert.deepEqual(ears, new Set([-1, 1]))
+  dispose(root)
+})
+
 test('the swimmer keeps both pearl crest tips in the combined skull mesh', () => {
   const materials = finishes()
   const { root, head } = dragon(hatchlings[1], materials)
