@@ -13,6 +13,7 @@ import {
 import { dragon } from '../src/dragon.ts'
 import { finishes, dispose } from '../src/mesh.ts'
 import { anatomy } from '../src/anatomy.ts'
+import { adultJaw } from '../src/mature.ts'
 import { Part } from '../src/mesh.ts'
 import { Box3 } from 'three'
 
@@ -146,6 +147,8 @@ test('adult studies keep level one DNA and support every inherited face at both 
         const { root, head, pose } = dragon({ ...study, face, generation: 7 }, materials, preview)
         const shell = head.children.find((child) => child.material === materials.armor)
         assert.ok(shell)
+        const bite = head.getObjectByName('Bite')
+        assert.equal(bite.children[0].material, face === 1 ? materials.satin : materials.armor)
         const lens = head.children.find((child) => child.material === materials.cornea)
         const original = lens.geometry.attributes.position.array.slice()
         pose(2.21)
@@ -207,4 +210,21 @@ test('adult jaws, nostrils and brows move independently and return to rest', () 
   assert.ok(bill.length < broad.length)
   assert.ok(classic.length > broad.length)
   assert.ok(eastern.length > classic.length)
+})
+
+test('growing bills retain a smooth hook and never sprout bridge plates', () => {
+  const materials = finishes()
+  const study = portraitStudies[2]
+  const young = dragon(study, materials, true)
+  for (const generation of [2, 4, 7, 12]) {
+    const jaw = new Part(),
+      bridge = new Part()
+    const { shell } = adultJaw(jaw, bridge, { ...study, generation }, young.c, 1, true)
+    assert.equal(shell.length, 2)
+    assert.deepEqual(jaw.batches.get('satin'), shell)
+    assert.equal(jaw.batches.has('armor'), false)
+    assert.equal(bridge.batches.size, 0)
+    dispose(jaw.finish(materials))
+  }
+  dispose(young.root)
 })

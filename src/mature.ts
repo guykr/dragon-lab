@@ -138,6 +138,8 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
     lower,
     shade,
   ]
+  // The inherited bill keeps the hatchling's smooth finish on both mandibles.
+  const finish = raptor ? 'satin' : 'armor'
   const hot = skin.clone().lerp(c.gold, 0.63)
   for (const s of [-1, 1]) {
     const xyz: number[] = [],
@@ -174,17 +176,26 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
       tri,
       (t, k) => {
         const color = col[k].clone().multiplyScalar(0.92 + 0.104 * cos(2 * PI * t + 0.31 * k))
-        if (raptor)
-          color.lerp(grad([shade, c.gold, c.gold, ink], smooth(t, 0.49, 1)), smooth(t, 0.493, 0.76))
+        if (raptor) {
+          // Keep the dark seam between the upper hook and lower bill.
+          if (k >= 8 && k <= 12) return ink
+          const root = k >= 13 ? 0.5 + 0.009 * (k - 13) : 0.54 - 0.06 * sin((PI * k) / 8)
+          const keratin = c.gold
+            .clone()
+            .lerp(belly, 0.22 * max(0, 1 - k / 5))
+            .lerp(ink, smooth(t, 0.81, 1) * 0.96)
+          if (k >= 13) keratin.multiplyScalar(0.8)
+          return color.lerp(keratin, smooth(t, root - 0.042, root + 0.079))
+        }
         if (k === 7 || k === 13) color.lerp(ink, 0.41 * (1 - smooth(t, 0.36, 0.68)))
         if (fire && k >= 7 && k <= 13)
           color.lerp(hot, smooth(t, 0.22, 0.92) * (k === 7 || k === 13 ? 0.154 : 0.478))
         if (k === 0) color.lerp(skin, 0.59)
         return color
       },
-      'armor',
+      finish,
     )
-    flex(p.batches.get('armor')!.at(-1)!, (i, _x, _y, z) => {
+    flex(p.batches.get(finish)!.at(-1)!, (i, _x, _y, z) => {
       const k = i % n
       const t = 1 - (1 - Math.floor(i / n) / steps) ** 1.45
       const lower = min(1, max(0, -section[k][1]))
@@ -259,7 +270,7 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
       }
     }
   }
-  const shell = p.batches.get('armor')!.slice(-2)
+  const shell = p.batches.get(finish)!.slice(-2)
   // Share the tangent at both centerlines, where the mirrored skins meet.
   for (const g of shell) {
     const normal = g.attributes.normal
@@ -269,29 +280,30 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
     }
   }
   // Follow the rise of the nose bridge with broader shield scales.
-  // Their roots sit inside the loft, including on the shorter hooked bill.
-  for (let i = raptor ? 4 : 0; i < 8; i++) {
-    const t = 0.714 - 0.078 * i
-    const { x, lip, h, w } = profile(t)
-    const y = lip + h * depth * 1.016
-    const width = w * (0.22 + (0.12 * i) / 7) * age
-    const rise = (0.104 + 0.028 * i) * age
-    rigid.tube(
-      [
-        [x - 0.102, y - 0.131, 0],
-        [x, y - 0.026, 0],
-        [x + 0.089, y + 0.033, 0],
-        [x + 0.232, y + rise, 0],
-      ],
-      [0.004, width, width * 0.742, 0.001],
-      [shade, skin, skin, skin.clone().lerp(light, 0.291)],
-      0.39,
-      [0, 1, 0],
-      'armor',
-      10,
-      9,
-    )
-  }
+  // A beak has an uninterrupted ridge all the way to the forehead.
+  if (!raptor)
+    for (let i = 0; i < 8; i++) {
+      const t = 0.714 - 0.078 * i
+      const { x, lip, h, w } = profile(t)
+      const y = lip + h * depth * 1.016
+      const width = w * (0.22 + (0.12 * i) / 7) * age
+      const rise = (0.104 + 0.028 * i) * age
+      rigid.tube(
+        [
+          [x - 0.102, y - 0.131, 0],
+          [x, y - 0.026, 0],
+          [x + 0.089, y + 0.033, 0],
+          [x + 0.232, y + rise, 0],
+        ],
+        [0.004, width, width * 0.742, 0.001],
+        [shade, skin, skin, skin.clone().lerp(light, 0.291)],
+        0.39,
+        [0, 1, 0],
+        'armor',
+        10,
+        9,
+      )
+    }
   const { x, w, lip, h } = profile(raptor ? 0.69 : broad ? 0.88 : 0.826)
   const pore: V = [x, lip + 0.563 * h * depth, 0.804 * w]
   return { shell, pore }
