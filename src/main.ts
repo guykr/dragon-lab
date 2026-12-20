@@ -1,7 +1,10 @@
+import { combine, genes, type Source, type Cross } from './breeding.ts'
 import '@fontsource-variable/manrope/index.css'
 import './style.css'
 import {
   Box,
+  Dna,
+  GitBranch,
   LayoutGrid,
   Heart,
   Download,
@@ -45,7 +48,9 @@ const key = (d: DNA) => JSON.stringify(d, Object.keys(d).sort())
 const fresh = () => generate(Math.floor(Math.random() * 1e6))
 let saved: DNA[] = []
 try {
-  saved = JSON.parse(localStorage.getItem(storage) || '[]').map((v:DNA)=>({...v,build:v?.build??2})).filter(valid)
+  saved = JSON.parse(localStorage.getItem(storage) || '[]')
+    .map((v: DNA) => ({ ...v, build: v?.build ?? 2 }))
+    .filter(valid)
 } catch {
   notify('Could not load saved dragons.')
 }
@@ -58,7 +63,8 @@ const secondRow: DNA[] = [
   [34195, 1, 1, 0, 1, 1, 4, 1, 18],
 ].map(([seed, body, element, face, crown, wings, tail, pattern, hue]) => ({
   ...generate(seed),
-  build:seed%3,body,
+  build: seed % 3,
+  body,
   element,
   face,
   crown,
@@ -83,6 +89,8 @@ function icons() {
   createIcons({
     icons: {
       Box,
+      Dna,
+      GitBranch,
       LayoutGrid,
       Heart,
       Download,
@@ -103,7 +111,7 @@ function icons() {
     },
   })
 }
-const menus = ['build','face', 'crown', 'wings', 'tail', 'pattern'] as const
+const menus = ['build', 'face', 'crown', 'wings', 'tail', 'pattern'] as const
 const sliders = { size: 'Body mass', horns: 'Crown size', span: 'Wingspan', hue: 'Hue shift' }
 const ranges = Object.keys(sliders) as (keyof typeof sliders)[]
 el('fields').innerHTML =
@@ -183,7 +191,8 @@ function update(reset = true) {
   el('subtitle').innerHTML =
     icon(symbols[d.element]) + traits.element[d.element] + ' <b>·</b> ' + traits.body[d.body]
   el('subtitle').style.color = colors[d.element]
-  el('code').textContent = 'SEED ' + String(d.seed).padStart(6, '0')
+  el('code').textContent =
+    (d.generation ? 'GEN ' + d.generation + '  /  ' : '') + 'SEED ' + String(d.seed).padStart(6, '0')
   document.querySelectorAll<HTMLButtonElement>('.opts button').forEach((b) => {
     b.setAttribute(
       'aria-pressed',
@@ -203,6 +212,9 @@ function update(reset = true) {
   }
   for (const b of el('lineup').querySelectorAll('button'))
     b.setAttribute('aria-pressed', String(b.dataset.key === key(original)))
+  if (d.echo !== undefined && d.echo !== d.element)
+    el('subtitle').innerHTML +=
+      '<span style="color:' + colors[d.echo] + '"> + ' + traits.element[d.echo] + ' tail</span>'
   updateSaved()
   icons()
   cancelAnimationFrame(draw)
@@ -236,10 +248,10 @@ for (const k of ranges) {
 }
 const cache = new Map<string, string>()
 const dialog = document.querySelector('dialog')!
-function gallery(id: string, list: DNA[]) {
+function gallery(id: string, list: DNA[], onSelect?: (v: DNA, i: number) => void) {
   const section = el(id)
   section.replaceChildren()
-  list.forEach((v) => {
+  list.forEach((v, i) => {
     const b = document.createElement('button'),
       img = new Image(),
       k = key(v)
@@ -249,6 +261,11 @@ function gallery(id: string, list: DNA[]) {
     b.setAttribute('aria-pressed', String(k === key(original)))
     b.style.setProperty('--tone', colors[v.element])
     b.onclick = () => {
+      if (onSelect) {
+        onSelect(v, i)
+        if (dialog.open) dialog.close()
+        return
+      }
       if (id === 'collection' && !batch.some((item) => key(item) === k)) {
         extra = extra.map((item) => (key(item) === k ? batch[5] : item))
         batch = [v, ...batch.slice(0, 5)]
@@ -259,7 +276,7 @@ function gallery(id: string, list: DNA[]) {
     }
     img.alt = name(v)
     b.append(img)
-    if (id === 'collection') b.append(name(v))
+    if (id === 'collection') b.append(label(v))
     const render = () => {
       if (!b.isConnected || (id === 'collection' && !dialog.open)) return
       if (!cache.has(k)) {
@@ -290,7 +307,16 @@ function openGallery(isSaved: boolean) {
   el('dialog-title').textContent = isSaved ? 'Saved dragons' : 'Dragon gallery'
   el('more').hidden = isSaved
   dialog.showModal()
-  gallery('collection', isSaved ? saved : [...batch, ...extra])
+  gallery(
+    'collection',
+    isSaved ? saved : [...batch, ...extra],
+    crossing
+      ? (v) => {
+          studioMode()
+          loadInStudio(v)
+        }
+      : undefined,
+  )
 }
 el('saved').onclick = () => openGallery(true)
 el('compare').onclick = () => openGallery(false)
@@ -299,7 +325,7 @@ el('more').onclick = () => {
   gallery('collection', [...batch, ...extra])
 }
 el('close').onclick = () => dialog.close()
-el('tab').onclick = () => view.fit()
+el('tab').onclick = () => (crossing ? studioMode() : view.fit())
 el('save').onclick = () => {
   const next = saved.some((v) => key(v) === key(d))
     ? saved.filter((v) => key(v) !== key(d))
@@ -334,6 +360,163 @@ function shuffle() {
   extra = rows.slice(6)
   gallery('lineup', batch)
 }
+let crossing = false,
+  working = d,
+  parents: { A: DNA; B: DNA } = { A: d, B: starters[1] },
+  element = 2,
+  round = 0,
+  selected = 0
+let family: Cross[] = []
+const previous: DNA[] = []
+const label = (v: DNA) => name(v) + (v.generation ? ' · G' + v.generation : '')
+const picture = (v: DNA) => {
+  const k = key(v)
+  if (!cache.has(k)) cache.set(k, view.thumb(v))
+  return cache.get(k)!
+}
+function loadInStudio(v: DNA) {
+  if (!batch.some((item) => key(item) === key(v))) batch = [v, ...batch.slice(0, 5)]
+  choose(v)
+  gallery('lineup', batch)
+}
+function mode(on: boolean) {
+  crossing = on
+  if (location.protocol !== 'file:')
+    history.replaceState(null, '', location.pathname + location.search + (on ? '#combine' : ''))
+  el('tab').classList.toggle('chosen', !on)
+  el('combine').classList.toggle('chosen', on)
+  el('brood').hidden = el('breeding').hidden = !on
+  el('explore').hidden = el('studio-controls').hidden = on
+  document.body.classList.toggle('breeding', on)
+}
+function studioMode() {
+  mode(false)
+  d = working
+  update()
+}
+function unique(rows: DNA[]) {
+  return [...new Map(rows.map((v) => [key(v), v])).values()]
+}
+function stock() {
+  return unique([working, ...previous, ...saved, ...batch, ...extra, ...starters, parents.A, parents.B])
+}
+function pickParent(side: Source) {
+  const other = side === 'A' ? 'B' : 'A'
+  el('dialog-title').textContent = 'Choose parent ' + side
+  el('more').hidden = true
+  dialog.showModal()
+  gallery(
+    'collection',
+    stock().filter((v) => key(v) !== key(parents[other])),
+    (v) => {
+      parents[side] = v
+      clutch()
+    },
+  )
+}
+function selectChild(i: number) {
+  selected = i
+  const { child, from, echoFrom } = family[i]
+  d = child
+  update()
+  el('gen').textContent = 'Generation ' + d.generation
+  const row = (title: string, value: string, side: Source) =>
+    '<div><span>' +
+    title +
+    '</span><strong>' +
+    value +
+    '</strong><b class="donor ' +
+    side +
+    '">' +
+    side +
+    '</b></div>'
+  el('source').innerHTML =
+    genes.map((k) => row(k, traits[k][child[k]], from[k])).join('') +
+    row('Tail element', traits.element[child.echo!], echoFrom)
+  for (const [j, b] of [...el('siblings').querySelectorAll('button')].entries())
+    b.setAttribute('aria-pressed', String(j === i))
+}
+function clutch(which = 0) {
+  for (const side of ['A', 'B'] as const) {
+    const v = parents[side]
+    el('parent' + side).innerHTML =
+      '<span><b class="donor ' +
+      side +
+      '">' +
+      side +
+      '</b> Parent ' +
+      icon('chevron-down') +
+      '</span><img alt="" src="' +
+      picture(v) +
+      '"><strong>' +
+      label(v) +
+      '</strong><small>' +
+      traits.element[v.element] +
+      ' · ' +
+      traits.body[v.body] +
+      '</small>'
+  }
+  for (const [i, b] of [...el('catalysts').querySelectorAll('button')].entries())
+    b.setAttribute('aria-pressed', String(i === element))
+  family = Array.from({ length: 6 }, (_, i) => combine(parents.A, parents.B, element, round * 6 + i))
+  gallery(
+    'siblings',
+    family.map((x) => x.child),
+    (_, i) => selectChild(i),
+  )
+  selectChild(which)
+}
+el('combine').onclick = () => {
+  if (crossing) return
+  working = d
+  parents.A = working
+  if (key(parents.B) === key(working)) parents.B = starters.find((v) => key(v) !== key(working))!
+  mode(true)
+  clutch()
+}
+el('parentA').onclick = () => pickParent('A')
+el('parentB').onclick = () => pickParent('B')
+el('catalysts').innerHTML = traits.element
+  .map((e, i) => '<button style="--tone:' + colors[i] + '">' + icon(symbols[i]) + e + '</button>')
+  .join('')
+el('catalysts')
+  .querySelectorAll('button')
+  .forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        element = i
+        clutch(selected)
+      }),
+  )
+el('reroll').onclick = () => {
+  round++
+  clutch()
+}
+el('pair-shuffle').onclick = () => {
+  const rows = stock(),
+    n = Math.floor(Math.random() * rows.length)
+  parents = {
+    A: rows[n],
+    B: rows[(n + 1 + Math.floor(Math.random() * (rows.length - 1))) % rows.length],
+  }
+  clutch()
+}
+function remember() {
+  previous.unshift(d)
+  if (previous.length > 30) previous.pop()
+}
+el('next-gen').onclick = () => {
+  remember()
+  parents.A = d
+  round = 0
+  clutch()
+}
+el('edit').onclick = () => {
+  remember()
+  mode(false)
+  loadInStudio(d)
+}
 choose(original)
 gallery('lineup', batch)
 
+if (location.hash === '#combine') el('combine').click()

@@ -23,6 +23,7 @@
       </div>
       <nav>
         <button id="tab" class="chosen"><i data-lucide="box"></i>Studio</button
+        ><button id="combine"><i data-lucide="dna"></i>Combine</button
         ><button id="saved"><i data-lucide="heart"></i>Saved <span id="count">0</span></button>
       </nav>
       <div class="actions">
@@ -53,7 +54,7 @@
             </button>
           </div>
         </section>
-        <section class="tray">
+        <section class="tray" id="explore">
           <div class="bar">
             <h2>Explore</h2>
             <div class="actions">
@@ -63,8 +64,15 @@
           </div>
           <div id="lineup"></div>
         </section>
+        <section class="tray" id="brood" hidden>
+          <div class="bar">
+            <h2>Siblings</h2>
+            <button id="reroll"><i data-lucide="dices"></i>New clutch</button>
+          </div>
+          <div id="siblings"></div>
+        </section>
       </div>
-      <aside>
+      <aside id="studio-controls">
         <div class="bar">
           <h2><i data-lucide="sliders-horizontal"></i>Traits</h2>
           <button id="reset" aria-label="Reset traits" title="Reset traits">
@@ -73,6 +81,35 @@
         </div>
         <div id="fields"></div>
         <button id="generate"><i data-lucide="dices"></i>Generate dragon</button>
+      </aside>
+
+      <aside id="breeding" hidden>
+        <div class="bar">
+          <h2><i data-lucide="dna"></i>Combine</h2>
+          <button id="pair-shuffle" title="Random parents" aria-label="Random parents">
+            <i data-lucide="shuffle"></i>
+          </button>
+        </div>
+        <div class="parents">
+          <button id="parentA" aria-label="Choose parent A"></button>
+          <span>+</span>
+          <button id="parentB" aria-label="Choose parent B"></button>
+        </div>
+        <div>
+          <h3>Elemental</h3>
+          <div id="catalysts" class="opts element"></div>
+        </div>
+        <div class="legacy">
+          <div class="bar">
+            <h3>Inherited traits</h3>
+            <small id="gen"></small>
+          </div>
+          <div id="source"></div>
+        </div>
+        <div class="cross-actions">
+          <button id="next-gen"><i data-lucide="git-branch"></i>Use as parent A</button>
+          <button id="edit">Edit offspring in Studio</button>
+        </div>
       </aside>
     </main>
     <dialog>

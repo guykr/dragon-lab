@@ -6,9 +6,17 @@ A local Three.js studio for exploring procedural creature designs. Open `dist/in
 
 - Drag to orbit and scroll or pinch to zoom. The three buttons below the model control automatic rotation, camera reset and silhouette mode.
 - Choose one of six specimens, open Gallery to compare twelve or roll a new batch. Generate dragon adds an individual to the front of the tray.
-- Change the body, element, face, crown, wings, tail and skin pattern independently. The sliders change proportions and hue. Reset traits restores the selected specimen.
+- Change the body, build, element, face, crown, wings, tail and skin pattern independently. The sliders change proportions and hue. Reset traits restores the selected specimen.
 - Save keeps the full set of parameters in this browser's local storage. Click Saved in the header to restore a design. The heart on an already saved creature removes it. Browser profiles, dev server ports and local file origins can have separate collections.
 - Export PNG captures the current WebGL canvas with a transparent background, including the pedestal in studio mode. The seed drives procedural details. Recreating an edited specimen requires its full DNA.
+
+## Combining dragons
+
+In Studio choose a starter, a saved dragon or your own edited design. Open Combine to use it as A. Click either parent portrait to pick a replacement. Choose an elemental to see six offspring, each with the source of its traits labeled A or B. Switch between elementals on the same sibling to keep its seed and proportions fixed. New clutch mixes the family again.
+
+Use as parent A advances one generation. Edit offspring in Studio copies the current preview into the editor. Save keeps the displayed dragon, including its generation and secondary element. Save any parents you want to keep before reloading. The last 30 promoted or edited offspring are available as parents during the session. Saved dragons remember their own traits, not a complete family tree.
+
+Each sibling gets body, build, face, crown, wings, tail and pattern from a balanced combination of parents. Size, wingspan, crown height and hue blend both parents with seeded variation. The chosen elemental shapes the mane, spine and wing trim. The wing donor passes on its primary element for the tail and accent colors. When that matches the catalyst, the other parent's element is used instead. The tail shape and its element can have different sources.
 
 ## Development
 
@@ -21,15 +29,16 @@ npm test
 npm run build
 ```
 
-The dev server uses http://127.0.0.1:5188. Run `npm run capture` with the server active and Google Chrome installed to run the browser smoke test and generate ignored desktop, phone, gallery and orbit captures in `previews/`. On macOS the offline test can also run from the project root with `LAB_URL="file://$PWD/dist/index.html" npm run capture`.
+The dev server uses http://127.0.0.1:5188. Run `npm run capture` and `node test/combine.js` with the server active and Google Chrome installed to run the browser smoke test and generate ignored desktop, phone, gallery and orbit captures in `previews/`. On macOS the offline test can also run from the project root with `LAB_URL="file://$PWD/dist/index.html" npm run capture`.
 
 ## Generator
 
 - `src/dna.ts` defines the trait vocabulary, starter specimens, palettes and deterministic random stream.
 - `src/mesh.ts` builds tapered sweeps using transported frames. It batches the colored geometry by material for each independently posed part.
-- `src/dragon.ts` builds spine, feet, face, eyes, crown, wing pairs and tails. Skin markings use angular and longitudinal coordinates on the body surface. Idle motion affects eyes, head and wings.
+- `src/anatomy.ts` and `src/sculpt.ts` combine the spine, shoulders, limbs and feet into a smooth distance field and extract its surface. The skull uses the same technique. Thumbnails use a coarser grid.
+- `src/hide.ts` adds local-space scale relief to the body and face. `src/dragon.ts` assembles the features, pose groups and wing surfaces.
+- `src/elements.ts` builds elemental crests, wing and tail growths, lights, animated flame tongues and lightning. `src/breeding.ts` handles deterministic recombination.
 - `src/stage.ts` frames the meshes with an orthographic camera, lights and shadows. Gallery images are rendered from the same generator in one shared thumbnail renderer.
 - `src/main.ts` manages controls and local saves.
 
-This is an appearance prototype. The modular surfaces can intersect at extreme proportions. The idle pose uses groups. A production rig, locomotion, breeding and growth are outside this version.
-
+This is an appearance prototype. The modular surfaces can intersect at extreme proportions. The idle pose uses groups. A production rig, locomotion, growth stages and combat are outside this version. Generation counts track descent and do not measure power.
