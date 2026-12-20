@@ -1,3 +1,4 @@
+import { anatomy, skull } from './anatomy.ts'
 import * as T from 'three'
 import { Part, grad, plus, times, lerp, type V, type Materials, type Tint } from './mesh.ts'
 import { random, swatches, type DNA } from './dna.ts'
@@ -15,7 +16,7 @@ function style(d: DNA) {
     black = hex('100c22')
   return { dark, skin, light, belly, accent, iris, ink, gold, white, black }
 }
-type Style = ReturnType<typeof style>
+export type Style = ReturnType<typeof style>
 
 function flower(p: Part, o: V, w: number, s: number, c: Style) {
   for (let j = 0; j < 5; j++) {
@@ -33,7 +34,7 @@ function flower(p: Part, o: V, w: number, s: number, c: Style) {
 }
 
 // Local space is centered between the eyes, facing toward negative X.
-function face(d: DNA, c: Style, materials: Materials) {
+function face(d: DNA, c: Style, materials: Materials, preview:boolean) {
   const { dark, skin, light, belly, accent, iris, ink, gold, white, black } = c
   const h = new Part(),
     blink = new Part(),
@@ -47,7 +48,7 @@ function face(d: DNA, c: Style, materials: Materials) {
     nose = long ? 1.17 : raptor ? 1.05 : 0.93
   const fork = 0.84 + rng() * 0.39,
     sweep = rng() * 0.29
-  h.oval([0, 0, 0], [0.918, 0.836, 0.92], [belly, skin, skin, light], [0, 0, 0], 'satin', 44)
+  skull(h,d,c,nose,preview)
   // Scooped lower jaw, dark lip and a soft muzzle.
   if (beak) {
     h.tube(
@@ -91,25 +92,11 @@ function face(d: DNA, c: Style, materials: Materials) {
       36,
     )
     h.oval([-nose * 0.76, -0.332, 0], [nose * 0.63, 0.162, 0.616], ink, [0, 0, 0.038], 'satin', 32)
-    h.oval(
-      [-nose * 0.79, -0.176, 0],
-      [nose * 0.635, 0.327, 0.66],
-      [light, mix(light, skin, 0.58), skin],
-      [0, 0, -0.062],
-      'satin',
-      40,
-    )
+
   }
   for (const s of sides) {
     const P = (x: number, y: number, z: number): V => [x, y, s * z]
-    h.oval(
-      P(-0.253, -0.215, 0.606),
-      [0.449, 0.345, 0.316],
-      [belly, skin, skin],
-      [0, 0, 0.18],
-      'satin',
-      28,
-    )
+
     if (cat) {
       for (let i = 0; i < 3; i++) {
         const a = P(-1.018, -0.256 - 0.052 * i, 0.407)
@@ -669,108 +656,13 @@ function tailTip(p: Part, d: DNA, c: Style, o: V) {
   if (d.tail === 0 && d.element === 0) flower(p, P(0, 0.191, 0.18), 0.219, 1, c)
 }
 
-export function dragon(d: DNA, materials: Materials) {
+export function dragon(d: DNA, materials: Materials,preview=false) {
   const rng = random(d.seed),
     c = style(d)
-  const { skin, dark, light, belly, accent, gold, ink } = c
-  const wyrm = d.body === 2,
-    wyvern = d.body === 1,
-    bulk = d.size / 100
-  const h = wyrm ? 1.1 : wyvern ? 1.36 : 1.03 + Math.max(0, bulk - 1) * 0.34
-  const hx = wyrm ? -1.25 : wyvern ? -1.51 : -1.102,
-    hy = (wyrm ? 2.996 : wyvern ? 2.33 : 2.145) + 0.143 * rng()
-  const body = new Part(),
-    root = new T.Group()
-  const spine: V[] = wyrm
-    ? [
-        [hx, hy, 0],
-        [-0.896, hy - 0.58, -0.04],
-        [-0.637, 1.615, -0.156],
-        [-0.802, 0.874, 0],
-        [-0.475, 0.516, 0.545],
-        [0.32, 0.427, 0.916],
-        [1.29, 0.382, 0.787],
-        [1.994, 0.355, 0.145],
-        [2.036, 0.488, -0.766],
-        [1.518, 0.77, -1.287],
-        [1.244, 1.203, -1.39],
-        [1.598, 1.619, -1.431],
-        [2.334, 1.863, -1.262],
-        [2.728, 2.163, -1.094],
-      ]
-    : [
-        [hx, hy, 0],
-        [hx + 0.195, hy - 0.413, 0],
-        [wyvern ? -0.838 : -0.692, h + 0.297, 0],
-        [-0.312, h + 0.02, 0.015],
-        [0.211, h - 0.054, 0],
-        [0.875, h - 0.088, -0.046],
-        [1.415, 0.64, -0.044],
-        [1.888, 0.398, 0.232],
-        [2.29, 0.326, 0.723],
-        [2.731, 0.457, 1.123],
-        [2.956, 0.837, 1.227],
-        [2.883, 1.284, 1.166],
-      ]
-  // Vary the pose and proportions within each species.
-  const tailLength = 0.86 + rng() * 0.29,
-    reach = 0.94 + rng() * 0.12
-  for (let i = 0; i < spine.length; i++) {
-    if (i >= (wyrm ? 8 : 6)) spine[i][0] = 1 + (spine[i][0] - 1) * tailLength
-    if (i >= (wyrm ? 10 : 9)) spine[i][1] *= reach
-  }
-  const radii = (
-    wyrm
-      ? [
-          0.324, 0.438, 0.488, 0.557, 0.482, 0.419, 0.351, 0.325, 0.288, 0.254, 0.227, 0.201, 0.16,
-          0.107,
-        ]
-      : [0.35, 0.472, 0.654, 0.809, 0.757, 0.572, 0.391, 0.308, 0.247, 0.195, 0.156, 0.107]
-  ).map((r, i) => r * (1 + (bulk - 1) * (i < 6 ? 0.74 : 0.248)) * (wyvern ? 0.84 : 1))
-  // The second section of the transported frame points down at the torso.
-  body.tube(
-    spine,
-    radii,
-    (u, t) => {
-      const side = sin(u * 2 * PI)
-      const stripe = d.pattern === 1 ? Math.pow(Math.max(0, cos(t * 103 + side * 2.94)), 4) : 0
-      const base = grad([dark, skin, skin, light, belly, belly], (side + 1) * 0.5)
-      const plates = (1 + cos(t * (wyrm ? 176 : 128) + side * 2.38)) * 0.5
-      const fade = Math.min(1, Math.max(0, 0.71 - side) * 2)
-      const paint = mix(
-        base,
-        ink,
-        side > 0.56
-          ? plates ** 4 * 0.185
-          : (stripe * 0.67 + plates ** 3 * (d.pattern === 1 ? 0.62 : 0.16)) * fade,
-      )
-      if (d.pattern === 1) return paint
-      // Elliptical markings in the skin's own parameter space survive tight turns and changes in mass.
-      const phase = t * (wyrm ? 17 : 13) + side * 0.12
-      const offset = phase - Math.floor(phase) - 0.5
-      const height = side + 0.12 + 0.17 * sin(phase * 2.7)
-      const dots = Math.hypot(offset / 0.205, height / 0.216)
-      const specks = Math.hypot((Math.abs(offset) - 0.39) / 0.119, (height - 0.255) / 0.133)
-      if (d.pattern === 0) {
-        if (dots < 1) return mix(paint, Math.floor(phase) % 3 ? light : accent, 0.89 * (1 - dots ** 4))
-        if (specks < 1) return mix(belly, paint, specks ** 2)
-      } else if (d.pattern === 2) {
-        const star = Math.abs(offset) * 1.83 + Math.abs(height)
-        if (star < 0.263) return mix(c.white, paint, Math.min(1, star * 4))
-        if (specks < 1) return mix(accent, paint, specks ** 2)
-      } else {
-        const chevron = Math.max(0, cos(t * 91 + Math.abs(side - 0.1) * 4.18))
-        return mix(paint, gold, chevron ** 6 * 0.92 * fade)
-      }
-      return paint
-    },
-    0.975,
-    [0, 0, 1],
-    'satin',
-    68,
-    (spine.length - 1) * 26,
-  )
-  const path = new T.CatmullRomCurve3(
+  const wyrm=d.body===2,wyvern=d.body===1
+ const body=new Part(),root=new T.Group()
+ const {hx,hy,spine,radii,headSize,socket}=anatomy(d,body,c,preview)
+ const path = new T.CatmullRomCurve3(
     spine.map((a) => new T.Vector3(...a)),
     false,
     'catmullrom',
@@ -799,66 +691,17 @@ export function dragon(d: DNA, materials: Materials) {
     }
   }
   tailTip(body, d, c, spine.at(-1)!)
-  if (!wyrm)
-    for (const s of sides) {
-      for (const rear of wyvern ? [true] : [true, false]) {
-        const x = rear ? (wyvern ? 0.33 : 0.737) : -0.706,
-          z = s * (rear ? 0.493 : 0.519) * bulk
-        const w = (wyvern ? 0.419 : rear ? 0.439 : 0.322) * Math.sqrt(bulk)
-        const knee: V = [x - (rear ? 0.25 : 0.03), h * 0.654, z + s * 0.084],
-          ankle: V = [x + (rear ? 0.156 : 0.037), 0.346, z + s * 0.12]
-        const paw: V = [x - 0.1, 0.19, z + s * 0.126]
-        for (let i = 0; i < 4; i++) {
-          const start: V = [x - 0.28 + i * 0.115, h * 0.94, z + s * w * 0.66]
-          body.blade(
-            start,
-            plus(start, [0.188, 0.29 - i * 0.039, s * 0.087]),
-            0.101,
-            [skin, light, belly],
-            [0, 0, 1],
-            [0, 0.019, s * 0.062],
-            0.5,
-          )
-        }
-        body.oval(
-          [x, h * 0.886, z],
-          [w * 1.087, h * 0.544, w],
-          [dark, skin, light],
-          [0, 0, rear ? -0.343 : 0.1],
-        )
-        body.tube(
-          [[x, h, z], knee, ankle, paw],
-          [w * 0.917, w * 0.887, w * 0.611, 0.246],
-          [skin, skin, dark, ink],
-        )
-        body.oval(paw, [0.35, 0.177, 0.307], dark)
-        for (let j = -1; j <= 1; j++) {
-          const toe: V = plus(paw, [-0.207 + 0.067 * Math.abs(j), -0.043, 0.192 * j])
-          body.oval(toe, [0.223, 0.144, 0.139], [ink, dark, skin])
-          body.tube(
-            [toe, plus(toe, [-0.161, -0.012, 0]), plus(toe, [-0.296, -0.115, 0])],
-            [0.067, 0.083, 0],
-            [gold, belly],
-          )
-        }
-        for (let j = 0; j < 3; j++) {
-          const o: V = [x - 0.137 + j * 0.137, h * 0.896 + (j === 1 ? 0.106 : 0), z + s * w * 0.911]
-          body.oval(o, [0.066, 0.051, 0.058], j === 1 ? accent : belly, [0, 0, 0], 'gloss', 12)
-        }
-      }
-    }
-  const { head, eyes } = face(d, c, materials)
+  const {head,eyes}=face(d,c,materials,preview)
   head.position.set(hx, hy, 0)
-  head.scale.setScalar(wyvern ? 0.889 : wyrm ? 0.927 : 1)
+  head.scale.setScalar(headSize)
   if (d.face === 3) head.scale.multiply(new T.Vector3(1.13, 0.91, 0.966))
   if (d.face === 2) head.scale.multiplyScalar(1.064)
   const wings = sides.map((s) => {
     const g = wing(d, c, s, materials)
-    g.position.set(
-      wyrm ? -0.627 : wyvern ? -0.544 : -0.35,
-      wyrm ? 1.465 : h + 0.443,
-      s * (wyrm ? 0.22 : 0.32) * bulk,
-    )
+    g.position.set(socket[0],socket[1],s*socket[2])
+    g.scale.y*=d.build===0?.74:d.build===1?.883:1.09
+    g.scale.z*=d.build===1?1.12:1
+    g.scale.x*=d.build===0?.88:d.build===1?.918:.95
     return g
   })
   root.add(body.finish(materials), head, ...wings)
@@ -874,9 +717,10 @@ export function dragon(d: DNA, materials: Materials) {
     eyes.scale.y = 1 - 0.949 * closed
     wings.forEach((g, i) => {
       g.rotation.x = sides[i] * b * 0.034
-      g.rotation.z = 0.033 * b
+      g.rotation.z = (d.build===1?.033:d.build===0?-.084:.049)+0.033 * b
     })
   }
   pose(0)
   return { root, pose, c }
 }
+

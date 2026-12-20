@@ -1,3 +1,4 @@
+import { scaledHide } from './hide.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -16,7 +17,7 @@ export function finishes() {
   const make = (roughness: number, metalness = 0) =>
     new T.MeshStandardMaterial({ vertexColors: true, roughness, metalness, side: T.DoubleSide })
   return {
-    stone: make(1),
+    stone: make(1),hide:scaledHide(),
     satin: make(0.59),
     gloss: make(0.22),
     gold: make(0.34, 0.34),
@@ -156,3 +157,4 @@ export function dispose(group: T.Object3D) {
   })
   group.removeFromParent()
 }
+

@@ -236,7 +236,7 @@ export function studio(host: HTMLElement) {
   lighting(scene)
   small.setSize(320, 232)
   function thumb(d: DNA) {
-    const model = dragon(d, mat)
+    const model = dragon(d, mat,true)
     scene.add(model.root)
     frame(lens, model.root, 320 / 232, false)
     small.render(scene, lens)
@@ -265,3 +265,4 @@ export function studio(host: HTMLElement) {
     },
   }
 }
+

@@ -45,7 +45,7 @@ const key = (d: DNA) => JSON.stringify(d, Object.keys(d).sort())
 const fresh = () => generate(Math.floor(Math.random() * 1e6))
 let saved: DNA[] = []
 try {
-  saved = JSON.parse(localStorage.getItem(storage) || '[]').filter(valid)
+  saved = JSON.parse(localStorage.getItem(storage) || '[]').map((v:DNA)=>({...v,build:v?.build??2})).filter(valid)
 } catch {
   notify('Could not load saved dragons.')
 }
@@ -58,7 +58,7 @@ const secondRow: DNA[] = [
   [34195, 1, 1, 0, 1, 1, 4, 1, 18],
 ].map(([seed, body, element, face, crown, wings, tail, pattern, hue]) => ({
   ...generate(seed),
-  body,
+  build:seed%3,body,
   element,
   face,
   crown,
@@ -103,7 +103,7 @@ function icons() {
     },
   })
 }
-const menus = ['face', 'crown', 'wings', 'tail', 'pattern'] as const
+const menus = ['build','face', 'crown', 'wings', 'tail', 'pattern'] as const
 const sliders = { size: 'Body mass', horns: 'Crown size', span: 'Wingspan', hue: 'Hue shift' }
 const ranges = Object.keys(sliders) as (keyof typeof sliders)[]
 el('fields').innerHTML =
@@ -336,3 +336,4 @@ function shuffle() {
 }
 choose(original)
 gallery('lineup', batch)
+
