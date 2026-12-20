@@ -160,8 +160,8 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
     lower,
     shade,
   ]
-  // The inherited bill keeps the hatchling's smooth finish on both mandibles.
-  const finish = raptor ? 'satin' : 'armor'
+  // Both mandibles share the same unscaled keratin finish.
+  const finish = raptor ? 'bill' : 'armor'
   const coal = new Color(0xff4b08)
   const hot = skin.clone().lerp(c.gold, 0.63)
   for (const s of [-1, 1]) {
@@ -383,7 +383,7 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
     }
   const { x, w, lip, h } = profile(raptor ? 0.77 : broad ? 0.833 : 0.846)
   const pore: V = [x, lip + 0.563 * h * depth, 0.804 * w]
-  return { shell, pore }
+  return { shell, pore, stride: section.length }
 }
 
 // Drape paired rows of shields down the slope of the bridge. Sample the

@@ -59,7 +59,7 @@ test('each body supports all inherited faces with mixed elements, sizes and muta
       if (body === 7 && face === 0) assert.equal(jaw, undefined)
       else {
         assert.ok(jaw)
-        assert.equal(jaw.children[0].material, face === 1 ? m.satin : m.faceArmor)
+        assert.equal(jaw.children[0].material, face === 1 ? m.bill : m.faceArmor)
       }
       pose(1.24)
       root.traverse((o) => {
