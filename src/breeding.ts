@@ -1,8 +1,21 @@
-import { random, type DNA } from './dna.ts'
+import {
+  mutations,
+  mutationChance,
+  mutationLevel,
+  inheritanceChance,
+  level,
+  random,
+  type DNA,
+} from './dna.ts'
 export const genes = ['body', 'build', 'face', 'crown', 'wings', 'tail', 'pattern'] as const
 export type Gene = (typeof genes)[number]
 export type Source = 'A' | 'B'
-export type Cross = { child: DNA; from: Record<Gene, Source>; echoFrom: Source }
+export type Cross = {
+  child: DNA
+  from: Record<Gene, Source>
+  echoFrom: Source
+  mutationFrom?: Source | 'new'
+}
 
 // Each pass groups a few compatible features while the next sibling reverses
 // their parents. Every child gets a silhouette trait from both sides.
@@ -50,5 +63,20 @@ export function combine(a: DNA, b: DNA, element: number, sibling: number): Cross
     hue: blend('hue', from.pattern),
   }
   for (const k of genes) child[k] = parents[from[k]][k]
-  return { child, from, echoFrom }
+  // A mutation is a separate rare trait. Do not implicitly pass A's via the spread.
+  delete child.mutation
+  const result: Cross = { child, from, echoFrom }
+  if (level(child) >= mutationLevel) {
+    const donors = (['A', 'B'] as const).filter((side) => parents[side].mutation)
+    if (donors.length && rng() < inheritanceChance) {
+      const donor = donors[Math.floor(rng() * donors.length)]
+      child.mutation = parents[donor].mutation
+      result.mutationFrom = donor
+    } else if (rng() < mutationChance) {
+      const novel = mutations.filter((m) => m !== a.mutation && m !== b.mutation)
+      child.mutation = novel[Math.floor(rng() * novel.length)]
+      result.mutationFrom = 'new'
+    }
+  }
+  return result
 }

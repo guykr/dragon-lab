@@ -1,14 +1,33 @@
 export const traits = {
   build: ['Titan', 'Prowler', 'Regal'],
-  body: ['Drake', 'Wyvern', 'Wyrm'],
+  body: [
+    'Drake',
+    'Wyvern',
+    'Wyrm',
+    'Ironback',
+    'Starcoil',
+    'Prismantis',
+    'Sunmane',
+    'Leviathan',
+    'Caldera',
+    'Elderwood',
+  ],
   element: ['Bloom', 'Ember', 'Frost', 'Storm', 'Tide'],
   face: ['Classic', 'Griffin', 'Lynx', 'Eastern'],
   crown: ['Antlers', 'Ram', 'Diadem', 'Axolotl', 'Scimitar', 'Bunny'],
-  wings: ['Feather', 'Bat', 'Moth', 'Koi', 'Leaf', 'None'],
-  tail: ['Plume', 'Flame', 'Fluke', 'Crystal', 'Thorns', 'Ribbon'],
+  wings: ['Feather', 'Bat', 'Moth', 'Koi', 'Leaf', 'None', 'Lacewing'],
+  tail: ['Plume', 'Flame', 'Fluke', 'Crystal', 'Thorns', 'Ribbon', 'Hammer'],
   pattern: ['Dapple', 'Tiger', 'Constellation', 'Pearl'],
 } as const
+export const mutations = ['Twin tails', 'Solar halo', 'Seraph wings'] as const
+export const mutationLevel = 4
+export const mutationChance = 0.08
+export const inheritanceChance = 0.35
+export const level = (d: DNA) => (d.generation ?? 0) + 1
+// Fast juvenile growth tapers so even old bloodlines stay on the plinth.
+export const growth = (d: DNA) => 1 + 0.85 * (1 - Math.pow(level(d), -0.46))
 export interface DNA {
+  mutation?: (typeof mutations)[number]
   build: number
   generation?: number
   echo?: number
@@ -32,15 +51,15 @@ export const random = (seed: number) => () => {
 export function generate(seed: number): DNA {
   const rand = random(seed),
     pick = (n: number) => Math.floor(rand() * n)
-  const body = pick(3)
+  const body = pick(traits.body.length)
   return {
     face: pick(4),
     seed,
     body,
     element: pick(5),
     crown: pick(6),
-    wings: pick(body === 1 ? 5 : 6),
-    tail: pick(6),
+    wings: pick(body === 1 ? 5 : traits.wings.length),
+    tail: pick(traits.tail.length),
     pattern: pick(4),
     span: 80 + pick(46),
     horns: 74 + pick(60),
@@ -52,6 +71,7 @@ export function generate(seed: number): DNA {
 export function valid(d: DNA) {
   return (
     !!d &&
+    (d.mutation === undefined || (level(d) >= mutationLevel && mutations.includes(d.mutation))) &&
     (d.echo === undefined || (Number.isInteger(d.echo) && !!traits.element[d.echo])) &&
     (d.generation === undefined || (Number.isSafeInteger(d.generation) && d.generation >= 0)) &&
     Number.isInteger(d.seed) &&
@@ -87,6 +107,30 @@ export const starters: DNA[] = [
   size,
   hue,
 }))
+export const specimens: DNA[] = [
+  // build, face, element, crown, wings, tail, pattern, hue, mass, span, horns
+  [0, 0, 2, 1, 5, 6, 1, 15, 119, 80, 82],
+  [2, 3, 3, 0, 5, 3, 2, -18, 84, 96, 98],
+  [1, 1, 4, 5, 6, 5, 3, -27, 88, 118, 65],
+  [0, 2, 1, 4, 5, 0, 1, 22, 110, 95, 74],
+  [2, 0, 4, 3, 5, 2, 2, 18, 121, 100, 84],
+  [0, 0, 1, 4, 5, 1, 1, -8, 108, 92, 85],
+  [0, 3, 0, 0, 5, 4, 0, -30, 104, 89, 88],
+].map(([build, face, element, crown, wings, tail, pattern, hue, size, span, horns], i) => ({
+  seed: 56021 + i * 8021,
+  body: i + 3,
+  build,
+  face,
+  element,
+  crown,
+  wings,
+  tail,
+  pattern,
+  hue,
+  size,
+  span,
+  horns,
+}))
 const prefixes = [
   'Briar Fern Thistle Clover Moss Willow Sage',
   'Cinder Ash Pyre Flint Blaze Flare Soot',
@@ -112,6 +156,7 @@ const endings = [
   'light',
 ]
 export function name(d: DNA) {
+  if (specimens[d.body - 3]?.seed === d.seed) return traits.body[d.body]
   const n = d.seed ^ 21348
   return (
     prefixes[d.element].split(' ')[n % 7] + endings[(Math.floor(n / 7) + 2 + d.tail) % endings.length]
