@@ -148,7 +148,7 @@ function eyeFrame(d: DNA) {
   const age = maturity(d),
     brow = d.face === 1 ? 0.102 : d.face === 2 ? -0.019 : 0.012
   const adult = jawGrowth(d)
-  const young = d.body >= 10 ? (1 - age) ** 2 : 0
+  const young = (d.body >= 10 ? 1 : 0.71) * (1 - age) ** 2
   const width =
       0.269 +
       young * (d.face === 1 ? 0.014 : 0.009) -

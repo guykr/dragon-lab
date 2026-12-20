@@ -39,7 +39,7 @@ function tuftCenter(a: T.Vector3, step: number, out: T.Vector3) {
 // Grow locks directly on the sculpted skin. Each tapered lock has a raised
 // midrib, a directional sweep and a darker root. Batch all locks in one mesh.
 export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T.BufferGeometry) {
-  if (d.body !== 10 && d.body !== 12) return
+  if (d.body !== 10 && d.body !== 12 && d.body !== 6) return
   const mesh = brush ?? p.batches.get('hide')![0]
   const { position, normal, color } = mesh.attributes
   const jitter = random(d.seed + 3571),
@@ -81,7 +81,9 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
         : smooth(a.y, 0.169, 0.311) * (1 - smooth(a.x, 1.75, 2.31))
     if (face && jawGrowth(d) && a.x < -0.94 + 1.09 * jawGrowth(d) - 0.14 * rng()) continue
     const density = brush ? 0.73 : face ? (feather ? 0.245 : 0.293) : feather ? 0.176 : 0.18
-    if (rng() > density * (preview ? 2.79 : 1) * clearance) continue
+    const coverage =
+      d.body === 6 ? 0.14 : d.body === 10 && d.element === 1 ? 1 - age * (brush ? 0.91 : 0.998) : 1
+    if (rng() > coverage * density * (preview ? 2.79 : 1) * clearance) continue
     const col = new T.Color().fromBufferAttribute(color as T.BufferAttribute, i)
     const brow = face ? smooth(a.y, 0.039, 0.43) * smooth(orbit, 0.264, 0.45) : 0
     const shag =
@@ -307,12 +309,12 @@ export function headTraits(p: Part, d: DNA, c: Style) {
         p.blade(
           at(0.47 - layer * 0.23, 0.49),
           at(0.94 - layer * 0.38, r),
-          0.264,
+          0.179,
           [ink, dark, layer === 2 ? belly : skin, layer === 2 ? light : gold],
           [1, 0, 0],
           [-0.19, 0, 0],
           0.64,
-          'pelt',
+          'plume',
         )
       }
   }
@@ -463,7 +465,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
         p.blade(pole, tip, 0.23, [dark, skin, light], Q(-0.6, 0, 1), Q(0.05, 0.02, 0.114), 0.37)
       }
     }
-    if (level(d) >= 4 && d.body < 10) {
+    if (level(d) >= 4 && (d.body === 2 || d.body === 7)) {
       for (let j = 0; j < Math.min(6, level(d) - 2); j++) {
         const o = Q(-0.06, 0.06 - j * 0.073, 0.73)
         const end = Q(1.125 - 0.106 * j, -0.28 - j * 0.213, 1.41 - j * 0.051)
@@ -481,7 +483,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
     }
     // Each early level adds a pair of swept crown branches; later tiers
     // lengthen them, cap the tips and grow matching dorsal scales.
-    if (d.body >= 10 && d.crown === 4 && jawGrowth(d) > 0.35) continue
+    if (d.crown !== 5 && d.crown !== 2) continue
     for (let j = 0; j < Math.min(3, level(d) - 1); j++) {
       const end = Q(0.98 + 0.19 * j, 0.55 + 0.16 * j + 0.29 * Math.log(level(d)), 1.3 - j * 0.156)
       p.tube(
@@ -859,19 +861,19 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
   for (let i = 1; i < Math.min(spine.length - 1, level(d)); i++)
     for (const s of sides) {
       const r = radii[i],
-        a = plus(spine[i], [0, r * 0.54, s * r * 0.59])
+        a = plus(spine[i], [0, r * 0.7, s * r * 0.5])
       body.blade(
         a,
-        plus(a, [0.529, 0.19 + 0.071 * Math.log(level(d)), s * 0.395]),
+        plus(a, [0.39, 0.14 + 0.068 * Math.log(level(d)), s * 0.28]),
         0.191,
-        [ink, gold, light],
+        [ink, skin, light],
         [0, 1, s],
         zero,
         0.66,
-        'gold',
+        'armor',
       )
     }
-  if (level(d) >= 5) {
+  if (level(d) >= 5 && d.body < 10 && d.tail !== 6) {
     const n = Math.min(level(d) - 3, 6)
     for (let j = 0; j < n; j++) {
       const a = plus(tail, [0.026, 0.09, j * 0.018])

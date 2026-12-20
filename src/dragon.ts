@@ -6,6 +6,7 @@ import { matureSnout, bill, muzzle, sweptHorn } from './face.ts'
 import { coat, headTraits, features, lacewings } from './species.ts'
 import { elemental, mantle, infuseWing } from './elements.ts'
 import { anatomy, skull } from './anatomy.ts'
+import { adultPlan } from './development.ts'
 import * as T from 'three'
 import { Part, grad, plus, times, lerp, type V, type Materials, type Tint } from './mesh.ts'
 import { growth, level, maturity, random, swatches, type DNA } from './dna.ts'
@@ -36,6 +37,24 @@ function style(d: DNA) {
     }
     if (d.body === 12 && d.element === 1) skin.lerp(hex('985326'), 0.49)
     iris.offsetHSL(d.element === 4 ? 0 : -0.019, 0.035, -0.055)
+  }
+  const mature = maturity(d)
+  // Shift the pigments with age while preserving inherited hue and echo.
+  if (mature) {
+    const tones =
+      d.body === 10 && d.element === 1
+        ? ['451717', '9d3623', 'cf6842', 'd2804a', 'ff7426', 'ff790d', '241319']
+        : d.body === 12 && d.element === 3
+          ? ['291c41', '664180', 'aa78d7', 'e1c4ff', 'a367fb', 'c457ff', '190e24']
+          : d.body === 11 && d.element === 4
+            ? ['103754', '2676a1', '75bfda', 'b1c4be', '5cedff', '3fccff', '081829']
+            : undefined
+    if (tones)
+      [dark, skin, light, belly, accent, iris, ink].forEach((color, i) =>
+        color.lerp(hex(tones[i]).offsetHSL(d.hue / 360, 0, 0), mature),
+      )
+    else
+      [dark, skin, light, belly].forEach((color) => color.offsetHSL(0, -0.09 * mature, -0.035 * mature))
   }
   if (d.echo !== undefined && d.echo !== d.element) {
     const echo = swatches[d.echo]
@@ -72,7 +91,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
     blink = new Part(),
     rng = random(d.seed + 29)
   const age = maturity(d),
-    soft = d.body >= 10 && age < 0.39
+    soft = age < 0.39
   const long = d.face === 3,
     beak = d.face === 1,
     cat = d.face === 2,
@@ -311,7 +330,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         )
     }
   }
-  if (!soft && d.body !== 5 && d.body < 10) {
+  if (!soft && (d.body === 2 || d.body === 4 || d.body === 9)) {
     mantle(h, d, c)
     // Forehead gem and layered crest
     for (let j = 0; j < 3; j++)
@@ -379,62 +398,102 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
     arm = W(0.245, 0.782, 0.58),
     wrist = W(0.466, 1.22, 0.843)
   const span = 0.9 + random(d.seed + 158)() * 0.31
-  function membrane(start: V, end: V, pole: V, shade: T.Color, scallop = 0.153) {
-    const pos = [],
-      uv = [],
-      idx = []
-    for (let j = 0; j <= 12; j++) {
-      const t = j / 12,
-        rim = lerp(lerp(start, end, t), pole, sin(t * PI) * scallop)
-      for (let k = 0; k <= 10; k++) {
-        const a = k / 10,
-          point = lerp(pole, rim, a)
-        point[2] += s * sin(PI * t) * sin(PI * a) * 0.115
-        pos.push(...point)
-        uv.push(t, a)
-        const i = j * 11 + k
-        if (j * k) idx.push(i - 12, i - 1, i, i - 12, i, i - 11)
-      }
-    }
-    p.surface(
-      pos,
-      uv,
-      idx,
-      (u, v) => {
-        const vein = Math.pow(Math.abs(Math.cos(PI * (u * 3 + v * 0.4))), 14)
-        const rim = Math.pow(1 - Math.sin(PI * u), 4)
-        return grad([dark, shade, shade, accent, belly], v ** 1.3).multiplyScalar(
-          1 - 0.26 * vein - 0.41 * rim,
-        )
-      },
-      'web',
-    )
-  }
   if (level(d) === 1 && d.body >= 10 && d.wings === 1) hatchlingWing(p, d, c, s)
   else if (d.wings === 6) lacewings(p, c, s)
   else if (d.wings === 1) {
-    const tip = W(1.986, 1.924 * span, 1.69)
+    // The fingers and the membranes share a curved seam. The unsupported
+    // edge recedes toward the wrist between each pair of tips.
+    const age = maturity(d)
+    const arch = W(0.18, (1.45 + (d.body === 11 ? 0.44 : 0.78) * age) * span, 1.32)
     const ribs = [
-      tip,
-      W(2.181, 1.016, 1.735),
-      W(1.961, 0.288, 1.482),
-      W(1.394, -0.11, 0.996),
-      W(0.84, -0.23, 0.538),
+      W(2.08, 1.82, 2.99),
+      W(2.53, 0.47, 2.74),
+      W(2.36, -0.18, 2.05),
+      W(1.69, -0.24, 1.19),
+      W(0.98, -0.18, 0.56),
       base,
     ]
-    // Use the same curving leading edge on the arm and first panel.
-    const knuckle = W(1.183, 1.671 * span, 1.284)
-    membrane(wrist, tip, knuckle, dark, -0.18)
-    edgeTips.push(...ribs.slice(0, 4))
-    for (let j = 1; j < ribs.length; j++) {
-      membrane(ribs[j - 1], ribs[j], wrist, j % 2 ? skin : mix(skin, light, 0.24))
-      p.tube([wrist, lerp(wrist, ribs[j], 0.8), ribs[j]], [0.071, 0.031, 0], [ink, dark, belly])
+    const ray = (finger: number, t: number) => {
+      const q = lerp(arch, ribs[finger], t)
+      const bend = sin(PI * t)
+      return finger === 5
+        ? plus(q, W(-0.146 * bend, 0.037 * bend, 0.147 * bend))
+        : plus(q, W(0.14 * bend, (0.42 - 0.069 * finger) * bend, 0.154 * bend))
     }
-    p.tube([base, arm, wrist, knuckle, tip], [0.21, 0.15, 0.118, 0.087, 0], [skin, dark, ink, gold])
+    for (let j = 0; j < ribs.length; j++) {
+      const path = Array.from({ length: 17 }, (_, i) => ray(j, i / 16))
+      const thick = j === 5 ? 0.194 : j === 0 ? 0.108 : 0.069
+      p.tube(
+        path,
+        path.map((_, i) => thick * (j === 5 ? 0.69 + i / 42 : 1.1 - i / 15)),
+        [dark, skin, dark, ink],
+        1,
+        N,
+        'armor',
+        10,
+        24,
+      )
+      if (!j) {
+        // Small hooks along the metacarpal, continuous with the leading edge.
+        for (let k = 2; k < 14; k += 3) {
+          const start = path[k]
+          const len = (0.06 + 0.079 * age) * (1 - 0.039 * k)
+          p.tube(
+            [start, plus(start, W(0.036, len, 0.028)), plus(start, W(0.105, len * 1.8, 0.064))],
+            [0.075, 0.039, 0.001],
+            [skin, dark, light],
+            1,
+            N,
+            'satin',
+            7,
+            6,
+          )
+        }
+        continue
+      }
+      const pos = [],
+        uv = [],
+        idx = []
+      for (let i = 0; i <= 18; i++) {
+        const u = i / 18,
+          arching = sin(PI * u)
+        for (let k = 0; k <= 18; k++) {
+          const v = k / 18,
+            t = v * (1 - (j === 1 ? 0.094 : 0.18) * arching * v ** 3)
+          const point = lerp(ray(j - 1, t), ray(j, t), u)
+          point[2] += s * 0.105 * arching * sin(PI * t)
+          pos.push(...point)
+          uv.push(u, v)
+          const at = i * 19 + k
+          if (i * k) idx.push(at - 20, at - 1, at, at - 20, at, at - 19)
+        }
+      }
+      p.surface(
+        pos,
+        uv,
+        idx,
+        (u, v) => {
+          const vein = cos(PI * (u * 5 + 0.56 * v)) ** 18
+          const thin = sin(PI * u) ** 0.53
+          return grad([dark, skin, light, mix(skin, accent, 0.32)], v).multiplyScalar(
+            0.48 + thin * 0.68 - 0.083 * vein,
+          )
+        },
+        'web',
+      )
+    }
     p.tube(
-      [wrist, W(0.455, 1.525, 0.932), W(0.61, 1.699, 1.077)],
-      [0.102, 0.071, 0],
-      [ink, gold, belly],
+      [
+        lerp(base, arch, 0.85),
+        arch,
+        plus(arch, W(-0.16, 0.12, 0.146)),
+        plus(arch, W(-0.334, 0.07, 0.22)),
+      ],
+      [0.137, 0.122, 0.075, 0],
+      [skin, ink, dark, belly],
+      1,
+      N,
+      'satin',
     )
   } else if (d.wings === 2) {
     for (const upper of [false, true]) {
@@ -630,42 +689,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
       )
     }
   }
-  if (level(d) >= 3 || d.body < 10) infuseWing(p, d, c, s, wrist, edgeTips)
-  if (level(d) >= 3 && edgeTips.length) {
-    // The wrist sprouts a hooked spur, a fan of coverts and finally
-    // long outer flight feathers. Everything follows the wing beat.
-    const spurLength = Math.log2(level(d) / 2)
-    const hook = plus(wrist, W(0.27, 0.32 + 0.3 * spurLength, 0.29))
-    p.tube(
-      [arm, wrist, plus(wrist, W(0.017, 0.31, 0.16)), hook],
-      [0.117, 0.178, 0.125, 0],
-      [dark, gold, belly, gold],
-      1,
-      N,
-      'gold',
-    )
-    p.oval(plus(wrist, W(-0.047, 0.033, 0.169)), [0.111, 0.148, 0.09], accent, [0, 0, -0.29], 'gloss')
-    for (let i = 0; i < Math.min(10, level(d)); i++) {
-      const a = lerp(arm, base, i / 10)
-      const b = plus(a, W(0.679 + 0.14 * spurLength, 0.581 - i * 0.1, 0.742))
-      p.blade(a, b, 0.125, [ink, skin, light, gold], N, W(-0.09, 0, 0.21), 0.53, 'gold')
-    }
-    if (level(d) >= 6) {
-      const tip = edgeTips[0]
-      for (let j = 0; j < 3; j++) {
-        const end = plus(tip, W(0.62 - j * 0.32, 0.92 - 0.25 * j, 0.29 - 0.06 * j))
-        p.blade(
-          lerp(wrist, tip, 0.43 - j * 0.143),
-          end,
-          0.145,
-          [ink, skin, accent, gold, belly],
-          N,
-          W(0.06, -0.18, 0.14),
-          0.56,
-        )
-      }
-    }
-  }
+  if (d.wings !== 0 && (level(d) >= 3 || d.body < 10)) infuseWing(p, d, c, s, wrist, edgeTips)
   const g = p.finish(materials)
   const k = (d.span / 100) * (d.body === 1 ? 1.13 : d.body === 2 ? 0.77 : 1)
   g.scale.setScalar(
@@ -681,9 +705,23 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
   const { dark, skin, light, belly, accent, gold, ink } = c
   const P = (x: number, y: number, z: number): V => plus(o, [x, y, z])
   if (d.body >= 10) {
-    if (level(d) === 1 && d.tail === 2) return flukes(p, c, o)
+    if (d.tail === 2) return flukes(p, c, o)
     if (d.tail === 0) {
       if (d.body === 10) {
+        if (d.element === 1 && maturity(d) > 0.6) {
+          for (let i = -2; i <= 2; i++)
+            p.blade(
+              P(-0.26, -0.21, -0.14),
+              P(0.36 - 0.11 * Math.abs(i), 0.58 - 0.14 * Math.abs(i), 0.183 * i),
+              0.114,
+              [ink, skin, accent],
+              [0, 0, 1],
+              [-0.08, 0.064, 0.082],
+              0.54,
+              'armor',
+            )
+          return
+        }
         if (level(d) === 1) {
           p.tube(
             [
@@ -748,25 +786,25 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
         }
         return
       }
-      for (let i = 0; i < 62; i++) {
-        const a = i * 2.4,
-          r = Math.sqrt(i / 62)
-        p.blade(
-          P(-0.29, -0.32, 0),
-          P(
-            0.74 + 0.48 * r * cos(a) + 0.19 * tailRng(),
-            0.28 - 0.46 * r + 0.22 * tailRng(),
-            0.45 * r * sin(a),
-          ),
-          0.095,
-          [dark, skin, light, belly],
-          [0, 0, 1],
-          [0.097, -0.048, 0.19 * r * sin(a)],
-          0.35,
-          'plume',
-        )
+      if (d.body === 12) {
+        const growth = maturity(d)
+        for (let i = 0; i < 54; i++) {
+          const a = i * 2.4,
+            r = Math.sqrt(i / 54),
+            lift = 0.27 * (1 - r) + tailRng() * 0.11
+          p.blade(
+            P(0.79 * growth, 0.073, -0.071),
+            P(-0.43 - 2.36 * growth + 0.54 * r * cos(a), lift + 0.35 * r * cos(a), 0.68 * r * sin(a)),
+            0.171,
+            [ink, dark, skin, i % 4 ? light : accent],
+            [0, 0.4, 1],
+            [0, -0.064 + 0.19 * r * cos(a), 0.37 * r * sin(a)],
+            0.39,
+            'plume',
+          )
+        }
+        return
       }
-      return
     }
   }
   p.oval(o, [0.151, 0.135, 0.148], gold, [0, 0, 0], 'gold')
@@ -834,6 +872,7 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
 export function dragon(d: DNA, materials: Materials, preview = false) {
   const c = style(d)
   const age = maturity(d)
+  const plan = adultPlan(d)
   const wyvern = d.body === 1
   const body = new Part(),
     root = new T.Group()
@@ -903,11 +942,31 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
       }
     }
     g.scale.multiply(
-      new T.Vector3(1 + age * 0.41, 1 + age * (d.body === 12 ? 0.123 : 0.46), 1 + age * 0.62),
+      new T.Vector3(
+        1 + age * (d.body === 11 ? -0.21 : 0.31),
+        1 + age * (d.body === 12 ? 0.46 : d.body === 11 ? 0.05 : 0.4),
+        1 + age * (plan.spread - 1),
+      ),
     )
+    if (d.wings === 1) g.rotation.y = -s * age * (d.body === 11 ? -0.14 : 0.65)
+    if (d.body === 12) {
+      g.position.x += 0.59 * age
+      g.rotation.y = s * 0.252 * age
+      g.scale.x *= 1 + age * 0.24
+    }
+    if (d.body === 11) {
+      g.position.x += 0.19 * age
+      g.scale.z *= 1 - 0.33 * age
+      g.scale.x *= 1 - 0.26 * age
+    }
     return g
   })
-  if (!age && d.body === 11) {
+  if (age > 0) {
+    const hide = body.batches.get('hide')!
+    const skin = hide.shift()!
+    if (!hide.length) body.batches.delete('hide')
+    body.batches.set('armor', [skin, ...(body.batches.get('armor') ?? [])])
+  } else if (d.body === 11) {
     body.batches.set('pearl', body.batches.get('hide')!)
     body.batches.delete('hide')
   }
@@ -922,7 +981,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     head.rotation.set(
       mood.roll + 0.032 * sin(t * 0.86),
       (d.body >= 10
-        ? 0.373 - 0.023 * age - 0.149 * (1 - age) ** 3
+        ? 0.373 + (d.body === 10 ? -0.04 : d.body === 12 ? -0.14 : -0.02) * age - 0.149 * (1 - age) ** 3
         : wyvern
           ? 0.262
           : 0.4 - age * 0.181) +
@@ -932,11 +991,12 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
         (d.body >= 10 ? 0.086 * (1 - age) ** 3 : 0) +
         0.021 * b -
         0.033 +
-        age * (d.body === 12 ? 0.159 : d.body === 10 ? 0.227 : d.body === 11 ? 0.063 : 0.112),
+        age * (d.body === 12 ? 0.159 : d.body === 10 ? 0.271 : d.body === 11 ? 0.122 : 0.112),
     )
     wings.forEach((g, i) => {
       g.rotation.x = sides[i] * b * 0.034
-      g.rotation.z = (d.build === 1 ? 0.033 : d.build === 0 ? -0.084 : 0.049) + 0.033 * b - age * 0.092
+      g.rotation.z =
+        (d.build === 1 ? 0.033 : d.build === 0 ? -0.084 : 0.049) + 0.033 * b + age * plan.wingLift
     })
   }
   pose(0)

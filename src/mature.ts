@@ -62,14 +62,21 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
     const lip = -0.237 - 0.084 * t - 0.058 * sin(PI * t) + 0.035 * sin(2 * PI * t + 0.46) + age * curl
     const open = smooth(t, 0.105, 0.88)
     const gap =
-      (raptor ? 0.019 : fire ? 0.105 : broad ? 0.079 : sea ? 0.024 : 0.074) * open * (0.61 + 0.39 * age)
+      (raptor ? 0.019 : fire ? 0.141 : broad ? 0.079 : sea ? 0.024 : 0.074) * open * (0.61 + 0.39 * age)
     const h =
       (1.076 -
         0.208 * (1 - smooth(t, 0, 0.448)) -
         0.684 * t +
         0.016 * sin(PI * t) +
         0.048 * smooth(t, 0.71, 0.89) +
-        age * (raptor ? 0.103 * flare + 0.16 * hook : broad ? -0.083 * sin(t * PI) : -0.034 * flare)) *
+        age *
+          (raptor
+            ? 0.087 * flare + 0.145 * hook
+            : broad
+              ? 0.038 * sin(t * PI)
+              : sea
+                ? 0.066 * flare
+                : -0.034 * flare)) *
       taper
     return {
       x: -0.235 - span * t + (raptor ? 0.072 * age * hook ** 2 : 0),
@@ -341,7 +348,7 @@ export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: bo
       plate(
         at,
         plus(at, Q(len, len * ((bird ? 0.81 : 0.72) - 0.24 * t), (sea ? 0.19 : 0.241) * a)),
-        (0.092 + 0.045 * t) * a,
+        (0.076 + 0.044 * t) * a,
         N,
         Q(-0.041, (sea ? 0.069 : 0.091) * a, 0.112 * a),
         arch,
@@ -349,7 +356,7 @@ export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: bo
       // Free the inner end of the brow but keep the temple planted.
       flex(arch.batches.get('armor')!.at(-1)!, (_, x) => {
         const lift = 1 - smooth(x, -0.86, 0.1)
-        return [0.026 * lift, 0.103 * lift, 0.021 * s * lift]
+        return [0.026 * lift, 0.066 * lift, 0.021 * s * lift]
       })
     }
     // Zygomatic ridge following the lower corner of the eye.

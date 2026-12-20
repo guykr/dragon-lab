@@ -306,7 +306,9 @@ export function elemental(
   // Clear the tall adult horns and move the charge toward the nape.
   const nape = d.body >= 10 ? maturity(d) * scale : 0
   const crown: V = [hx + 0.21 + 0.997 * nape, hy + 0.736 * scale, 0]
-  if (element === 1) {
+  if (d.body >= 10) {
+    if (element === 1) point([hx - 0.96 * scale, hy - 0.46 * scale, 0.28 * scale], 0.37, hot, 0.49)
+  } else if (element === 1) {
     flame(crown, 1.061 * scale, 0.184)
   } else if (element === 3) {
     const top: V = plus(crown, [0.215, 1.362, 0])
@@ -321,7 +323,8 @@ export function elemental(
     point(top, 1.31, c.iris)
   }
   if (d.tail === 6) point(plus(tail, [0.24, 0.63, 0]), 1.19, c.light, 0.59)
-  else if (tailElement === 1) flame(tail, 1.343, 0.22)
+  else if (d.body >= 10 && tailElement === 3) point(tail, 0.48, c.iris, 0.57)
+  else if (tailElement === 1) flame(tail, d.body === 10 ? 0.56 : 1.343, 0.22)
   else if (tailElement === 0) {
     for (const sign of [-1, 1]) {
       const end = plus(tail, [sign * 0.482, 0.516, 0.153])
@@ -352,7 +355,7 @@ export function elemental(
   } else if (tailElement === 3) {
     bolt(plus(tail, [-0.623, 0.443, 0]), plus(tail, [0.018, 1.39, 0]), 8)
     bolt(plus(tail, [0.018, 1.39, 0]), plus(tail, [0.586, 0.44, 0]), 7)
-  } else if (tailElement === 4) {
+  } else if (tailElement === 4 && d.body !== 11) {
     // Twin floating streamers roll away from the tail in opposite directions.
     for (const s of [-1, 1]) {
       const b = plus(tail, [0.22 * s, 0.24, 0])
@@ -376,7 +379,7 @@ export function elemental(
     if (d.body === 2 && i >= 8 && i < 11) continue
     const a = spine[i],
       r = radii[i],
-      k = Math.min(1, r * 2.61)
+      k = Math.min(1, r * 2.61) * (d.body >= 10 ? 0.6 : 1)
     const o = plus(a, [0, 0.742 * r, 0])
     const b = plus(o, [0.38 * k, (0.682 + rand() * 0.41) * k, 0])
     if (element === 0) {
@@ -398,7 +401,7 @@ export function elemental(
         blossom(p, f, 0.231 * k, 1, c)
       }
     } else if (element === 1) {
-      if (i % 2 === 0) flame(o, 0.875 * k, 0.107 * k)
+      if (i % 2 === 0 && d.body !== 10) flame(o, 0.875 * k, 0.107 * k)
       p.tube(
         [o, lerp(o, b, 0.479), b],
         [0.151 * k, 0.163 * k, 0],
@@ -426,7 +429,8 @@ export function elemental(
       }
     } else if (element === 3) {
       p.blade(o, b, k * 0.148, [c.ink, c.skin, c.iris], [0, 0, 1], [0, 0.095, 0], 0.72, 'facet')
-      if (i > 6 && i % 2 === 1) bolt(b, plus(spine[i - 1], [0.243, radii[i - 1] + 0.22, 0]), 6)
+      if (i > 6 && i % 2 === 1 && d.body !== 12)
+        bolt(b, plus(spine[i - 1], [0.243, radii[i - 1] + 0.22, 0]), 6)
     } else {
       p.blade(o, b, 0.256 * k, [c.dark, c.skin, aqua, c.accent], [0, 0, 1], [0.127, 0.036, 0], 0.22)
       if (i > 4) {

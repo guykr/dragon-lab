@@ -15,7 +15,7 @@ export function paw(
 ) {
   const wolf = body === 10,
     swimmer = body === 11
-  const size = (1 + age * 0.336) * (back && !swimmer ? 0.93 : 1)
+  const size = (1 + age * (wolf ? 0.54 : 0.36)) * (back && !swimmer ? 0.93 : 1)
   const side = Math.sign(at[2])
   const stride = (swimmer ? 0.302 : wolf ? 0.226 : 0.246) * size
   const spread = (swimmer ? 0.21 : wolf ? 0.204 : 0.188) * size
@@ -32,8 +32,8 @@ export function paw(
     // A gently domed cuticle follows the toe. Turn the outer nails away
     // from the center and let the tip curl down just above the ground.
     const turn = j * 0.044 + 0.013 * side
-    const length = reach + (wolf ? 0.052 : swimmer ? 0.051 : 0.083) * size + 0.128 * age
-    const root = 0.046 * size + 0.025 * age
+    const length = reach + (wolf ? 0.052 : swimmer ? 0.051 : 0.083) * size + 0.16 * age
+    const root = 0.046 * size + (wolf ? 0.064 : 0.042) * age
     part.tube(
       [
         plus(toe, [-reach * 0.44, -0.023, 0]),
@@ -61,10 +61,10 @@ export function paw(
 // inward and stagger the bent fingers so the palm reads in profile.
 export function forelimb(field: Sculpt, part: Part, c: Style, side: number, age: number) {
   const local = (x: number, y: number, z: number): V => [x, y, z * side]
-  const shoulder = local(-0.31 - 0.51 * age, 1.59 + 0.51 * age, 0.604 + 0.141 * age)
-  const elbow = local(-0.37 - 0.104 * age, 1.316 + 0.134 * age, 0.811 + 0.3 * age)
-  const wrist = local(-0.694 - 0.613 * age, 1.222 + 0.063 * age, 0.876 + 0.34 * age)
-  const hand = local(-0.788 - 0.672 * age, 1.158 - 0.045 * age, 0.824 + 0.362 * age)
+  const shoulder = local(-0.31 - 0.51 * age, 1.59 + 1.11 * age, 0.604 + 0.141 * age)
+  const elbow = local(-0.37 - 0.104 * age, 1.316 + 0.56 * age, 0.811 + 0.3 * age)
+  const wrist = local(-0.694 - 0.476 * age, 1.222 + 0.296 * age, 0.876 + 0.34 * age)
+  const hand = local(-0.788 - 0.501 * age, 1.158 + 0.166 * age, 0.824 + 0.362 * age)
   field.oval(shoulder, [0.268 + 0.13 * age, 0.318 + 0.156 * age, 0.245 + 0.155 * age], 0.159)
   field.stroke(
     [shoulder, elbow, lerp(elbow, wrist, 0.46), wrist, hand],
