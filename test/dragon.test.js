@@ -101,3 +101,25 @@ test('all body plans extend their spines and change skull proportions before wor
     assert.ok(adult.ratio < baby.ratio, traits.body[d.body])
   }
 })
+
+test('eyelids sweep across stationary corneas and reset after a glance', () => {
+  const materials = finishes()
+  for (const d of hatchlings) {
+    const { root, head, pose } = dragon(d, materials, true)
+    const lid = head.getObjectByName('Eyelids').geometry.attributes.position
+    const eye = head.children.find((o) => o.material === materials.cornea).geometry.attributes
+    const original = lid.array.slice(),
+      lens = eye.position.array.slice(),
+      look = eye.look.array.slice()
+    pose(1.38)
+    assert.notDeepEqual(look, eye.look.array)
+    pose(2.21)
+    assert.notDeepEqual(original, lid.array)
+    assert.ok(lid.array.every(Number.isFinite))
+    assert.deepEqual(lens, eye.position.array)
+    pose(0)
+    assert.deepEqual(original, lid.array)
+    assert.deepEqual(look, eye.look.array)
+    dispose(root)
+  }
+})

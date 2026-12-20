@@ -1,3 +1,4 @@
+import { cornea } from './eyes.ts'
 import { fibers, scaledHide } from './hide.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -18,6 +19,7 @@ export function finishes() {
     new T.MeshStandardMaterial({ vertexColors: true, roughness, metalness, side: T.DoubleSide })
   return {
     stone: make(1),
+    cornea: cornea(),
     pelt: fibers(false),
     plume: fibers(true),
     glass: new T.MeshPhysicalMaterial({

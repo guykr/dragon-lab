@@ -4,7 +4,7 @@ import { dragon } from './dragon.ts'
 import { random, maturity, type DNA } from './dna.ts'
 import { Part, dispose, finishes, type V } from './mesh.ts'
 
-function lighting(scene: T.Scene) {
+export function lighting(scene: T.Scene) {
   scene.add(new T.HemisphereLight(0xfff5eb, 0xc2becb, 1.11))
   function lamp(color: number, power: number, x: number, y: number, z: number) {
     const l = new T.DirectionalLight(color, power)

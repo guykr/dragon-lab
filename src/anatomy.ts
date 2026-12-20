@@ -1,3 +1,4 @@
+import { sockets } from './eyes.ts'
 import { MathUtils } from 'three'
 import { Sculpt } from './sculpt.ts'
 import { type V, Part, plus, grad } from './mesh.ts'
@@ -554,8 +555,23 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
   const f = new Sculpt([-3.32, -1.08, -1.197], [1.172, 1.095, 1.197], preview ? 0.056 : 0.032)
   f.oval([0, 0, 0], [0.914, 0.834, 0.919], 0.13)
   for (const side of [-1, 1]) f.oval([-0.253, -0.215, side * 0.606], [0.449, 0.345, 0.316], 0.16)
+  if (d.body !== 5)
+    for (const side of [-1, 1]) {
+      // Cushion the orbital rim with a cheekbone and a continuous brow.
+      f.oval([-0.456, 0.036, 0.43 * side], [0.317, 0.368, 0.344], 0.076)
+      f.oval([-0.455, 0.293, 0.445 * side], [0.303, 0.172, 0.301], 0.081)
+    }
   const hasSnout = d.face !== 1 && (d.body !== 7 || d.face === 2)
   const closed = hasSnout && maturity(d) < 0.24
+  const lipHeight = (x: number) => {
+    const t = clamp((-x - 0.44) / (1.416 * nose - 0.44))
+    return (
+      -0.258 -
+      0.113 * sin(t * 2.42) -
+      0.032 * t +
+      (d.face === 2 ? 0.037 * sin(2 * Math.PI * t) : 0.016 * cos(t * 4 * Math.PI))
+    )
+  }
   if (closed) {
     f.oval([-nose * 0.813, -0.406, 0], [nose * 0.561, 0.237, d.face === 2 ? 0.47 : 0.566], 0.125)
     f.oval([-nose * 1.154, -0.34, 0], [nose * 0.24, 0.188, d.face === 2 ? 0.303 : 0.432], 0.118)
@@ -581,12 +597,41 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       core.lerp(c.belly, clamp((0.32 - abs(z) - y * 0.22) * 9) * clamp((y + 0.33) * 3))
     if (closed && x < -0.42) {
       const towardNose = clamp((-x - 0.44) / (1.416 * nose - 0.44))
-      const seam = y + 0.297 + 0.095 * sin(towardNose * 2.57)
+      const seam = y - lipHeight(x)
       core.lerp(d.face === 2 ? c.light : c.belly, clamp(0.5 - seam * 15) * clamp(towardNose * 6))
-      core.lerp(c.ink, clamp((0.032 - abs(seam)) * 42) * clamp(towardNose * 10))
+      core.lerp(c.ink, clamp((0.035 - abs(seam)) * 42) * clamp(towardNose * 10))
     }
     const orbit = (x + 0.673) ** 2 + (abs(z) - 0.61) ** 2 + (y - 0.052) ** 2
-    core.lerp(c.ink, 0.64 * Math.exp(-orbit / 0.128))
+    core.lerp(c.ink, 0.85 * Math.exp(-orbit / 0.082))
     return core.multiplyScalar(0.91 + ny * 0.119)
   })
+
+  // Draw the lip inward on hatchlings. As the jaw releases, round off the
+  // underside of the upper muzzle to form the roof of the open mouth.
+  if (hasSnout) {
+    const g = p.batches.get('hide')![0],
+      pos = g.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        y = pos.getY(i),
+        z = pos.getZ(i)
+      const start = MathUtils.smoothstep(-x, 0.44, 0.81)
+      if (!start) continue
+      if (closed) {
+        const dy = y - lipHeight(x)
+        const cut = 0.027 * start * Math.exp(-(dy * dy) / 0.0013)
+        pos.setXYZ(
+          i,
+          x + cut * MathUtils.smoothstep(-x / nose, 1.15, 1.41),
+          y - cut * dy * 11,
+          z * (1 - cut * 1.91),
+        )
+      } else {
+        const lower = -0.312 + 0.033 * Math.cos((x * 4.7) / nose)
+        if (y < lower) pos.setY(i, y + start * (lower - y) * 0.68)
+      }
+    }
+    g.computeVertexNormals()
+  }
+  if (d.body !== 5) sockets(p.batches.get('hide')![0], d)
 }

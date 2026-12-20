@@ -1,4 +1,5 @@
-import { eye as buildEye, muzzle, sweptHorn } from './face.ts'
+import { eyes, expression } from './eyes.ts'
+import { bill, muzzle, sweptHorn } from './face.ts'
 import { coat, headTraits, features, lacewings } from './species.ts'
 import { elemental, mantle, infuseWing } from './elements.ts'
 import { anatomy, skull } from './anatomy.ts'
@@ -72,28 +73,10 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   // Scooped lower jaw, dark lip and a soft muzzle.
   if (d.body === 7 && !beak && !cat) {
     h.oval([-0.89, -0.19, 0], [0.75, 0.285, 0.72], [dark, light])
-  } else if (beak) {
-    h.tube(
-      [
-        [-0.344, -0.24, 0],
-        [-0.81, -0.235, 0],
-        [-1.176, -0.258, 0],
-        [-1.284, -0.394, 0],
-        [-1.316, -0.551, 0],
-      ],
-      [0.184, 0.331, 0.191, 0.089, 0],
-      [gold, belly, gold, ink],
-      1.27,
-      [0, 0, 1],
-      'gloss',
-      24,
-      36,
-    )
-    h.oval([-0.761, -0.493, 0], [0.463, 0.166, 0.339], [gold, ink], [0, 0, 0.06], 'satin', 28)
-  } else muzzle(h, d, c, nose)
+  } else if (beak) bill(h, c)
+  else muzzle(h, d, c, nose)
   for (const s of sides) {
     const P = (x: number, y: number, z: number): V => [x, y, s * z]
-    if (beak) h.oval(P(-1.035, -0.166, 0.304), [0.063, 0.037, 0.04], dark, [0, -s * 0.475, 0.35])
     if (cat && !soft && d.body !== 10)
       for (let i = 0; i < 3; i++) {
         const start = P(-nose * 1.203, -0.246 - 0.039 * i, 0.39)
@@ -127,7 +110,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
             6,
           )
         }
-    } else buildEye(blink, h, d, c, s, preview)
+    }
     if (!soft)
       for (let i = 0; i < 4; i++) {
         const r = i === 1 ? 0.062 : 0.037
@@ -328,10 +311,10 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
     h.oval([-0.796, 0.381, 0], [0.064, 0.154, 0.112], gold, [0, 0, -0.53], 'gold', 8)
     h.oval([-0.841, 0.414, 0], [0.038, 0.088, 0.069], accent, [0, 0, -0.53], 'gloss', 10)
   }
-  const head = h.finish(materials),
-    eyes = blink.finish(materials)
-  head.add(eyes)
-  return { head, eyes }
+  const head = h.finish(materials)
+  if (d.body === 5) head.add(blink.finish(materials))
+  const emote = d.body === 5 ? () => {} : eyes(head, d, c, materials, preview)
+  return { head, emote }
 }
 
 // Curved, scalloped panels between finger bones, with pigment bands near the edge.
@@ -684,7 +667,8 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   fx.group.visible = level(d) > 1 || d.body < 10
   const secondary = d.echo === undefined ? c : style({ ...d, element: d.echo, hue: 0, echo: undefined })
   if (d.tail !== 6) tailTip(body, d, secondary, spine.at(-1)!)
-  const { head, eyes } = face(d, c, materials, preview)
+  const emotion = expression(d)
+  const { head, emote } = face(d, c, materials, preview)
   head.position.set(hx, hy, 0)
   head.scale.set(
     headSize * (1 + age * (d.face === 1 ? 0.36 : 0.142)),
@@ -734,14 +718,14 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     fx.tick(t)
     const b = sin(t * 1.83)
     head.position.y = hy + b * 0.032
+    const mood = emotion(t)
+    emote(mood)
     head.rotation.set(
-      0.032 * sin(t * 0.86),
+      mood.roll + 0.032 * sin(t * 0.86),
       (d.body >= 10 ? 0.373 - 0.023 * age : wyvern ? 0.262 : 0.4 - age * 0.181) +
         0.071 * sin(t * 0.763),
       0.021 * b - 0.033 + age * (d.body === 12 ? 0.147 : 0.112),
     )
-    const closed = Math.min(1, Math.max(0, (cos((t - 2.2) * 1.571) - 0.983) * 61))
-    eyes.scale.y = 1 - 0.949 * closed
     wings.forEach((g, i) => {
       g.rotation.x = sides[i] * b * 0.034
       g.rotation.z = (d.build === 1 ? 0.033 : d.build === 0 ? -0.084 : 0.049) + 0.033 * b - age * 0.092
