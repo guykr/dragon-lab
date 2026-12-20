@@ -69,7 +69,7 @@ export function hatchlingWing(p: Part, d: DNA, c: Style, s: number) {
   const wolf = d.body === 10
   const Q = (x: number, y: number, z: number): V => [x, y, z * s]
   const wrist = Q(0.61, 1.29, 1.07)
-  const hand = Q(0.717, 1.416, 1.167)
+  const hand = Q(0.834, 1.365, 1.213)
   const membrane = wolf
     ? {
         ...c,
@@ -106,8 +106,8 @@ export function hatchlingWing(p: Part, d: DNA, c: Style, s: number) {
   )
   p.tube(
     [Q(0, 0, 0), Q(0.085, 0.26, 0.42), Q(0.32, 0.57, 0.746), wrist, hand],
-    [0.166, 0.129, 0.105, 0.099, 0.002],
-    [c.skin, membrane.skin, membrane.dark, c.light],
+    [0.166, 0.114, 0.085, 0.09, 0.002],
+    [c.skin, membrane.skin, membrane.dark, membrane.skin],
     0.89,
     [0, 0, 1],
     'satin',
@@ -156,14 +156,14 @@ export function gills(p: Part, c: Style, s: number, crest: number) {
     [
       Q(-0.425, 0.426, 0.384),
       Q(0.071, 0.512, 0.586),
-      Q(0.178 + 0.401 * crest, 0.58 + 0.262 * crest, 0.641 + 0.132 * crest),
+      Q(0.178 + 0.401 * crest, 0.62 + 0.249 * crest, 0.641 + 0.132 * crest),
       tips[0],
     ],
-    [0.106, 0.328, 0.18, 0.006],
+    [0.106, 0.287, 0.162, 0.012],
     [c.skin, c.skin, c.skin, c.light],
     0.845,
     [0, 0, 1],
-    'satin',
+    'pearl',
     22,
     26,
   )
@@ -180,7 +180,7 @@ export function gills(p: Part, c: Style, s: number, crest: number) {
       [c.dark, c.skin, c.skin, c.light],
       0.79,
       [0, 0, 1],
-      'satin',
+      'pearl',
       12,
       24,
     )

@@ -10,6 +10,32 @@ const { sin, cos, PI } = Math,
   zero: V = [0, 0, 0]
 const color = (n: number) => new T.Color(n)
 
+// Jittered cells in scalp space give neighboring hairs one shared curl.
+// Project the attractor onto the tangent plane so tips follow the skin.
+function tuftCenter(a: T.Vector3, step: number, out: T.Vector3) {
+  let best = Infinity,
+    variation = 0
+  const ix = Math.floor(a.x / step),
+    iy = Math.floor(a.y / step),
+    iz = Math.floor(a.z / step)
+  for (let x = ix - 1; x <= ix + 1; x++)
+    for (let y = iy - 1; y <= iy + 1; y++)
+      for (let z = iz - 1; z <= iz + 1; z++) {
+        const hash = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)
+        const seed = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b)
+        const dx = (x + 0.19 + (seed & 255) * 0.00242) * step - a.x
+        const dy = (y + 0.19 + ((seed >>> 8) & 255) * 0.00242) * step - a.y
+        const dz = (z + 0.19 + ((seed >>> 16) & 255) * 0.00242) * step - a.z
+        const distance = dx * dx + dy * dy + dz * dz
+        if (distance < best) {
+          best = distance
+          out.set(dx, dy, dz)
+          variation = (seed >> 24) / 128
+        }
+      }
+  return variation
+}
+
 // Grow locks directly on the sculpted skin. Each tapered lock has a raised
 // midrib, a directional sweep and a darker root. Batch all locks in one mesh.
 export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T.BufferGeometry) {
@@ -29,6 +55,7 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
     a = new T.Vector3(),
     flow = new T.Vector3(),
     side = new T.Vector3(),
+    center = new T.Vector3(),
     tmp = new T.Vector3()
   const age = maturity(d)
   const baby = !age
@@ -43,17 +70,17 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
     const ruff = brush
       ? 1
       : face
-        ? smooth(a.x, -0.82, 0.19) * smooth(orbit, 0.316, 0.63)
+        ? smooth(a.x, -1.04, 0.126) * smooth(orbit, 0.267, 0.634)
         : smooth(a.y, 0.2, 0.91) * (1 - smooth(a.x, 1.67, 2.16))
     const clearance = brush
       ? 1
       : face
-        ? smooth(orbit, 0.271, 0.379) *
-          smooth(a.x, -1.23, -0.74) *
-          (1 - smooth(-a.x, 0.24, 0.443) * (1 - smooth(Math.abs(a.y + 0.335), 0.095, 0.204)))
+        ? smooth(orbit, 0.241, 0.352) *
+          smooth(a.x, -1.23, -0.879) *
+          (1 - smooth(-a.x, 0.285, 0.517) * (1 - smooth(Math.abs(a.y + 0.335), 0.082, 0.173)))
         : smooth(a.y, 0.169, 0.311) * (1 - smooth(a.x, 1.75, 2.31))
     if (face && jawGrowth(d) && a.x < -0.94 + 1.09 * jawGrowth(d) - 0.14 * rng()) continue
-    const density = brush ? 0.73 : face ? (feather ? 0.24 : 0.278) : feather ? 0.182 : 0.181
+    const density = brush ? 0.73 : face ? (feather ? 0.245 : 0.293) : feather ? 0.176 : 0.18
     if (rng() > density * (preview ? 2.79 : 1) * clearance) continue
     const col = new T.Color().fromBufferAttribute(color as T.BufferAttribute, i)
     const brow = face ? smooth(a.y, 0.039, 0.43) * smooth(orbit, 0.264, 0.45) : 0
@@ -61,8 +88,8 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
       (0.073 + 0.927 * Math.sqrt(ruff) + 0.26 * brow * (1 - ruff)) * (0.43 + 0.57 * clearance)
     const short = face ? 1 - smooth(a.x, -0.62, -0.19) : 0
     const w =
-      (1 - (feather ? 0.79 : 0.64) * short) *
-      (feather ? (baby ? 0.066 : 0.055) : baby ? 0.022 : 0.029) *
+      (1 - (feather ? 0.75 : 0.558) * short) *
+      (feather ? (baby ? 0.073 : 0.055) : baby ? 0.032 : 0.029) *
       (preview ? 1.38 : 1) *
       (0.68 + rng() * 0.63) *
       (0.099 + 0.901 * Math.sqrt(shag))
@@ -93,7 +120,12 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
       face ? (a.y - 0.105) * (1.26 + 2.56 * fan) + wave * 0.63 : -1.35 + 0.67 * n.y + wave,
       (fan * 0.524 + wave) * Math.sign(a.z),
     )
-    if (baby && face) flow.y = flow.y * 0.77 + 0.461 * tuft + 0.336 * stream
+    if (baby && face) {
+      // Lie flat along the nose, then sweep back across the temples.
+      flow.y = flow.y * 0.64 + 0.265 * tuft + 0.24 * stream
+      flow.z += Math.sign(a.z) * (0.49 * fan + 0.16 * tuft)
+      len *= 1 - 0.34 * short
+    }
     if (baby && !face) flow.x *= 0.59
     flow.x *= 1 - 0.74 * limb
     if (brush) flow.set(0.38 + 0.2 * wave, 1, 0.21 * stream)
@@ -104,31 +136,39 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
     if (face)
       a.addScaledVector(side, (jitter() - 0.5) * 0.027)
         .addScaledVector(flow, (jitter() - 0.5) * 0.035)
-        .addScaledVector(n, -0.005 * short)
-    const offset = (rng() - 0.5) * 1.87,
+        .addScaledVector(n, -0.004 * short)
+    const lock = !feather && !preview
+    const wavelet = lock ? tuftCenter(a, face ? 0.139 : 0.162, center) : 0
+    const gather = lock ? shag * 0.81 : 0
+    const pinch = gather * center.dot(side)
+    len = Math.max(0.009, len * (1 + 0.16 * wavelet) + gather * 0.67 * center.dot(flow))
+    const offset = (rng() - 0.5) * (lock ? 0.91 : 1.64),
       k = pos.length / 3
-    const shade = (0.77 + rng() * 0.39) * (0.94 + 0.06 * ruff)
+    const shade = (0.75 + rng() * 0.36) * (0.94 + 0.06 * ruff) * (1 + 0.246 * wavelet)
     const lift =
       (baby ? 1.073 + 0.289 * tuft : 1) *
       (1 - short * 0.45) *
-      (0.233 + 0.29 * rng()) *
+      (0.235 + (lock ? 0.201 : 0.27) * rng() + 0.072 * wavelet) *
       (0.69 + 0.31 * ruff)
     const bend = (rng() - 0.5) * 0.96 + wave
     function vertex(x: number, t: number, z: number, light: number, u = x) {
       tmp
         .copy(a)
-        .addScaledVector(side, (x + offset * t + bend * t * t) * w)
+        .addScaledVector(side, (x + offset * t + bend * t * t) * w + pinch * t * t)
         .addScaledVector(flow, t * len)
-        .addScaledVector(n, z * len * (baby ? 1 + 0.135 * sin(PI * t) : 1))
+        .addScaledVector(
+          n,
+          z * len * (lock ? 1 + 0.29 * sin(PI * t) : baby ? 1 + 0.135 * sin(PI * t) : 1),
+        )
       pos.push(tmp.x, tmp.y, tmp.z)
       tmp
         .copy(n)
-        .addScaledVector(side, (feather ? 0.344 : 0.158) * x)
+        .addScaledVector(side, (feather ? 0.423 : 0.317) * x)
         .addScaledVector(flow, (t - 0.5) * 0.33)
         .normalize()
       normals.push(tmp.x, tmp.y, tmp.z)
       uv.push(u, t)
-      const tint = 1 + (shade * light - 1) * (1 - 0.71 * short)
+      const tint = 1 + (shade * light - 1) * (1 - 0.39 * short)
       rgb.push(col.r * tint, col.g * tint, col.b * tint)
     }
     if (feather && !preview) {
@@ -186,16 +226,16 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
     if (preview) continue
     // The loose fibers have their own swept midpoints and tapered ends.
     // Offset their UVs outside the vane range to skip the card cutout shader.
-    const count = feather ? (baby ? 2 : 1) : baby ? (ruff > 0.4 ? 5 : 3) : ruff > 0.41 ? 3 : 2
+    const count = feather ? (baby ? 2 : 1) : baby ? (ruff > 0.4 ? 5 : 2) : ruff > 0.41 ? 3 : 2
     for (let j = 0; j < count; j++) {
       const start = pos.length / 3
       const x = strandRng() * 1.94 - 0.97
       const radius = (feather ? 0.034 : 0.131) * (0.69 + strandRng() * 0.62)
-      const length = 0.79 + strandRng() * 0.47
-      const height = lift * (0.91 + 0.51 * strandRng())
-      const drift = (strandRng() - 0.5) * (feather ? 0.69 : 1.76)
+      const length = 0.79 + strandRng() * (feather ? 0.32 : 0.365)
+      const height = lift * (0.9 + 0.36 * strandRng())
+      const drift = (strandRng() - 0.5) * (feather ? 0.57 : 0.88) - (lock ? x * 0.8 : 0)
       const mid = x + drift * 0.46 + (0.5 - strandRng()) * 0.39
-      const brightness = 1.03 + 0.82 * strandRng()
+      const brightness = 0.88 + 0.72 * strandRng()
       vertex(x - radius, 0.076, 0.022, 0.61, 2)
       vertex(x + radius, 0.076, 0.022, 0.61, 2)
       if (feather) {

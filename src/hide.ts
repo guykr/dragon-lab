@@ -277,11 +277,11 @@ export function fibers(feather: boolean, physical = false) {
       #include <color_fragment>
       float loose=step(1.5,strand.x);
       float x=strand.x*(1.-loose), s=abs(x), t=strand.y;
-      float phase=${feather ? '(t-.135*s-.126*s*s+.023*x+.011*sin(16.*t+3.*x))*35.' : '(x+.128*sin(t*4.4+1.5*x)+.032*sin(12.*t+3.*x))*6.'};
+      float phase=${feather ? '(t-(.089*s+.071*s*s)*(.47+.53*sin(3.14159*t))+.018*x+.006*sin(16.*t+3.*x))*29.' : '(x+.128*sin(t*4.4+1.5*x)+.032*sin(12.*t+3.*x))*6.'};
       // Keep the broad splits in the vane while resolving finer, irregular
       // barbs on the long primaries in the high-fidelity material.
       float coarse=phase;
-      ${physical ? `phase=phase*2.79+.24*sin(2.36*phase+3.*x)+.17*sin(phase*4.1-1.62*x);` : ''}
+      ${physical ? `phase=phase*2.26+.12*sin(2.36*phase+3.*x)+.091*sin(phase*4.1-1.62*x);` : ''}
       float pitch=fwidth(phase);
       float fine=(1.-smoothstep(.24,1.13,pitch))*(1.-loose);
       float slot=floor(phase);
@@ -292,12 +292,19 @@ export function fibers(feather: boolean, physical = false) {
       ${
         feather
           ? `
-      float split=smoothstep(.7,1.,vane)*smoothstep(.02,.27,t);
-      float nick=(.215+.43*split)*mix(.45,noise,.39+.61*fine)+.19*split;
-      float border=s+.16*smoothstep(.6,1.,t);
-      if(border>1.084-nick && loose<.5)discard;
-      float bevel=(.226*ridge+.46*(noise-.5))*fine+.73*shaft-.17*s;
-      diffuseColor.rgb*=.73+.35*t+.18*(vane-.5)+bevel;
+      // A few separations reach well into the vane. Preserve the fine
+      // fringe but attenuate subpixel barbs when the dragon is distant.
+      float group=coarse*.51+.47*sign(x);
+      float split=smoothstep(.6,.96,fiberNoise(floor(group)+1.))*
+        (1.-smoothstep(.005,.14,abs(fract(group)-.47)));
+      float nick=.36*split+.134*noise+.054*ridge*fine;
+      if(s>1.023-nick && loose<.5)discard;
+      float grooves=(.063*sin(6.283185*coarse)+.037*cos(12.56637*coarse))*
+         (1.-smoothstep(.36,1.14,fwidth(coarse)))*(1.-loose);
+      float bevel=(.102*ridge+.32*(noise-.5))*fine+.49*shaft-.121*s;
+      float seam=exp(-s*11.)*(1.-shaft)*(1.-loose);
+      diffuseColor.rgb*=max(.21,.625+.43*t+.196*(vane-.5)+bevel+grooves-.32*seam);
+
       `
           : `
       float fray=smoothstep(.33,1.,t);
@@ -316,7 +323,7 @@ export function fibers(feather: boolean, physical = false) {
       vec3 tangent=dx*dFdy(x)-dy*dFdx(x);
       tangent*=inversesqrt(max(1.e-14,dot(tangent,tangent)));
       vec3 across=cross(normal,tangent);
-      normal=normalize(normal+across*(.172*fine*ridge));
+      normal=normalize(normal+across*(.128*fine*ridge));
       float edge=1.-abs(normal.z);
       float glint=pow(edge,2.6);
       float silk=pow(max(0.,1.-abs(tangent.z-.12)),6.)*fine;

@@ -340,3 +340,43 @@ test('starter bodies plant a separate sole at each foot through growth', () => {
     }
   }
 })
+
+test('the swimmer keeps both pearl crest tips in the combined skull mesh', () => {
+  const materials = finishes()
+  const { root, head } = dragon(hatchlings[1], materials)
+  const skull = head.children.find((m) => m.material === materials.pearl && m.name !== 'Eyelids')
+  const p = skull.geometry.attributes.position
+  const tips = new Set()
+  for (let i = 0; i < p.count; i++) {
+    if (p.getX(i) > 0.65 && p.getY(i) > 0.78 && Math.abs(p.getZ(i)) > 0.68)
+      tips.add(Math.sign(p.getZ(i)))
+  }
+  assert.deepEqual(tips, new Set([-1, 1]))
+  dispose(root)
+})
+
+test('a flight feather curves away from its shaft and tapers to both ends', () => {
+  const part = new Part()
+  const materials = finishes()
+  part.blade([0, 0, 0], [1, 0, 0], 0.17, materials.satin.color, [0, 0, 1], [0, 0, 0], 0.27, 'plume')
+  const { position, uv } = part.batches.get('plume')[0].attributes
+  const rows = new Map()
+  for (let i = 0; i < position.count; i++) {
+    const t = uv.getY(i)
+    if (!rows.has(t)) rows.set(t, [])
+    rows.get(t).push(i)
+  }
+  const widths = []
+  for (const row of rows.values()) {
+    const left = row[0],
+      right = row.at(-1),
+      shaft = row.find((i) => Math.abs(uv.getX(i)) < 1e-5)
+    assert.equal(uv.getX(left), -1)
+    assert.equal(uv.getX(right), 1)
+    assert.ok(position.getZ(shaft) > (position.getZ(left) + position.getZ(right)) * 0.5)
+    widths.push(position.getY(right) - position.getY(left))
+  }
+  assert.ok(Math.max(...widths) > 0.25)
+  assert.ok(widths[0] < 0.01 && widths.at(-1) < 0.01)
+  dispose(part.finish(materials))
+})

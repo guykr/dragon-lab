@@ -338,7 +338,8 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
     h.batches.delete('hide')
   }
   if (!age && d.body === 11) {
-    h.batches.set('pearl', h.batches.get('hide')!)
+    // Keep the pearl gill rays alongside the skull when batching.
+    h.batches.set('pearl', [...h.batches.get('hide')!, ...(h.batches.get('pearl') ?? [])])
     h.batches.delete('hide')
   }
   const head = h.finish(materials)
@@ -496,16 +497,22 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
       if (!leaf && !fin) {
         // A stepped fan of long primaries, then two staggered rows of
         // overlapping coverts. Both wings share the same seeded variations.
-        end[0] += 0.173 * quill() + 0.14 * sin(j * 2.53)
-        end[1] += 0.52 * (1 - t) ** 3 - 0.22 * t + 0.105 * quill()
+        end[0] += 0.183 * quill() + 0.184 * sin(j * 2.53) + 0.146 * sin(PI * t)
+        end[1] += 0.65 * (1 - t) ** 3 - 0.32 * t + 0.105 * quill()
         end[2] += s * (0.16 * t - (0.072 * j) / n)
-        const bend = W(0.136, -0.102 + 0.19 * t, 0.025)
+        const bend = W(0.161, -0.165 + 0.19 * t, 0.038)
         const pale = j % 4 === 2 || j === 1
         p.blade(
           root,
           end,
           0.218 + 0.021 * quill(),
-          [dark, dark, skin, pale ? belly : light, pale ? light : skin],
+          [
+            dark,
+            dark,
+            skin,
+            pale ? mix(belly, light, 0.34) : light,
+            pale ? light : mix(light, skin, 0.56),
+          ],
           N,
           bend,
           0.182,
@@ -522,7 +529,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
             anchor,
             tip,
             0.196 - 0.034 * row,
-            [dark, skin, pale ? light : skin, row ? light : belly],
+            [ink, dark, pale ? light : skin, row ? mix(skin, light, 0.6) : pale ? belly : light],
             N,
             W(0.06, -0.09, 0.09),
             0.31,
@@ -570,13 +577,36 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
         )
     }
     p.tube([base, arm, wrist, W(0.971, 1.6, 1.279)], [0.191, 0.132, 0.115, 0], [skin, skin, light])
-    if (!fin && !leaf)
+    if (!fin && !leaf) {
+      // Wrap the bent leading edge in short staggered coverts. Attach
+      // these to the elbow itself so the wrist stays covered in profile.
+      for (const side of [-1, 1])
+        for (let i = 0; i < 13; i++) {
+          const t = (i + 0.34 * quill()) / 13
+          const joint = t < 0.62 ? lerp(base, arm, t / 0.62) : lerp(arm, wrist, (t - 0.62) / 0.38)
+          const lift = (0.145 - 0.053 * t) * side
+          const start = plus(joint, W(-0.072, 0.01, lift * 0.5))
+          const tip = plus(
+            joint,
+            W(0.31 + 0.18 * quill(), 0.018 + 0.403 * t + 0.11 * quill(), lift + 0.21),
+          )
+          p.blade(
+            start,
+            tip,
+            0.132 - 0.026 * t,
+            [dark, skin, i % 4 ? mix(skin, light, 0.64) : light],
+            N,
+            W(-0.084, 0.04, lift * 0.89),
+            0.285,
+            'plume',
+          )
+        }
       for (let i = 0; i < 14; i++) {
         const anchor = lerp(base, wrist, i / 14)
-        const start = plus(anchor, W(-0.118, 0, 0.082))
+        const start = plus(anchor, W(-0.118, 0, 0.143))
         p.blade(
           start,
-          plus(start, W(0.339 + quill() * 0.2, 0.38 + quill() * 0.35, 0.33)),
+          plus(start, W(0.368 + quill() * 0.23, 0.25 + quill() * 0.395, 0.397)),
           0.106,
           [dark, skin, i % 3 ? light : belly],
           N,
@@ -585,6 +615,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
           'plume',
         )
       }
+    }
     for (let j = 0; j < 6; j++) {
       const a = lerp(arm, base, j / 6)
       p.blade(

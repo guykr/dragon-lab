@@ -80,16 +80,16 @@ export function strandMaterial() {
       vec3 axis=normalize(endPoint-rootPoint+vec3(1.e-6));
       vec3 across=normalize(cross(normal,axis)+vec3(1.e-6));
       vec3 root=rootPoint+across*(seed.x*.093*len);
-      vec3 end=endPoint+len*(seed.z*.29*across+seed.y*.31*normal+axis*(.04+.34*seed.x));
-      vec3 bend=2.*midPoint-.5*(rootPoint+endPoint)+across*len*(seed.z*.13+seed.y*.09);
+      vec3 end=endPoint+len*(seed.z*.126*across+seed.y*.132*normal+axis*(.026+.236*seed.x));
+      vec3 bend=2.*midPoint-.5*(rootPoint+endPoint)+across*len*(seed.z*.111+seed.y*.046);
       vec3 tangent=normalize(mix(bend-root,end-bend,t)+vec3(1.e-6));
       fiberTangent=mat3(modelViewMatrix)*tangent;
       // Orient the thin edge to the camera, including non-uniform head scales.
       vec3 cameraAxis=vec3(modelViewMatrix[0].z,modelViewMatrix[1].z,modelViewMatrix[2].z);
       vec3 width=normalize(cross(tangent,cameraAxis)+vec3(1.e-6));
-      float radius=clamp(.0061*len,.00038,.0018)*(.86+.54*seed.z)*(1.-.98*t*t);
+      float radius=clamp(.0063*len,.00056,.00151)*(.86+.54*seed.z)*(1.-.98*t*t);
       vec3 transformed=mix(mix(root,bend,t),mix(bend,end,t),t)+position.x*width*radius;
-      vColor.rgb*=(.61+.58*t)*(.91+.68*seed.y);
+      vColor.rgb*=(.53+.69*t)*(.89+.79*seed.y);
     `,
       )
     shader.fragmentShader =

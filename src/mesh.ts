@@ -137,6 +137,54 @@ export class Part {
     g.computeVertexNormals()
     this.add(g, c, m)
   }
+  // A thin cambered vane. The two halves differ in width and sweep
+  // and curl away from the quill as it twists toward the point.
+  private feather(points: V[], width: number, paint: Tint | Paint, axis: V, cup: number) {
+    const curve = new T.CatmullRomCurve3(points.map(vec), false, 'catmullrom', 0.46)
+    const end = points[3]
+    const phase = end[0] * 17.3 + end[1] * 9.7 + Math.abs(end[2]) * 6.1
+    const chirality = Math.sign(axis[2]) || 1
+    const pos: number[] = [],
+      uv: number[] = [],
+      idx: number[] = []
+    const normal = vec(axis).normalize()
+    const cross = [-1, -0.63, -0.16, 0, 0.16, 0.63, 1]
+    const rows = 17
+    for (let j = 0; j <= rows; j++) {
+      const t = j / rows,
+        tangent = curve.getTangent(t)
+      if (Math.abs(normal.dot(tangent)) > 0.999)
+        normal.copy(Math.abs(tangent.y) < 0.9 ? new T.Vector3(0, 1, 0) : new T.Vector3(1, 0, 0))
+      const across = normal.clone().cross(tangent).normalize()
+      normal.crossVectors(tangent, across).normalize()
+      const span = across
+        .clone()
+        .applyAxisAngle(
+          tangent,
+          chirality * (0.29 * t * t * Math.sin(phase) + 0.087 * Math.sin(t * 6 + phase)),
+        )
+      const up = tangent.clone().cross(span)
+      const arc = Math.sin(Math.PI * t)
+      const w = width * (0.012 + Math.pow(arc, 0.69) * (1.08 - 0.36 * t))
+      const stem = curve.getPoint(t)
+      for (const [i, x] of cross.entries()) {
+        const s = Math.abs(x),
+          side = x * chirality
+        const asym = 1 + 0.17 * side + 0.044 * s * Math.sin(j * 2.18 + phase + side * 3)
+        const point = stem
+          .clone()
+          .addScaledVector(span, w * x * asym)
+          .addScaledVector(up, w * cup * (0.12 - 0.85 * s * s - 0.24 * s))
+          .addScaledVector(tangent, w * (0.284 * s + 0.146 * s * s + 0.095 * side))
+        const k = pos.length / 3
+        pos.push(...point.toArray())
+        // Part.add projects circumferential U onto signed vane width.
+        uv.push(0.5 - Math.asin(x) / (Math.PI * 2), t)
+        if (i && j) idx.push(k - cross.length - 1, k - cross.length, k, k - cross.length - 1, k, k - 1)
+      }
+    }
+    this.surface(pos, uv, idx, paint, 'plume')
+  }
   blade(
     a: V,
     b: V,
@@ -147,18 +195,9 @@ export class Part {
     thickness = 0.29,
     m: Finish = 'satin',
   ) {
-    this.tube(
-      [a, plus(lerp(a, b, 0.36), bend), plus(lerp(a, b, 0.72), times(bend, 0.86)), b],
-      m === 'plume'
-        ? [0.004, w * 0.79, w, w * 0.91, w * 0.77, w * 0.53, 0.003]
-        : [0.001, w, w * 0.73, 0],
-      c,
-      thickness,
-      axis,
-      m,
-      10,
-      11,
-    )
+    const path = [a, plus(lerp(a, b, 0.36), bend), plus(lerp(a, b, 0.72), times(bend, 0.86)), b]
+    if (m === 'plume') return this.feather(path, w, c, axis, thickness)
+    this.tube(path, [0.001, w, w * 0.73, 0], c, thickness, axis, m, 10, 11)
   }
   finish(materials: Materials) {
     for (const [type, geos] of this.batches) {
