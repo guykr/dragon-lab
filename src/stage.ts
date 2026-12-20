@@ -234,13 +234,30 @@ export function studio(host: HTMLElement) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let last = 0,
     t = 0,
+    closeup = false,
     day = false,
     mono = false
   function fit() {
     if (!current) return
     current.pose(0)
     controls.reset()
-    controls.target.copy(frame(cam, current.root, host.clientWidth / host.clientHeight, !day && !mono))
+    const aspect = host.clientWidth / host.clientHeight
+    if (closeup) {
+      const { head } = current
+      const target = head.localToWorld(new T.Vector3(-0.28, 0.012, 0))
+      const scale = head.getWorldScale(new T.Vector3())
+      const half = Math.max(1.35 * scale.z, (1.55 * scale.x) / aspect)
+      cam.position.set(-0.64, 0.11, 0.785).normalize().multiplyScalar(18).add(target)
+      controls.target.copy(target)
+      Object.assign(cam, {
+        left: -half * aspect,
+        right: half * aspect,
+        top: half,
+        bottom: -half,
+        zoom: 1,
+      })
+      cam.updateProjectionMatrix()
+    } else controls.target.copy(frame(cam, current.root, aspect, !day && !mono))
     controls.update(0)
     render()
   }
@@ -327,6 +344,10 @@ export function studio(host: HTMLElement) {
     fit,
     show,
     thumb,
+    portrait(on: boolean) {
+      closeup = on
+      fit()
+    },
     rotate(on: boolean) {
       controls.autoRotate = on
     },

@@ -1024,7 +1024,7 @@ dialog {
     bottom: 10px;
     gap: 4px;
     flex-wrap: wrap;
-    max-width: calc(100% - 190px);
+    max-width: calc(100% - 225px);
   }
   #growth {
     font-size: 10px;
@@ -1172,7 +1172,7 @@ dialog {
 }
 @media (max-width: 500px) {
   .age-tools {
-    max-width: calc(100% - 184px);
+    max-width: calc(100% - 210px);
   }
   .age-tools #scale {
     display: none;
@@ -1191,7 +1191,7 @@ dialog {
     bottom: 6px;
   }
   .tools button {
-    padding: 7px;
+    padding: 7px 6px;
   }
   .age-tools #age {
     width: 98px;

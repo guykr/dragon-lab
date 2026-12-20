@@ -56,7 +56,7 @@ try {
           await img.decode()
           caption.textContent = f.name
           const age = document.createElement('small')
-          age.textContent = 'Level ' + (name === 'starters' && i < 3 ? '1' : '8')
+          age.textContent = 'Level ' + ((name === 'starters' || name === 'faces') && i < 3 ? '1' : '8')
           caption.append(age)
           figure.append(img, caption)
           document.querySelector('main').append(figure)
@@ -79,6 +79,17 @@ try {
   const pairs = frames.splice(0)
   for (const index of [0, 2, 4, 1, 3, 5]) frames.push(pairs[index])
   await print('starters', 3, 1920)
+  await click('#portrait')
+  for (const stage of [1, 8])
+    for (let i = 0; i < 3; i++) {
+      await page.locator('#lineup button').nth(i).click()
+      if (stage === 8) await age(8)
+      await capture('face-' + stage + '-' + i)
+      await record()
+    }
+  await print('faces', 3, 1800)
+  await click('#fit')
+  assert.equal(await page.locator('#portrait').getAttribute('aria-pressed'), 'false')
   if (!process.env.QUICK) {
     for (let i = 3; i < 10; i++) {
       await click('#atlas')

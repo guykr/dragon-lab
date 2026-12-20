@@ -10,6 +10,7 @@ import {
   Download,
   Rotate3d,
   Scan,
+  ZoomIn,
   Contrast,
   Shuffle,
   SlidersHorizontal,
@@ -106,6 +107,7 @@ function icons() {
       Download,
       Rotate3d,
       Scan,
+      ZoomIn,
       Contrast,
       Shuffle,
       SlidersHorizontal,
@@ -450,9 +452,12 @@ el('save').onclick = () => {
   }
 }
 el('reset').onclick = () => choose(original)
-el('fit').onclick = () => view.fit()
+el('fit').onclick = () => {
+  el('portrait').setAttribute('aria-pressed', 'false')
+  view.portrait(false)
+}
 el('download').onclick = () => view.exportPNG(name(d) + '-' + d.seed)
-for (const k of ['rotate', 'silhouette', 'light'] as const)
+for (const k of ['rotate', 'silhouette', 'light', 'portrait'] as const)
   el(k).onclick = () => {
     const enabled = el(k).getAttribute('aria-pressed') !== 'true'
     el(k).setAttribute('aria-pressed', String(enabled))

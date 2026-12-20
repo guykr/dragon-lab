@@ -748,5 +748,5 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     })
   }
   pose(0)
-  return { root, pose, c, sparkles: fx.points }
+  return { root, head, pose, c, sparkles: fx.points }
 }
