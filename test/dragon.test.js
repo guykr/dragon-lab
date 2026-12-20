@@ -245,6 +245,16 @@ test('adult jaws, nostrils and brows move independently and return to rest', () 
       length = Math.max(length, -jaw.getX(i))
       if (jaw.getX(i) < -1.21) breadth = Math.max(breadth, Math.abs(jaw.getZ(i)))
     }
+    // All four inherited jaws should taper visibly over the last tenth of
+    // their length, even when the animal has a heavy cheek and broad bite.
+    let tip = 0
+    for (let i = 0; i < jaw.count; i++) {
+      if (-jaw.getX(i) > length * 0.9) tip = Math.max(tip, Math.abs(jaw.getZ(i)))
+    }
+    assert.ok(tip < breadth * 0.68, 'adult muzzle taper for face ' + face)
+    const lens = head.children.find((child) => child.material === materials.cornea)
+    const bounds = new Box3().setFromBufferAttribute(lens.geometry.attributes.position)
+    assert.ok((bounds.max.y - bounds.min.y) / length < 0.15, 'adult eye height for face ' + face)
     proportions.push({ length: length * head.scale.x, breadth: breadth * head.scale.z })
     const neutral = weights()
     pose(0.78)

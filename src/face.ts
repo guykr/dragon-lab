@@ -45,7 +45,7 @@ function nostril(
     }
   }
   const across = new Vector3().crossVectors(n, new Vector3(0, 1, 0)).normalize()
-  if (slit) across.applyAxisAngle(n, Math.sign(at[2]) * 0.419)
+  if (slit) across.applyAxisAngle(n, Math.sign(at[2]) * 0.61)
   const up = new Vector3().crossVectors(across, n)
   if (!slit && Number.isFinite(near)) {
     // Hollow the skin beneath the opening so its center stays dark, even
@@ -77,7 +77,7 @@ function nostril(
       const q = o
         .clone()
         .addScaledVector(across, x * r * (1 - 0.17 * y))
-        .addScaledVector(up, (y * (slit ? 0.422 : 0.63) + 0.156 * x * x) * r)
+        .addScaledVector(up, (y * (slit ? 0.361 : 0.63) + 0.156 * x * x) * r)
         .addScaledVector(n, w * (lift[j] + 0.077 * y))
       const k = xyz.length / 3
       xyz.push(q.x, q.y, q.z)
@@ -117,7 +117,7 @@ export function matureSnout(
       shell[i],
       [pore[0], pore[1], pore[2] * s],
       [-0.28, 0.56, s * 0.78],
-      beak ? 0.055 : d.face === 2 ? 0.102 : 0.087,
+      beak ? 0.037 : d.face === 2 ? 0.071 : 0.066,
       beak ? c.gold.clone().lerp(c.dark, 0.5) : c.skin.clone().lerp(c.dark, 0.29),
       c,
       true,

@@ -38,7 +38,14 @@ function tuftCenter(a: T.Vector3, step: number, out: T.Vector3) {
 
 // Grow locks directly on the sculpted skin. Each tapered lock has a raised
 // midrib, a directional sweep and a darker root. Batch all locks in one mesh.
-export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T.BufferGeometry) {
+export function coat(
+  p: Part,
+  d: DNA,
+  face: boolean,
+  preview: boolean,
+  brush?: T.BufferGeometry,
+  neck?: Pick<ReturnType<typeof anatomy>, 'hx' | 'hy' | 'headSize'>,
+) {
   if (d.body !== 10 && d.body !== 12 && d.body !== 6) return
   if (d.body === 10 && d.element === 1 && maturity(d) === 1) return
   const mesh = brush ?? p.batches.get('hide')![0]
@@ -150,6 +157,12 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
       if (feather) col.multiplyScalar(1 - 0.27 * nape * smooth(-a.y, 0.06, 0.51))
     }
     if (feather && !face && age) {
+      // Comb the upper collar short where a turning head sweeps over it.
+      if (neck) {
+        const front = 1 - smooth((a.x - neck.hx) / neck.headSize, 0.12, 0.89)
+        const height = smooth((a.y - neck.hy) / neck.headSize, -1.15, -0.46)
+        len *= 1 - 0.94 * jawGrowth(d) * front * height
+      }
       // Follow the sternum, exposing the haunch scales beneath the coverts.
       const breast = smooth(-a.x, 0.66, 1.51) * smooth(a.y, 0.77, 1.61)
       flow.x *= 1 - 0.91 * breast * age

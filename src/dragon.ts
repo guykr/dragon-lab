@@ -957,7 +957,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     root = new T.Group()
   const frame = anatomy(d, body, c, preview)
   const { hx, hy, spine, radii, headSize, socket } = frame
-  coat(body, d, false, preview)
+  coat(body, d, false, preview, undefined, frame)
   scutes(body, d, false, preview)
   const advance = features(body, d, c, frame, materials, root)
   root.scale.setScalar(0.86 * growth(d))
@@ -978,7 +978,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   if (d.face === 2) head.scale.multiplyScalar(1.025)
   const adult = jawGrowth(d)
   head.scale.y *= 1 + adult * [-0.032, 0.133, -0.067, 0.052][d.face]
-  head.scale.z *= 1 + adult * [-0.058, -0.079, 0.088, -0.09][d.face]
+  head.scale.z *= 1 + adult * [-0.083, -0.114, 0.026, -0.103][d.face]
   head.scale.x *= 1 + adult * [0, -0.18, 0, -0.08][d.face]
   const wings = sides.map((s) => {
     const g = wing(

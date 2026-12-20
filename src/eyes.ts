@@ -36,7 +36,7 @@ export function cornea() {
       float age=aim.z;
       p.y*=1.-.29*age;
       float r=length(p), phi=atan(p.y,p.x+.00001);
-      float pupil=length(p/vec2(.439-.276*age,.516+.126*age));
+      float pupil=length(p/vec2(.439-.234*age,.516+.042*age));
       float ray=phi*41.+2.6*sin(phi*12.+r*4.);
       float lines=.11*sin(ray)+.095*sin(ray*2.7+r*6.)+.076*cos(phi*113.-3.*r)+.076*sin(135.*r+3.*sin(phi*31.)+sin(67.*phi));
       // Short, irregular spokes catch light at the inner edge of the iris.
@@ -48,6 +48,8 @@ export function cornea() {
       pigment+=mix(diffuseColor.rgb,vec3(.72,.42,.19),.16)*exp(-abs(pupil-1.12)*7.)*.42*light;
       pigment+=sqrt(diffuseColor.rgb)*vec3(.23,.2,.095)*exp(-abs(r-.684)*10.)*light;
       pigment*=1.-.52*smoothstep(.47,.868,r)*smoothstep(-.46,.3,lens.y);
+      // Cast the brow across the upper iris, leaving a bright crescent below.
+      pigment*=1.-age*.68*smoothstep(-.28,.59,lens.y+.26*lens.x*lens.x-.18*lens.x);
       vec3 dark=vec3(.003,.002,.004);
       // Warm, shaded inner canthus, seen only in the corner of the eye.
       dark+=vec3(.096,.043,.021)*smoothstep(.712,.994,-lens.x);
@@ -58,21 +60,21 @@ export function cornea() {
       // Fixed studio windows move across the curved cornea as the view turns.
       // Keep the glints separate from the iris so a glance doesn't move them.
       vec2 q=lens-parallax*vec2(.28,.28);
-      q.y+=.32*q.x*q.x;
+      q.y+=.32*q.x*q.x+.196*age;
       vec2 pane=(q-vec2(-.14,.451))*vec2(2.21,6.5);
       float sky=exp(-dot(pane,pane)*1.25)*(1.-smoothstep(.8,1.17,length(pane)));
       float frame=(1.-.78*exp(-abs(pane.x+.29)*35.))*(1.-.52*exp(-abs(pane.y-.13)*29.));
       float bounce=exp(-abs(q.y+.57-.25*q.x*q.x)*20.)*(1.-smoothstep(.12,.63,abs(q.x)));
       float glint=length((q-vec2(-.284,.348))*vec2(.84,1.16));
-      float reflection=(1.-smoothstep(.038,.098,glint))+.104*exp(-glint*9.);
+      float reflection=(1.-smoothstep(.038,.098+.032*age,glint))+.104*exp(-glint*9.);
       reflection+=.68*(1.-smoothstep(.017,.045,length(q-vec2(-.171,.394))));
       float edge=length(lens*vec2(1.,1.055));
       float fresnel=smoothstep(.62,.98,edge);
       float meniscus=exp(-abs(edge-.854)*42.)*max(0.,-lens.y);
       eye*=1.-.33*(1.-age)*smoothstep(.36,.82,lens.y+.23*lens.x*lens.x);
       eye+=(1.-smoothstep(.77,1.,edge))*(vec3(.107,.132,.174)*sky*frame+vec3(.066,.042,.023)*bounce+
-        vec3(1.,.95,.86)*reflection+vec3(.036,.047,.062)*smoothstep(.13,.78,q.y)*fresnel);
-      eye+=age*diffuseColor.rgb*(.144+.25*exp(-abs(r-.496)*9.))*(1.-smoothstep(.38,.94,r))*smoothstep(.91,1.32,pupil);
+        vec3(1.,.95,.86)*reflection*(1.+.76*age)+vec3(.036,.047,.062)*smoothstep(.13,.78,q.y)*fresnel);
+      eye+=age*diffuseColor.rgb*(.066+.184*exp(-abs(r-.496)*9.))*(1.-smoothstep(.38,.94,r))*smoothstep(.91,1.32,pupil);
       eye+=vec3(.27,.22,.16)*(meniscus+.44*exp(-45.*length(q-vec2(.414,-.5))));
       diffuseColor.rgb=eye;
     `,
@@ -154,30 +156,30 @@ function eyeFrame(d: DNA) {
       0.269 +
       young * (d.face === 1 ? 0.014 : 0.009) -
       0.033 * age -
-      [0.038, 0.032, 0.037, 0.029][d.face] * adult,
+      [0.092, 0.093, 0.094, 0.082][d.face] * adult,
     height =
       0.273 -
       young * (d.face === 0 ? 0.009 : 0.003) -
       0.119 * age -
-      [0.012, 0.026, 0.012, 0.022][d.face] * adult
+      [0.041, 0.059, 0.042, 0.045][d.face] * adult
 
   const slope = d.face === 0 || d.face === 3 ? 0.062 : 0
   const matrix = new T.Matrix4().set(
     0.684 * width,
     0,
     -0.729,
-    -0.68 + 0.018 * adult - (d.body >= 10 ? 0.026 * (1 - age) ** 3 : 0),
+    -0.68 + 0.049 * adult - (d.body >= 10 ? 0.026 * (1 - age) ** 3 : 0),
     young * [0.018, 0.032, 0.006, 0.024][d.face] +
       0.067 * age +
-      adult * [-0.047, -0.011, -0.012, -0.016][d.face] +
+      adult * [-0.031, -0.014, -0.014, -0.019][d.face] +
       brow * 0.212 * (1 - age),
     height,
     0,
-    0.083 + 0.012 * age - (d.body >= 10 ? 0.039 * (1 - age) ** 3 : 0),
+    0.083 + 0.012 * age + adult * 0.012 - (d.body >= 10 ? 0.039 * (1 - age) ** 3 : 0),
     0.729 * width,
     -slope * 0.45,
     0.684,
-    0.644 + slope * 0.58 + 0.017 * adult - (d.body >= 10 ? 0.043 * (1 - age) ** 3 : 0),
+    0.644 + slope * 0.58 + 0.024 * adult - (d.body >= 10 ? 0.043 * (1 - age) ** 3 : 0),
     0,
     0,
     0,
@@ -189,7 +191,8 @@ function eyeFrame(d: DNA) {
     1 - 0.31 * age * abs(u) - young * (0.127 - 0.068 * u) * Math.min(1, u * u)
   // The inner corner drains toward the nose. Ease this displacement
   // across the bridge, continuing the same line into the surrounding skin.
-  const cornerDrop = (u: number) => young * (d.face === 1 ? 0.122 : 0.182) * smooth(-u, 0.51, 1.09)
+  const cornerDrop = (u: number) =>
+    adult * 0.12 * smooth(-u, 0.41, 1) + young * (d.face === 1 ? 0.122 : 0.182) * smooth(-u, 0.51, 1.09)
   return { age, brow, matrix, young, taper, cornerDrop }
 }
 
@@ -239,6 +242,7 @@ export function sockets(g: T.BufferGeometry, d: DNA) {
 export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boolean) {
   const { age, brow, matrix, young, taper, cornerDrop } = eyeFrame(d)
   const point = new T.Vector3()
+  const adult = jawGrowth(d)
   const cols = preview ? 16 : 36,
     rows = preview ? 8 : 16
   const pos: number[] = [],
@@ -259,7 +263,8 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
     return point.toArray()
   }
   const depth = (x: number, y: number) =>
-    (0.096 - young * 0.013 - (0.073 + young * 0.008) * (x * x + y * y)) * (1 - 0.39 * age)
+    (0.096 - young * 0.013 - (0.073 + young * 0.008) * (x * x + y * y)) *
+    (1 - 0.39 * age - 0.119 * adult)
   const index = (a: number, n: number, list: number[]) =>
     list.push(a - n - 1, a - n, a, a - n - 1, a, a - 1)
   for (const s of [-1, 1]) {
@@ -295,6 +300,12 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
           const col = palette[j]
             .clone()
             .multiplyScalar([0.37, 0.45, 0.62, 0.73, 0.825, 1, 0.96, 0.91, 0.86][j])
+          if (adult) {
+            // A soft occlusion band wraps under the projecting orbital shelf.
+            col.multiplyScalar(
+              1 - adult * arc * (sign > 0 ? 0.65 : 0.29) * smooth(j, 0, 3) * (1 - smooth(j, 5, 8)),
+            )
+          }
           if (young) {
             const lower = sign < 0
             // Light from the muzzle is reflected in the lower fold.
@@ -370,8 +381,12 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
       const [s, u, v, j] = coords[i]
       const upper = i % (skin.length * 2) < skin.length
       const rest = upper
-        ? 0.927 - brow - 0.106 * age + (0.041 * u - 0.142 * u * u) * (1 - age)
-        : 0.906 - 0.102 * age - (0.118 * u * u + 0.037 * u) * (1 - age)
+        ? 0.927 -
+          brow -
+          0.106 * age -
+          adult * (0.263 - 0.081 * u - 0.108 * u * u) +
+          (0.041 * u - 0.142 * u * u) * (1 - age)
+        : 0.906 - 0.102 * age - adult * (0.036 - 0.047 * u) - (0.118 * u * u + 0.037 * u) * (1 - age)
       // Vary the upper arc independently of the smile in the lower lid.
       const juvenile = upper
         ? [0.933, 0.878, 0.944, 0.89][d.face] + 0.116 * u - 0.077 * u * u
@@ -382,7 +397,9 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
       const r = radial[j] * (1 - young * (0.15 + abs(v) * (upper ? -0.1 : 0.11)))
       const px = u * (1 + r)
       const py = v * ((aperture + r) * (1 - fold) + (upper ? -0.23 : 0.205) * fold)
-      const ridge = 0.91 + abs(v) * (upper ? 0.23 + 1.19 * age + 2 * squint + 0.58 * asym * s : -0.19)
+      const ridge =
+        0.91 +
+        abs(v) * (upper ? 0.23 + 1.19 * age - 0.655 * adult + 2 * squint + 0.58 * asym * s : -0.19)
       const z =
         depth(px, py) +
         (1 - young * (0.34 + abs(v) * (upper ? -0.18 : 0.15))) * relief[j] * ridge +
