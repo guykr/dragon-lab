@@ -1,10 +1,11 @@
 import { shadeCreases } from './occlusion.ts'
 import { hatchlingWing, flukes } from './hatchling.ts'
-import { jawGrowth, facePlates } from './mature.ts'
+import { deepJaw, jawGrowth, facePlates } from './mature.ts'
 import { eyes, expression } from './eyes.ts'
 import { matureSnout, bill, muzzle, sweptHorn } from './face.ts'
 import { coat, headTraits, features, lacewings } from './species.ts'
 import { elemental, mantle, infuseWing } from './elements.ts'
+import { bindBreath } from './breath.ts'
 import { anatomy, skull } from './anatomy.ts'
 import { accents } from './sparks.ts'
 import { scutes } from './scutes.ts'
@@ -108,7 +109,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   headTraits(h, d, c)
   const grow = jawGrowth(d)
   // Scooped lower jaw, dark lip and a soft muzzle.
-  if (d.body === 7 && !beak && !cat) {
+  if (deepJaw(d)) {
     h.oval(
       [-0.926, -0.19, 0],
       [0.85, 0.31, 0.727],
@@ -403,8 +404,8 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
       for (const target of weights) target[0] = value
     }
   }
-  const bite = grow && control(jaw, 'Bite')
-  const flare = grow && control(pores, 'Nostrils')
+  const bite = grow && !deepJaw(d) && control(jaw, 'Bite')
+  const flare = grow && !deepJaw(d) && control(pores, 'Nostrils')
   const arches = grow ? brows.map((part, i) => control(part, i ? 'Right brow' : 'Left brow')) : []
   const look = d.body === 5 ? () => {} : eyes(head, d, c, materials, preview)
   function emote(mood: ReturnType<ReturnType<typeof expression>>) {
@@ -412,8 +413,8 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
     if (bite && flare) {
       bite(mood.bite)
       flare(mood.flare)
-      arches.forEach((lift, i) => lift(mood.raise - mood.squint * 0.46 + sides[i] * mood.asym))
     }
+    arches.forEach((lift, i) => lift(mood.raise - mood.squint * 0.46 + sides[i] * mood.asym))
   }
   return { head, emote }
 }
@@ -1028,14 +1029,14 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
       ),
     )
     if (d.body < 10 && d.wings !== 5) g.scale.multiplyScalar(1 - 0.24 * (1 - age) ** 2)
-    if (d.wings === 1) g.rotation.y = -s * age * (d.body === 11 ? -0.074 : d.body === 1 ? 0.49 : 0.64)
+    if (d.wings === 1) g.rotation.y = -s * age * (d.body === 11 ? -0.287 : d.body === 1 ? 0.49 : 0.64)
     if (d.body === 12) {
       g.position.x += 0.59 * age
       g.rotation.y = s * 0.317 * age
       g.scale.x *= 1 + age * 0.24
     }
     if (d.body === 11) {
-      g.position.x += 0.264 * age
+      g.position.x += 0.221 * age
       g.scale.z *= 1 - 0.24 * age
       g.scale.x *= 1 - 0.408 * age
     }
@@ -1052,12 +1053,14 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   }
   const torso = body.finish(materials)
   root.add(torso, head, ...wings)
+  const breathe = !preview && age ? bindBreath(torso, spine, plan.breast, age) : undefined
   const sparks = accents(d, materials, torso, head, wings)
   function pose(t: number) {
     advance(t)
     fx.tick(t)
     sparks.update(t)
     const b = sin(t * 1.83)
+    breathe?.(b)
     head.position.y = hy + b * 0.032
     const mood = emotion(t)
     emote(mood)

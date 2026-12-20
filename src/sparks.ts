@@ -39,11 +39,11 @@ export function accents(d: DNA, mat: Materials, torso: T.Group, head: T.Group, w
       if (jaw) {
         if (a.x > -0.62) continue
         a.z += Math.sign(a.z) * 0.064
-        if (morph) delta.fromBufferAttribute(morph, i)
       } else {
         n.fromBufferAttribute(normal, i)
         a.addScaledVector(n, 0.025 + 0.092 * rng())
       }
+      if (morph) delta.fromBufferAttribute(morph, i)
       const air = !jaw && rng() < 0.25
       if (air) a.addScaledVector(n, 0.13 + 0.24 * rng())
       const size = (jaw ? 0.176 : wing ? 0.23 : 0.246) * (0.38 + 1.4 * rng() ** 3)

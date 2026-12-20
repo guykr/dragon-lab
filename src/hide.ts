@@ -414,6 +414,10 @@ export function keratin() {
   float trench=1.-smoothstep(.01,.108,abs(fract(ring+.5)-.5));
   float cut=1.-smoothstep(.005,.057,abs(fract(ring+.41)-.5));
   float striation=sin(angle*43.+sin(angle*17.+4.*t)+t*6.)*.108+.085*cos(angle*86.+t*19.);
+  float ridges=sin(173.*angle+18.*t+1.42*sin(29.*angle+11.*t));
+  float split=smoothstep(.81,.993,cos(18.*angle+1.75*sin(7.*angle+12.*t)))*smoothstep(.25,.87,sin(14.*ring+3.*angle));
+  float grain=sin(angle*137.+t*214.)*sin(4.*angle+t*217.);
+  diffuseColor.rgb*=1.+(.13*ridges+.079*grain-.34*split)*(1.-smoothstep(.012,.052,fwidth(hornUV.x)));
   diffuseColor.rgb*=1.-.55*trench+.46*cut+.097*cos(6.283*ring)+striation*(1.-smoothstep(.025,.11,fwidth(hornUV.x)));
   `,
       )

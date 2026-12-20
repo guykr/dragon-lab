@@ -72,7 +72,7 @@ export function cornea() {
       eye*=1.-.33*(1.-age)*smoothstep(.36,.82,lens.y+.23*lens.x*lens.x);
       eye+=(1.-smoothstep(.77,1.,edge))*(vec3(.107,.132,.174)*sky*frame+vec3(.066,.042,.023)*bounce+
         vec3(1.,.95,.86)*reflection+vec3(.036,.047,.062)*smoothstep(.13,.78,q.y)*fresnel);
-      eye+=age*diffuseColor.rgb*(.213+.31*exp(-abs(r-.496)*9.))*(1.-smoothstep(.38,.94,r))*smoothstep(.91,1.32,pupil);
+      eye+=age*diffuseColor.rgb*(.144+.25*exp(-abs(r-.496)*9.))*(1.-smoothstep(.38,.94,r))*smoothstep(.91,1.32,pupil);
       eye+=vec3(.27,.22,.16)*(meniscus+.44*exp(-45.*length(q-vec2(.414,-.5))));
       diffuseColor.rgb=eye;
     `,
@@ -250,7 +250,7 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
     lidIdx: number[] = []
   const skin = [c.black, c.ink, c.skin, c.skin, c.skin, c.skin, c.skin, c.skin, c.skin]
   const coords: [number, number, number, number][] = []
-  const pigment = c.iris.clone()
+  const pigment = c.iris.clone().multiplyScalar(1 - (d.element === 4 ? 0.64 : 0.23) * jawGrowth(d))
   if (d.echo === undefined && (d.element === 3 || d.element === 1))
     pigment.lerp(d.element === 3 ? new T.Color(0xcb48ff) : new T.Color(0xff5309), jawGrowth(d))
   const lens = (s: number, u: number, v: number, distance: number) => {

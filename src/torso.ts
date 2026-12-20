@@ -47,7 +47,7 @@ export function ribcage(d: DNA, spine: V[], radii: number[], h: number, bulk: nu
     ].entries()) {
       const chest = 1 - MathUtils.smoothstep(u, 0.31, 0.72)
       const sternum = i === 5 ? 1 : i === 4 ? 0.46 : 0
-      const lift = age * chest * sternum
+      const lift = age * chest * sternum * MathUtils.smoothstep(u, 0, 0.13)
       const width = z * power * (0.86 + 0.14 * age) * (1 + chest * (plan.breast - 0.805) * 0.76)
       if (tall) {
         // Rotate the rig upright. The ventral seam faces forward (-X).

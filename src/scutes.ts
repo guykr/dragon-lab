@@ -50,9 +50,14 @@ export function scutes(part: Part, d: DNA, face: boolean, preview: boolean) {
     flow.normalize()
     across.crossVectors(n, flow).normalize()
     const size = pitch * (0.72 + rng() * 0.61) * (0.68 + 0.32 * stage)
-    const length = size * (face ? 1.42 : 1.25)
+    // Armored shoulders carry longer shields than the flanks. Short
+    // scales on the bridge give way to swept plates at the horn roots.
+    const ridge = face
+      ? MathUtils.smoothstep(y, 0.34, 0.689)
+      : MathUtils.smoothstep(side, 0.728, 1.09) * MathUtils.smoothstep(y, 0.91, 1.62)
+    const length = size * ((face ? 1.42 : 1.25) + ridge * 0.475)
     const width = size * (0.46 + rng() * 0.18)
-    const height = size * (face ? 0.202 : 0.127) * (0.73 + 0.58 * rng())
+    const height = size * (face ? 0.202 : 0.127) * (1 + ridge * 1.19) * (0.73 + 0.58 * rng())
     const pigment = 0.83 + rng() * 0.37
     for (let j = 0; j < 5; j++) {
       const u = j / 4
@@ -61,7 +66,8 @@ export function scutes(part: Part, d: DNA, face: boolean, preview: boolean) {
         const v = k / 2 - 1,
           at = positions.length / 3
         const edge = v * v
-        const h = height * ((1.083 - 0.98 * edge) * shape + 0.49 * u - 0.426)
+        const h =
+          height * ((1.083 - 0.98 * edge) * shape + (0.49 + 0.48 * ridge) * u - 0.426 - 0.201 * ridge)
         q.copy(point)
           .addScaledVector(flow, length * (u - 0.41 - 0.147 * edge * shape))
           .addScaledVector(across, width * v * (0.026 + 0.974 * shape))

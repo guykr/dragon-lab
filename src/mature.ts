@@ -4,8 +4,11 @@ import { maturity, random, type DNA } from './dna.ts'
 import type { Style } from './dragon.ts'
 const { sin, cos, PI, sqrt, max, min } = Math
 const smooth = MathUtils.smoothstep
+// The lantern fish jaw is one matched upper/lower pair. Inherited bills
+// and whiskered muzzles must replace both halves, even on a hatchling.
+export const deepJaw = (d: DNA) => d.body === 7 && d.face === 0
 export function jawGrowth(d: DNA) {
-  return d.body === 5 || d.body === 7 ? 0 : smooth(maturity(d), 0.2, 1)
+  return smooth(maturity(d), 0.2, 1)
 }
 
 // A relative pose target on each moving surface. Three batches these by material
@@ -62,7 +65,7 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
     const lip = -0.237 - 0.084 * t - 0.058 * sin(PI * t) + 0.035 * sin(2 * PI * t + 0.46) + age * curl
     const open = smooth(t, 0.16, 0.786)
     const gap =
-      (raptor ? 0.019 : fire ? 0.158 : broad ? 0.079 : sea ? 0.047 : 0.074) * open * (0.61 + 0.39 * age)
+      (raptor ? 0.019 : fire ? 0.189 : broad ? 0.079 : sea ? 0.047 : 0.074) * open * (0.61 + 0.39 * age)
     const h =
       (1.076 -
         (raptor ? 0.18 : 0.172) * (1 - smooth(t, 0, 0.448)) -
@@ -160,6 +163,7 @@ export function adultJaw(p: Part, rigid: Part, d: DNA, c: Style, nose: number, p
       const inset = (raptor ? 0.138 : 0.033) * smooth(t, 0.32, 1)
       const chin =
         (0.537 - 0.354 * t) *
+        (raptor ? 1 - 0.334 * (1 - smooth(t, 0, 0.54)) : 1) *
         depth *
         taper *
         (1 + age * smooth(t, 0.26, 0.92) * (broad ? 0.27 : raptor ? -0.48 : sea ? -0.035 : -0.22))
@@ -401,6 +405,26 @@ export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: bo
     }
     // A feathered crest, a wide swim fin, or shorter defensive cheek fins.
     if (bird) {
+      // The short cheek coverts overlap the mandibular hinge. Keep their
+      // roots behind the bill and beneath the movable lower lid.
+      for (let j = 0; j < 14; j++) {
+        const u = j / 13
+        const from = Q(-0.641 + 0.57 * u, -0.205 - 0.26 * u, 0.553 + 0.23 * sin(PI * u * 0.815))
+        const end = plus(
+          from,
+          Q((0.341 + 0.209 * u) * a, -(0.146 + 0.18 * u + 0.063 * sin(j * 2.2)) * a, 0.24 * a),
+        )
+        p.blade(
+          from,
+          end,
+          0.079 * a,
+          [dark, skin, edge, skin],
+          Q(-0.234, 0.063, 1),
+          Q(0.027, -0.034, 0.113),
+          0.32,
+          'plume',
+        )
+      }
       for (let layer = 0; layer < 3; layer++) {
         for (let i = 0; i < 8; i++) {
           const t = i / 7
@@ -424,10 +448,19 @@ export function facePlates(p: Part, brows: Part[], d: DNA, c: Style, preview: bo
         tips: V[] = []
       for (let j = 0; j < 6; j++) {
         const t = j / 5
-        const from = Q(-0.314 + 0.263 * t, 0.31 - 0.812 * t, 0.706 + 0.088 * sin(PI * t))
+        const from = Q(
+          -0.314 + 0.263 * t,
+          0.31 - 0.812 * t,
+          0.706 + 0.088 * sin(PI * t) - 0.214 * t ** 4,
+        )
         const reach = (sea ? 1.765 : 1.193) * (1 - 0.696 * t + 0.055 * cos(j * 3.2)) * a
         roots.push(from)
-        tips.push(plus(from, Q(reach, (0.505 - 1.032 * t) * a, ((sea ? 0.74 : 0.886) - 0.427 * t) * a)))
+        tips.push(
+          plus(
+            from,
+            Q(reach, (0.505 - 1.032 * t) * a, ((sea ? 0.74 : 0.886) - 0.427 * t + 0.214 * t ** 4) * a),
+          ),
+        )
       }
       // Scalloped membrane, with a cupped leading edge between each rib.
       for (let j = 0; j < 5; j++) {

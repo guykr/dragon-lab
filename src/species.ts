@@ -1,5 +1,5 @@
 import { crown, plumage, gills } from './hatchling.ts'
-import { jawGrowth } from './mature.ts'
+import { deepJaw, jawGrowth } from './mature.ts'
 import * as T from 'three'
 import { Part, grad, plus, lerp, type V, type Materials } from './mesh.ts'
 import { maturity, level, random, type DNA } from './dna.ts'
@@ -80,12 +80,17 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
           smooth(a.x, -1.23, -0.879) *
           (1 - smooth(-a.x, 0.285, 0.517) * (1 - smooth(Math.abs(a.y + 0.335), 0.082, 0.173)))
         : smooth(a.y, 0.169, 0.311) * (1 - smooth(a.x, 1.75, 2.31))
-    if (face && jawGrowth(d) && a.x < -0.94 + (feather ? 0.55 : 1.09) * jawGrowth(d) - 0.14 * rng())
+    if (face && jawGrowth(d) && a.x < -0.94 + (feather ? 0.824 : 1.09) * jawGrowth(d) - 0.14 * rng())
       continue
     const density = brush ? 0.73 : face ? (feather ? 0.245 : 0.293) : feather ? 0.176 : 0.18
     const coverage =
       feather && !face
-        ? 1 - age * 0.986 * smooth(cheek, 0.31, 0.704) * (1 - smooth(a.y, 1.609, 2.415))
+        ? 1 -
+          age *
+            0.986 *
+            smooth(cheek, 0.31, 0.704) *
+            (1 - smooth(a.y, 1.609, 2.415)) *
+            (0.16 + 0.84 * smooth(a.y, 0.434, 0.723))
         : d.body === 6
           ? 0.14
           : d.body === 10 && d.element === 1
@@ -346,8 +351,10 @@ export function headTraits(p: Part, d: DNA, c: Style) {
       [dark, light, white],
     )
     p.oval([-1.71, 0.87, 0], [0.145, 0.198, 0.145], color(0x87fff2), zero, 'light')
-    p.oval([-0.89, -0.574, 0], [0.93, 0.32, 0.768], [ink, ink, dark], [0, 0, 0.12])
-    p.oval([-0.98, -0.723, 0], [1.018, 0.203, 0.808], [dark, light, belly], [0, 0, 0.13])
+    if (deepJaw(d)) {
+      p.oval([-0.89, -0.574, 0], [0.93, 0.32, 0.768], [ink, ink, dark], [0, 0, 0.12])
+      p.oval([-0.98, -0.723, 0], [1.018, 0.203, 0.808], [dark, light, belly], [0, 0, 0.13])
+    }
   }
   if (d.body === 12 && level(d) === 1) crown(p, c)
   else if (d.body === 12 && jawGrowth(d) < 0.45) {
@@ -407,7 +414,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
       )
       p.oval(tip, [0.077, 0.113, 0.084], accent, zero, 'light')
     }
-    if (d.body === 7)
+    if (deepJaw(d))
       for (let j = 0; j < 9; j++) {
         const a = 0.11 + j * 0.215
         const root = Q(-0.98 - 0.935 * cos(a), -0.695 - 0.12 * cos(a), 0.762 * sin(a))

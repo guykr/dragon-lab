@@ -2,7 +2,7 @@ import { cranium } from './cranium.ts'
 import { trunk, upperLimb } from './torso.ts'
 import { adultPlan } from './development.ts'
 import { paw as sculptPaw, forelimb } from './limbs.ts'
-import { jawGrowth } from './mature.ts'
+import { deepJaw, jawGrowth } from './mature.ts'
 import { sockets } from './eyes.ts'
 import { MathUtils } from 'three'
 import { Sculpt } from './sculpt.ts'
@@ -649,7 +649,8 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
         clamp((width - abs(z)) * 6) *
         clamp((-nx - 0.13) * 3) *
         clamp((-x - 0.35) * 3) *
-        clamp((y - 0.54) * 3)
+        clamp((y - 0.54) * 3) *
+        (wolf ? 1 - MathUtils.smoothstep(y, hy - 0.42, hy - 0.05) : 1)
       const plate = (1 + cos((y - 0.621 * abs(z) + 0.049 * x) * 26)) * 0.5
       const base = skin
         .clone()
@@ -698,7 +699,8 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
           clamp((0.61 - z) * 6) *
           clamp((-x - 0.48) * 3) *
           clamp((-foot.attributes.normal.getX(i) - 0.2) * 3) *
-          clamp((y - 0.56) * 3)
+          clamp((y - 0.56) * 3) *
+          (wolf ? 1 - MathUtils.smoothstep(y, hy - 0.42, hy - 0.05) : 1)
         const phase = (y - 0.621 * z + 0.049 * x) * 26
         points.setX(i, x - 0.062 * age * coverage * (0.5 - 0.5 * cos(phase + 0.883)) ** 0.64)
       }
@@ -719,7 +721,7 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
   const blunt = d.face === 2,
     bill = d.face === 1
   const juvenile = (d.body >= 10 ? 1 : 0.71) * (1 - maturity(d)) ** 2
-  const hasSnout = !growth && d.face !== 1 && (d.body !== 7 || d.face === 2)
+  const hasSnout = !growth && d.face !== 1 && !deepJaw(d)
   const closed = hasSnout && maturity(d) < 0.24
   const smile = d.body === 11 && d.face === 0 && !maturity(d)
   const lipHeight = (x: number) => {
