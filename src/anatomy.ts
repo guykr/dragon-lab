@@ -1,3 +1,5 @@
+import { cranium } from './cranium.ts'
+import { trunk, upperLimb } from './torso.ts'
 import { adultPlan } from './development.ts'
 import { paw as sculptPaw, forelimb } from './limbs.ts'
 import { jawGrowth } from './mature.ts'
@@ -315,9 +317,9 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
       settle(
         1,
         [hx + (upright || bird ? 0.34 : 0.525), hy + (wolf || cat || heavy ? 0.086 : -0.32), 0],
-        wolf ? 0.65 : bird ? 0.425 : 0.49,
+        wolf ? 0.676 : bird ? 0.424 : upright ? 0.604 : 0.49,
       )
-      settle(2, [chest - 0.32, h + neckRise, 0], wolf ? 0.885 : bird ? 0.54 : 0.606)
+      settle(2, [chest - 0.32, h + neckRise, 0], wolf ? 0.908 : bird ? 0.54 : upright ? 0.682 : 0.606)
       settle(3, [chest, h + (upright ? 0.87 : bird ? 0.43 : 0.167), 0], plan.breast)
       settle(4, [upright ? -0.19 : 0, h + (upright ? 0.194 : -0.093), 0], upright ? 0.733 : 0.585)
       settle(5, [upright ? 0.19 : 1.08, h - 0.105, 0], 0.625)
@@ -352,7 +354,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     [3.78 + age * 1.45, 4.09 + age * 0.81, 2.19 + age * 0.55],
     preview ? 0.071 : pup && !age ? 0.036 : 0.044 + age * (pup ? -0.004 : 0.003),
   )
-  field.stroke(spine, radii, 0.076)
+  trunk(field, d, spine, radii, h, bulk)
   const { ink, dark, skin, light, belly, accent, gold } = c
   if (insect) {
     for (const s of [-1, 1])
@@ -397,11 +399,12 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
       }
   }
   if (upright) {
-    field.oval(
-      [grow(-0.13, -0.37), grow(1.14, 2.09), 0],
-      [grow(0.79, 0.734), 0.951 + 0.18 * age, 0.78 + 0.023 * age],
-      0.23,
-    )
+    if (age < 0.45)
+      field.oval(
+        [grow(-0.13, -0.37), grow(1.14, 2.09), 0],
+        [grow(0.79, 0.734), 0.951 + 0.18 * age, 0.78 + 0.023 * age],
+        0.23,
+      )
     for (const s of [-1, 1]) {
       const Q = (x: number, y: number, z: number): V => [x, y, z * s]
       // Fan the thigh across the flank before turning the shin back to
@@ -410,7 +413,8 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
       const knee = Q(-0.15 - 0.235 * age, 0.536 + 0.61 * age, 0.655 + 0.214 * age)
       const hock = Q(0.126 + 0.389 * age, 0.291 + 0.273 * age, 0.637 + 0.19 * age)
       const pad = Q(-0.126 + 0.11 * s * age, 0.177 + 0.036 * age, 0.644 + 0.211 * age)
-      field.oval(thigh, [0.449 + 0.172 * age, 0.516 + 0.181 * age, 0.344 + 0.111 * age], 0.193)
+      if (age >= 0.3) field.fuse(upperLimb(thigh, knee, s, 0.506, true, age), 1, 0.134)
+      else field.oval(thigh, [0.449 + 0.172 * age, 0.516 + 0.181 * age, 0.344 + 0.111 * age], 0.193)
       field.stroke(
         [thigh, knee, hock, pad],
         [0.351, 0.281 + 0.099 * age, 0.189 + 0.055 * age, 0.173 + 0.044 * age],
@@ -422,9 +426,9 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
         const chest = Q(-0.51 - 0.53 * age, 1.42 + 1.227 * age, 0.451)
         field.stroke(
           [plus(chest, [-0.19, -0.049, -0.24 * s]), chest, plus(chest, [0.22, 0.21, 0.31 * s])],
-          [0.24 * age, 0.441 * age, 0.304 * age],
-          0.134,
-          [0.92, 1.04, 1],
+          [0.18 * age, 0.342 * age, 0.247 * age],
+          0.216,
+          [0.96, 1.21, 1],
         )
         field.stroke(
           [thigh, plus(knee, [0.119, 0.23, s * 0.12]), knee],
@@ -443,16 +447,18 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     }
   }
   if (!wyrm && !coil && !sea && !insect && !upright) {
-    field.oval(
-      [-0.365 - 0.485 * age, h + 0.068, 0],
-      [(0.825 + 0.24 * age) * bulk, (0.714 + 0.144 * age) * bulk, (0.664 + 0.122 * age) * bulk],
-      0.273,
-    )
-    field.oval(
-      [0.649 + 0.45 * age, h - 0.08 * age, 0],
-      [(0.686 + 0.111 * age) * bulk, (0.56 + 0.11 * age) * bulk, 0.57 * bulk],
-      0.24,
-    )
+    if (age < 0.45) {
+      field.oval(
+        [-0.365 - 0.485 * age, h + 0.068, 0],
+        [(0.825 + 0.24 * age) * bulk, (0.714 + 0.144 * age) * bulk, (0.664 + 0.122 * age) * bulk],
+        0.273,
+      )
+      field.oval(
+        [0.649 + 0.45 * age, h - 0.08 * age, 0],
+        [(0.686 + 0.111 * age) * bulk, (0.56 + 0.11 * age) * bulk, 0.57 * bulk],
+        0.24,
+      )
+    }
     for (const s of [-1, 1])
       for (const slot of wyvern ? [1] : d.body === 8 ? [-1, 0, 1] : [-1, 1]) {
         const back = slot === 1
@@ -468,7 +474,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
         const lead = d.body === 8 ? 0 : (s === 1 ? 1 : -1) * (low ? 0.229 : 0.095) * (back ? -1 : 1)
         const A = (dx: number, y: number, dz: number): V => [x + dx, y, s * (z + dz)]
         const hip = A(back ? 0.063 : 0.062, h * 0.966 + (back ? -0.083 : 0.127) * age, 0)
-        const knee = A((back ? -0.244 : 0.123) * (1 + age * 0.76), h * 0.65, 0.097 + 0.12 * age)
+        const knee = A((back ? -0.191 : 0.144) * (1 + age * 0.76), h * 0.65, 0.097 + 0.12 * age)
         const heel = A(
           (back ? 0.152 : -0.053) + lead + age * (back ? 0.141 : wolf ? -0.25 : -0.09),
           0.321 + (back ? 0.225 : 0.153) * age,
@@ -477,28 +483,31 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
         const paw = A(
           (back ? -0.049 : -0.239) + lead + age * (back ? 0.104 : s === 1 ? -0.57 : -0.202),
           (pup ? 0.178 : 0.191) + 0.028 * age,
-          0.177 + 0.158 * age,
+          0.177 + (wolf ? 0.292 : 0.158) * age,
         )
-        if (pup || (!cat && age > 0)) {
-          // A long shoulder blade slopes toward the spine. The thigh is
-          // deeper and rounds back to the pelvis above the bent knee.
-          const anchor = A(back ? -0.112 : 0.245, h * (back ? 1.14 : 1.27), -0.121)
-          const muscle = A(back ? -0.093 : 0.118, h * 0.844, 0.074)
-          field.oval(
-            hip,
-            [
-              w * (back ? 1.076 : 1.16 - age * 0.138),
-              w * (1.18 + age * 0.127),
-              w * (0.963 - age * 0.046),
-            ],
-            0.216 + age * 0.09,
-          )
-          field.stroke(
-            [anchor, hip, muscle, knee],
-            [w * 0.52, w * 0.871, w * 0.926, w * (back ? 0.778 : 0.719)],
-            0.108,
-            [1.034, 1, 0.93],
-          )
+        if (pup || (!cat && age > 0) || age >= 0.3) {
+          if (age >= 0.3) field.fuse(upperLimb(hip, knee, s, w, back, age), 1, 0.235)
+          else {
+            // A long shoulder blade slopes toward the spine. The thigh is
+            // deeper and rounds back to the pelvis above the bent knee.
+            const anchor = A(back ? -0.112 : 0.245, h * (back ? 1.14 : 1.27), -0.121)
+            const muscle = A(back ? -0.093 : 0.118, h * 0.844, 0.074)
+            field.oval(
+              hip,
+              [
+                w * (back ? 1.076 : 1.16 - age * 0.138),
+                w * (1.18 + age * 0.127),
+                w * (0.963 - age * 0.046),
+              ],
+              0.216 + age * 0.09,
+            )
+            field.stroke(
+              [anchor, hip, muscle, knee],
+              [w * 0.52, w * 0.871, w * 0.926, w * (back ? 0.778 : 0.719)],
+              0.108,
+              [1.034, 1, 0.93],
+            )
+          }
           if (age > 0.2) {
             // The scapular spine and the two heads of the triceps converge
             // at the elbow. Keep the lower leg narrower than the upper arm.
@@ -534,11 +543,11 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
           field.stroke(
             [knee, lerp(knee, heel, 0.44), heel, ankle, paw],
             [
-              w * 0.671,
-              w * (back ? 0.553 : 0.618),
-              0.167 + (wolf ? 0.154 : 0.061) * age,
-              0.179 + (wolf ? 0.136 : 0.069) * age,
-              0.162 + (wolf ? 0.139 : 0.057) * age,
+              w * 0.754,
+              w * (back ? 0.627 : 0.688),
+              0.167 + (wolf ? 0.201 : 0.061) * age,
+              0.179 + (wolf ? 0.166 : 0.069) * age,
+              0.162 + (wolf ? 0.167 : 0.057) * age,
             ],
             0.078,
           )
@@ -635,20 +644,22 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     }
     if (pup && d.pattern === 3) {
       // The breast narrows from the clavicle toward the hips. Soft folds follow the throat.
-      const width = (upright ? 0.416 : 0.58) + 0.088 * sin((y - 0.96) * 2.58)
+      const width = (upright ? 0.523 : 0.65) + 0.088 * sin((y - 0.96) * 2.58)
       const bib =
         clamp((width - abs(z)) * 6) *
         clamp((-nx - 0.13) * 3) *
         clamp((-x - 0.35) * 3) *
         clamp((y - 0.54) * 3)
-      const plate = (1 + cos((y - 0.454 * abs(z) + 0.049 * x) * 22)) * 0.5
+      const plate = (1 + cos((y - 0.621 * abs(z) + 0.049 * x) * 26)) * 0.5
       const base = skin
         .clone()
         .lerp(dark, 0.3 * clamp(0.59 - ny))
         .lerp(light, 0.11 * clamp(ny))
       return base
-        .lerp(belly, bib * (bird ? 0.21 : wolf ? 0.42 : 0.76))
-        .multiplyScalar((0.79 + 0.21 * clamp(y * 1.29)) * (1 - 0.32 * bib * plate ** 4))
+        .lerp(belly, bib * (bird ? 0.21 : wolf ? 0.631 : 0.834))
+        .multiplyScalar(
+          (0.79 + 0.21 * clamp(y * 1.29)) * (1 + 0.34 * age * bib) * (1 - 0.53 * bib * plate ** 4),
+        )
     }
     const front = clamp((-x - 0.34) * 1.4)
     const tummy = clamp(0.5 + (0.87 * ny + 0.69 * nx * front) * 0.52)
@@ -684,12 +695,12 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
         const x = points.getX(i),
           z = abs(points.getZ(i))
         const coverage =
-          clamp((0.55 - z) * 6) *
+          clamp((0.61 - z) * 6) *
           clamp((-x - 0.48) * 3) *
           clamp((-foot.attributes.normal.getX(i) - 0.2) * 3) *
           clamp((y - 0.56) * 3)
-        const phase = (y - 0.454 * z + 0.049 * x) * 22
-        points.setX(i, x - 0.036 * age * coverage * (0.5 - 0.5 * cos(phase)) ** 0.71)
+        const phase = (y - 0.621 * z + 0.049 * x) * 26
+        points.setX(i, x - 0.062 * age * coverage * (0.5 - 0.5 * cos(phase + 0.883)) ** 0.64)
       }
       if (y < 0.24) points.setY(i, max(0.001, y - 0.039 * (1 - MathUtils.smoothstep(y, 0.033, 0.24))))
     }
@@ -704,82 +715,12 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
 }
 
 export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean) {
-  const f = new Sculpt(
-    [-3.32, -1.08, -1.197],
-    [1.172, 1.095, 1.197],
-    preview ? 0.056 : d.body >= 10 && !maturity(d) ? 0.026 : 0.032,
-  )
   const growth = jawGrowth(d)
   const blunt = d.face === 2,
-    bill = d.face === 1,
-    long = d.face === 3
-  const vault = growth * (bill ? 0.04 : blunt ? -0.195 : long ? 0.02 : -0.17)
-  const jowl = growth * (blunt ? 0.084 : bill ? -0.074 : -0.034)
-  f.oval(
-    [0, vault * 0.28, 0],
-    [0.914 + growth * (long ? 0.105 : bill ? -0.102 : 0), 0.834 + vault * 0.66, 0.919 + jowl * 0.6],
-    0.13,
-  )
-  for (const side of [-1, 1])
-    f.oval(
-      [-0.253, -0.215, side * (0.606 - 0.07 * growth)],
-      [0.449, 0.345 + jowl * 0.69, 0.316 + jowl],
-      0.16,
-    )
-  if (d.body !== 5)
-    for (const side of [-1, 1]) {
-      // Cushion the orbital rim with a cheekbone and a continuous brow.
-      f.oval([-0.456, 0.036, 0.43 * side], [0.317, 0.368, 0.344], 0.076)
-      f.oval([-0.455, 0.293, 0.445 * side], [0.303, 0.172, 0.301], 0.081)
-    }
+    bill = d.face === 1
   const juvenile = (d.body >= 10 ? 1 : 0.71) * (1 - maturity(d)) ** 2
-  if (juvenile) {
-    // Bring the cheek up underneath the orbit. The zygomatic arch fans
-    // into the temple instead of ending in an isolated bump below the eye.
-    for (const s of [-1, 1]) {
-      f.oval(
-        [-0.471, -0.207, s * 0.569],
-        [0.367, 0.247, 0.271].map((v) => v * juvenile ** 0.31) as V,
-        0.121 * juvenile,
-      )
-      f.oval(
-        [-0.372, 0.304, s * 0.569],
-        [0.32, 0.194, 0.233].map((v) => v * juvenile ** 0.31) as V,
-        0.098 * juvenile,
-      )
-    }
-  }
   const hasSnout = !growth && d.face !== 1 && (d.body !== 7 || d.face === 2)
   const closed = hasSnout && maturity(d) < 0.24
-  if (growth) {
-    for (const s of [-1, 1]) {
-      f.stroke(
-        [
-          [-0.87, 0.217, 0.372 * s],
-          [-0.54, 0.304, 0.602 * s],
-          [-0.073, 0.412, 0.683 * s],
-          [0.46, 0.491, 0.562 * s],
-        ],
-        [0.068, 0.102, 0.142, 0.094],
-        0.107,
-        [1, 0.823, 1],
-      )
-      f.oval([-0.165, -0.282, 0.555 * s], [0.53, 0.296 + jowl * 0.88, 0.281 + jowl], 0.129)
-    }
-    // The nasal bones share a continuous slope with the frontal bone.
-    // Keep the outer orbit thin so the movable brow remains visible.
-    f.stroke(
-      [
-        [-0.16, 0.36, 0],
-        [-0.555, 0.294, 0],
-        [-0.813, 0.212, 0],
-        [-1.034, 0.137, 0],
-      ],
-      [0.389, 0.323, 0.237, bill ? 0.093 : 0.149],
-      0.113,
-      [1, 0.88, 1.32],
-    )
-  }
   const smile = d.body === 11 && d.face === 0 && !maturity(d)
   const lipHeight = (x: number) => {
     const t = clamp((-x - 0.44) / (1.416 * nose - 0.44))
@@ -796,37 +737,70 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       (d.face === 2 ? 0.021 * sin(2 * Math.PI * t) : 0.024 * cos(t * 3 * Math.PI))
     )
   }
-  if (closed) {
-    f.oval(
-      [-nose * 0.813, -0.406, 0],
-      [nose * 0.561, 0.237 - (blunt ? 0.035 : 0) * juvenile, d.face === 2 ? 0.47 : 0.566],
-      0.125,
+  function youngSkull() {
+    const f = new Sculpt(
+      [-3.32, -1.08, -1.197],
+      [1.172, 1.095, 1.197],
+      preview ? 0.056 : d.body >= 10 && !maturity(d) ? 0.026 : 0.032,
     )
-    if (juvenile)
-      for (const s of [-1, 1]) {
-        // Paired whisker pads on the cub, broader, flatter maxilla on the swimmer.
-        const center: V = blunt
-          ? [-1.125 * nose, -0.226, s * 0.213]
-          : [-0.954 * nose, -0.203, s * 0.377]
-        f.oval(center, blunt ? [0.278, 0.186, 0.216] : [0.342, 0.176, 0.233], 0.107)
+    f.oval([0, 0, 0], [0.914, 0.834, 0.919], 0.13)
+    for (const side of [-1, 1]) f.oval([-0.253, -0.215, side * 0.606], [0.449, 0.345, 0.316], 0.16)
+    if (d.body !== 5)
+      for (const side of [-1, 1]) {
+        // Cushion the orbital rim with a cheekbone and a continuous brow.
+        f.oval([-0.456, 0.036, 0.43 * side], [0.317, 0.368, 0.344], 0.076)
+        f.oval([-0.455, 0.293, 0.445 * side], [0.303, 0.172, 0.301], 0.081)
       }
-    f.oval([-nose * 1.154, -0.34, 0], [nose * 0.24, 0.188, d.face === 2 ? 0.303 : 0.432], 0.118)
+    if (juvenile) {
+      // Bring the cheek up underneath the orbit. The zygomatic arch fans
+      // into the temple instead of ending in an isolated bump below the eye.
+      for (const s of [-1, 1]) {
+        f.oval(
+          [-0.471, -0.207, s * 0.569],
+          [0.367, 0.247, 0.271].map((v) => v * juvenile ** 0.31) as V,
+          0.121 * juvenile,
+        )
+        f.oval(
+          [-0.372, 0.304, s * 0.569],
+          [0.32, 0.194, 0.233].map((v) => v * juvenile ** 0.31) as V,
+          0.098 * juvenile,
+        )
+      }
+    }
+    if (closed) {
+      f.oval(
+        [-nose * 0.813, -0.406, 0],
+        [nose * 0.561, 0.237 - (blunt ? 0.035 : 0) * juvenile, d.face === 2 ? 0.47 : 0.566],
+        0.125,
+      )
+      if (juvenile)
+        for (const s of [-1, 1]) {
+          // Paired whisker pads on the cub, broader, flatter maxilla on the swimmer.
+          const center: V = blunt
+            ? [-1.125 * nose, -0.226, s * 0.213]
+            : [-0.954 * nose, -0.203, s * 0.377]
+          f.oval(center, blunt ? [0.278, 0.186, 0.216] : [0.342, 0.176, 0.233], 0.107)
+        }
+      f.oval([-nose * 1.154, -0.34, 0], [nose * 0.24, 0.188, d.face === 2 ? 0.303 : 0.432], 0.118)
+    }
+    if (hasSnout)
+      f.oval(
+        [-nose * 0.79, -0.176, 0],
+        [nose * 0.635, d.face === 2 ? 0.298 : 0.327, d.face === 2 ? 0.51 : 0.615],
+        0.149,
+      )
+    if (hasSnout) {
+      f.oval(
+        [-nose * 0.669, 0.026, 0],
+        [0.508, 0.334 - juvenile * (blunt ? 0.073 : 0.026), 0.311 - juvenile * 0.034],
+        0.193,
+      )
+      f.oval([-nose * 1.186, -0.197, 0], [nose * 0.251, 0.232, d.face === 2 ? 0.382 : 0.491], 0.102)
+    }
+    return f.extract()
   }
-  if (hasSnout)
-    f.oval(
-      [-nose * 0.79, -0.176, 0],
-      [nose * 0.635, d.face === 2 ? 0.298 : 0.327, d.face === 2 ? 0.51 : 0.615],
-      0.149,
-    )
-  if (hasSnout) {
-    f.oval(
-      [-nose * 0.669, 0.026, 0],
-      [0.508, 0.334 - juvenile * (blunt ? 0.073 : 0.026), 0.311 - juvenile * 0.034],
-      0.193,
-    )
-    f.oval([-nose * 1.186, -0.197, 0], [nose * 0.251, 0.232, d.face === 2 ? 0.382 : 0.491], 0.102)
-  }
-  f.bake(p, (x, y, z, nx, ny, nz) => {
+  const base = growth ? cranium(d, growth, preview) : youngSkull()
+  Sculpt.paint(p, base, (x, y, z, nx, ny, nz) => {
     const t = clamp((y + 0.631) * 0.71)
     const core = grad([c.belly, c.skin, c.skin, c.light], t)
     if (juvenile && bill)

@@ -80,11 +80,12 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
           smooth(a.x, -1.23, -0.879) *
           (1 - smooth(-a.x, 0.285, 0.517) * (1 - smooth(Math.abs(a.y + 0.335), 0.082, 0.173)))
         : smooth(a.y, 0.169, 0.311) * (1 - smooth(a.x, 1.75, 2.31))
-    if (face && jawGrowth(d) && a.x < -0.94 + 1.09 * jawGrowth(d) - 0.14 * rng()) continue
+    if (face && jawGrowth(d) && a.x < -0.94 + (feather ? 0.55 : 1.09) * jawGrowth(d) - 0.14 * rng())
+      continue
     const density = brush ? 0.73 : face ? (feather ? 0.245 : 0.293) : feather ? 0.176 : 0.18
     const coverage =
       feather && !face
-        ? 1 - age * 0.84 * smooth(cheek, 0.427, 0.829) * (1 - smooth(a.y, 1.39, 2.08))
+        ? 1 - age * 0.986 * smooth(cheek, 0.31, 0.704) * (1 - smooth(a.y, 1.609, 2.415))
         : d.body === 6
           ? 0.14
           : d.body === 10 && d.element === 1
@@ -120,6 +121,7 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
       face || brush ? 0 : (1 - smooth(a.y, 0.36, 0.92 + age * 0.25)) * smooth(cheek, 0.295, 0.622)
     if (!face && !brush) {
       const tucked = smooth(-n.y, 0.23, 0.86) * (1 - smooth(a.y, 0.63, 1.16))
+      if (feather) len *= 1 - 0.44 * age * smooth(cheek, 0.321, 0.772) * (1 - smooth(a.y, 1.73, 2.54))
       len *= (1 - 0.43 * limb) * (1 - 0.49 * tucked)
     }
     const fan = face ? 1 - smooth(a.x, -0.65, 0.24) : 0

@@ -1,3 +1,4 @@
+import { upperLimb } from './torso.ts'
 import type { Sculpt } from './sculpt.ts'
 import { Part, plus, lerp, type V } from './mesh.ts'
 import type { Style } from './dragon.ts'
@@ -15,7 +16,7 @@ export function paw(
 ) {
   const wolf = body === 10,
     swimmer = body === 11
-  const size = (1 + age * (wolf ? 0.54 : 0.36)) * (back && !swimmer ? 0.93 : 1)
+  const size = (1 + age * (wolf ? 0.78 : 0.44)) * (back && !swimmer ? 0.93 : 1)
   const side = Math.sign(at[2])
   const stride = (swimmer ? 0.302 : wolf ? 0.226 : 0.246) * size
   const spread = (swimmer ? 0.21 : wolf ? 0.204 : 0.188) * size
@@ -33,7 +34,7 @@ export function paw(
     // from the center and let the tip curl down just above the ground.
     const turn = j * (0.044 + 0.042 * age) + 0.013 * side
     const length = reach + (wolf ? 0.052 : swimmer ? 0.051 : 0.083) * size + 0.208 * age
-    const root = 0.046 * size + (wolf ? 0.071 : 0.047) * age
+    const root = 0.046 * size + (wolf ? 0.082 : 0.047) * age
     part.tube(
       [
         plus(toe, [-reach * 0.44, -0.023, 0]),
@@ -41,7 +42,7 @@ export function paw(
         plus(toe, [-length * 0.794, -0.051 + 0.012 * age, turn * 0.77]),
         [toe[0] - length, 0.009, toe[2] + turn],
       ],
-      [root * 0.75, root, root * 0.7, 0.006],
+      [root * 0.87, root, root * 0.624, 0.006],
       [
         c.ink,
         c.dark,
@@ -65,7 +66,8 @@ export function forelimb(field: Sculpt, part: Part, c: Style, side: number, age:
   const elbow = local(-0.37 - 0.21 * age, 1.316 + 0.648 * age, 0.811 + 0.375 * age)
   const wrist = local(-0.694 - 0.557 * age, 1.222 + 0.31 * age, 0.876 + 0.462 * age)
   const hand = local(-0.788 - 0.641 * age, 1.158 + 0.182 * age, 0.824 + 0.477 * age)
-  field.oval(shoulder, [0.268 + 0.13 * age, 0.318 + 0.156 * age, 0.245 + 0.155 * age], 0.159)
+  if (age >= 0.3) field.fuse(upperLimb(shoulder, elbow, side, 0.353, false, age), 1, 0.183)
+  else field.oval(shoulder, [0.268 + 0.13 * age, 0.318 + 0.156 * age, 0.245 + 0.155 * age], 0.159)
   field.stroke(
     [shoulder, elbow, lerp(elbow, wrist, 0.46), wrist, hand],
     [
@@ -80,7 +82,7 @@ export function forelimb(field: Sculpt, part: Part, c: Style, side: number, age:
   if (age > 0.2) {
     const deltoid = plus(shoulder, [0.047, -0.145, 0.127 * side])
     const biceps = plus(lerp(shoulder, elbow, 0.54), [-0.135, 0.048, 0.046 * side])
-    field.stroke([deltoid, biceps, elbow], [0.372 * age, 0.307 * age, 0.213 * age], 0.094)
+    field.stroke([deltoid, biceps, elbow], [0.311 * age, 0.289 * age, 0.213 * age], 0.094)
     const tendon = plus(lerp(elbow, wrist, 0.39), [-0.066, 0.023, 0.105 * side])
     field.stroke([elbow, tendon, wrist], [0.214 * age, 0.239 * age, 0.124 * age], 0.071)
   }

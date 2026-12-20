@@ -45,11 +45,11 @@ function style(d: DNA) {
   if (mature) {
     const tones =
       d.body === 10 && d.element === 1
-        ? ['451717', '9d3623', 'cf6842', 'd2804a', 'ff7426', 'ff790d', '241319']
+        ? ['451717', 'a73b23', 'd56c48', 'd58b52', 'ff7426', 'ff790d', '241319']
         : d.body === 12 && d.element === 3
           ? ['291c41', '664180', 'aa78d7', 'e1c4ff', 'a367fb', 'c457ff', '190e24']
           : d.body === 11 && d.element === 4
-            ? ['103754', '2676a1', '75bfda', 'b1c4be', '5cedff', '3fccff', '081829']
+            ? ['103754', '287fae', '8bd0e8', 'c0d1c5', '5cedff', '3fccff', '081829']
             : undefined
     if (tones)
       [dark, skin, light, belly, accent, iris, ink].forEach((color, i) =>
@@ -1023,21 +1023,21 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     g.scale.multiply(
       new T.Vector3(
         1 + age * (d.body === 11 ? -0.21 : d.body === 10 ? 0.02 : 0.31),
-        1 + age * (d.body === 12 ? 0.323 : d.body === 11 ? 0.217 : d.body === 10 ? 0.61 : 0.4),
+        1 + age * (d.body === 12 ? 0.323 : d.body === 11 ? 0.327 : d.body === 10 ? 0.744 : 0.4),
         1 + age * (plan.spread - 1),
       ),
     )
     if (d.body < 10 && d.wings !== 5) g.scale.multiplyScalar(1 - 0.24 * (1 - age) ** 2)
-    if (d.wings === 1) g.rotation.y = -s * age * (d.body === 11 ? -0.265 : d.body === 1 ? 0.49 : 0.64)
+    if (d.wings === 1) g.rotation.y = -s * age * (d.body === 11 ? -0.074 : d.body === 1 ? 0.49 : 0.64)
     if (d.body === 12) {
       g.position.x += 0.59 * age
       g.rotation.y = s * 0.317 * age
       g.scale.x *= 1 + age * 0.24
     }
     if (d.body === 11) {
-      g.position.x += 0.19 * age
+      g.position.x += 0.264 * age
       g.scale.z *= 1 - 0.24 * age
-      g.scale.x *= 1 - 0.316 * age
+      g.scale.x *= 1 - 0.408 * age
     }
     return g
   })
@@ -1074,7 +1074,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
         (d.body >= 10 ? 0.086 * (1 - age) ** 3 : 0) +
         0.021 * b -
         0.033 +
-        age * (d.body === 12 ? 0.159 : d.body === 10 ? 0.333 : d.body === 11 ? 0.122 : 0.112),
+        age * (d.body === 12 ? 0.222 : d.body === 10 ? 0.333 : d.body === 11 ? 0.178 : 0.112),
     )
     wings.forEach((g, i) => {
       g.rotation.x = sides[i] * b * 0.034
