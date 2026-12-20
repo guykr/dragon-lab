@@ -1,3 +1,4 @@
+import { jawGrowth } from './mature.ts'
 import * as T from 'three'
 import { Part, grad, plus, lerp, type V, type Materials } from './mesh.ts'
 import { maturity, level, random, type DNA } from './dna.ts'
@@ -47,6 +48,7 @@ export function coat(p: Part, d: DNA, face: boolean, preview: boolean, brush?: T
           smooth(a.x, -1.23, -0.74) *
           (1 - smooth(-a.x, 0.24, 0.443) * (1 - smooth(Math.abs(a.y + 0.335), 0.095, 0.204)))
         : smooth(a.y, 0.169, 0.311) * (1 - smooth(a.x, 1.75, 2.31))
+    if (face && jawGrowth(d) && a.x < -0.94 + 1.09 * jawGrowth(d) - 0.14 * rng()) continue
     const density = brush ? 0.73 : face ? (feather ? 0.24 : 0.278) : feather ? 0.182 : 0.181
     if (rng() > density * (preview ? 2.79 : 1) * clearance) continue
     const col = new T.Color().fromBufferAttribute(color as T.BufferAttribute, i)
@@ -203,7 +205,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
     p.oval([-0.89, -0.574, 0], [0.93, 0.32, 0.768], ink, [0, 0, 0.12])
     p.oval([-0.98, -0.723, 0], [1.018, 0.203, 0.808], [dark, light, belly], [0, 0, 0.13])
   }
-  if (d.body === 12) {
+  if (d.body === 12 && jawGrowth(d) < 0.45) {
     for (const y of [0.78, 0.924])
       p.add(
         new T.TorusGeometry(0.422, 0.038, 7, 40).rotateX(PI / 2).translate(-0.17, y, 0),
@@ -274,7 +276,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
           [light, white],
         )
       }
-    if (d.body === 11) {
+    if (d.body === 11 && jawGrowth(d) < 0.25) {
       const pole = Q(0.08, 0.025, 0.699)
       for (let j = 0; j < 3; j++) {
         const tip = Q(1.1 - 0.119 * j, 0.54 - 0.489 * j, 1.164)
@@ -299,6 +301,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
     }
     // Each early level adds a pair of swept crown branches; later tiers
     // lengthen them, cap the tips and grow matching dorsal scales.
+    if (d.body >= 10 && d.crown === 4 && jawGrowth(d) > 0.35) continue
     for (let j = 0; j < Math.min(3, level(d) - 1); j++) {
       const end = Q(0.98 + 0.19 * j, 0.55 + 0.16 * j + 0.29 * Math.log(level(d)), 1.3 - j * 0.156)
       p.tube(

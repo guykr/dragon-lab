@@ -1,3 +1,4 @@
+import { jawGrowth } from './mature.ts'
 import { sockets } from './eyes.ts'
 import { MathUtils } from 'three'
 import { Sculpt } from './sculpt.ts'
@@ -553,16 +554,34 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
 
 export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean) {
   const f = new Sculpt([-3.32, -1.08, -1.197], [1.172, 1.095, 1.197], preview ? 0.056 : 0.032)
+  const growth = jawGrowth(d)
   f.oval([0, 0, 0], [0.914, 0.834, 0.919], 0.13)
-  for (const side of [-1, 1]) f.oval([-0.253, -0.215, side * 0.606], [0.449, 0.345, 0.316], 0.16)
+  for (const side of [-1, 1])
+    f.oval([-0.253, -0.215, side * (0.606 - 0.07 * growth)], [0.449, 0.345, 0.316], 0.16)
   if (d.body !== 5)
     for (const side of [-1, 1]) {
       // Cushion the orbital rim with a cheekbone and a continuous brow.
       f.oval([-0.456, 0.036, 0.43 * side], [0.317, 0.368, 0.344], 0.076)
       f.oval([-0.455, 0.293, 0.445 * side], [0.303, 0.172, 0.301], 0.081)
     }
-  const hasSnout = d.face !== 1 && (d.body !== 7 || d.face === 2)
+  const hasSnout = !growth && d.face !== 1 && (d.body !== 7 || d.face === 2)
   const closed = hasSnout && maturity(d) < 0.24
+  if (growth) {
+    for (const s of [-1, 1]) {
+      f.stroke(
+        [
+          [-0.936, 0.187, 0.438 * s],
+          [-0.554, 0.329, 0.641 * s],
+          [-0.14, 0.477, 0.653 * s],
+          [0.33, 0.599, 0.517 * s],
+        ],
+        [0.094, 0.179, 0.23, 0.188],
+        0.114,
+      )
+      f.oval([-0.165, -0.282, 0.555 * s], [0.53, 0.296, 0.281], 0.129)
+    }
+    f.oval([-0.481, 0.19, 0], [0.475, 0.408, 0.523], 0.148)
+  }
   const lipHeight = (x: number) => {
     const t = clamp((-x - 0.44) / (1.416 * nose - 0.44))
     return (
@@ -603,6 +622,10 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
     }
     const orbit = (x + 0.673) ** 2 + (abs(z) - 0.61) ** 2 + (y - 0.052) ** 2
     core.lerp(c.ink, 0.948 * Math.exp(-orbit / 0.116))
+    if (growth) {
+      core.lerp(c.dark, 0.41 * growth * clamp(0.74 - y))
+      core.lerp(c.ink, growth * clamp((0.46 - orbit) * 2.4) * 0.37)
+    }
     return core.multiplyScalar(0.91 + ny * 0.119)
   })
 

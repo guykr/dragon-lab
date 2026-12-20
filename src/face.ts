@@ -1,4 +1,5 @@
-import { Color, Vector3, Ray, type BufferGeometry } from 'three'
+import { adultJaw } from './mature.ts'
+import { MathUtils, Color, Vector3, Ray, type BufferGeometry } from 'three'
 import { type V, Part, grad, lerp, plus } from './mesh.ts'
 import { maturity, type DNA } from './dna.ts'
 import type { Style } from './dragon.ts'
@@ -8,7 +9,16 @@ const rgb = (x: number) => new Color(x)
 
 // Locate a pore on the actual sculpt, including combinations with unusually
 // long muzzles. A curled rim surrounds the shadowed interior of each naris.
-function nostril(p: Part, g: BufferGeometry, at: V, axis: V, w: number, pigment: Color, c: Style) {
+function nostril(
+  p: Part,
+  g: BufferGeometry,
+  at: V,
+  axis: V,
+  w: number,
+  pigment: Color,
+  c: Style,
+  slit = false,
+) {
   const n = new Vector3(...axis).normalize(),
     o = new Vector3(...at)
   const ray = new Ray(o.clone().addScaledVector(n, 0.38), n.clone().negate())
@@ -32,6 +42,7 @@ function nostril(p: Part, g: BufferGeometry, at: V, axis: V, w: number, pigment:
     }
   }
   const across = new Vector3().crossVectors(n, new Vector3(0, 1, 0)).normalize()
+  if (slit) across.applyAxisAngle(n, Math.sign(at[2]) * 0.527)
   const up = new Vector3().crossVectors(across, n)
   const radii = [0, 0.42, 0.63, 0.77, 0.93, 1.16, 1.54]
   const lift = [0.087, 0.095, 0.16, 0.341, 0.367, 0.237, -0.31]
@@ -48,7 +59,7 @@ function nostril(p: Part, g: BufferGeometry, at: V, axis: V, w: number, pigment:
       const q = o
         .clone()
         .addScaledVector(across, x * r * (1 - 0.17 * y))
-        .addScaledVector(up, (y * 0.63 + 0.156 * x * x) * r)
+        .addScaledVector(up, (y * (slit ? 0.371 : 0.63) + 0.156 * x * x) * r)
         .addScaledVector(n, w * (lift[j] + 0.077 * y))
       const k = xyz.length / 3
       xyz.push(q.x, q.y, q.z)
@@ -58,6 +69,22 @@ function nostril(p: Part, g: BufferGeometry, at: V, axis: V, w: number, pigment:
   p.surface(xyz, uv, tri, palette, 'satin')
 }
 
+export function matureSnout(p: Part, d: DNA, c: Style, nose: number, preview: boolean) {
+  const { length, shell } = adultJaw(p, d, c, nose, preview)
+  const beak = d.face === 1
+  for (const [i, s] of sides.entries()) {
+    nostril(
+      p,
+      shell[i],
+      [-length * (beak ? 0.808 : 0.87), beak ? -0.136 : -0.066, (beak ? 0.196 : 0.33) * s],
+      [-0.42, 0.531, s * 0.703],
+      beak ? 0.055 : 0.083,
+      c.skin,
+      c,
+      true,
+    )
+  }
+}
 export function bill(p: Part, c: Style) {
   const { gold, belly, ink, dark } = c
   p.tube(
@@ -267,6 +294,62 @@ export function sweptHorn(p: Part, c: Style, d: DNA, s: number) {
   const width: number[] = []
   const wolf = d.body === 10,
     blue = d.body === 11
+  if (a > 0.24) {
+    const age = MathUtils.smoothstep(a, 0.2, 1)
+    const bronze = rgb(0x984c27),
+      pale = rgb(0xffdc94)
+    const tint = blue
+      ? [c.dark, c.skin, c.dark, c.light]
+      : wolf
+        ? [c.ink, bronze, bronze, pale]
+        : [c.ink, bronze, c.gold, bronze, pale]
+    for (let i = 0; i <= 80; i++) {
+      const t = i / 80
+      const angle = PI * t * 0.792
+      const x = blue ? 1.998 * t : wolf ? 0.64 * sin(angle) + 0.121 * t : 0.519 * sin(angle) + 0.179 * t
+      const y = blue ? 0.778 * t + 0.391 * t ** 3 : wolf ? 1.726 * t ** 1.48 : 1.958 * t ** 1.47
+      const z = blue ? 0.679 * t : (wolf ? 0.84 : 0.683) * sin(t * PI * 0.808)
+      const baby: V = [
+        0.041 + (0.966 * t + 0.155 * sin(PI * t)) * k,
+        0.533 + (0.39 * t + 0.315 * t ** 5) * k,
+        s * (0.47 + (0.413 * sin(t * PI * 0.67) + 0.11 * t) * k),
+      ]
+      path.push(
+        lerp(
+          baby,
+          [
+            -0.181 + x * k,
+            0.387 + y * k - 0.136 * (1 - MathUtils.smoothstep(t, 0, 0.193)),
+            s * (0.467 + z * k - 0.084 * (1 - MathUtils.smoothstep(t, 0, 0.193))),
+          ],
+          age,
+        ),
+      )
+      width.push(
+        (0.25 + (wolf ? 0.109 : 0.043) * age) *
+          (1 - t) ** 0.803 *
+          (0.51 + 0.49 * MathUtils.smoothstep(t, 0, 0.105)) *
+          (1 + (blue ? 0.006 : 0.026) * cos(2 * PI * (t * 13 + t * t * 4))),
+      )
+    }
+    p.tube(
+      path,
+      width,
+      (u, t) =>
+        grad(tint, t).multiplyScalar(
+          0.774 +
+            0.11 * cos(2 * PI * (t * 13 + t * t * 4)) +
+            0.132 * cos(u * PI * 18 + t * 4) +
+            0.048 * sin(u * 49 * PI),
+        ),
+      1,
+      [0, 0, 1],
+      blue ? 'armor' : 'horn',
+      28,
+      100,
+    )
+    return
+  }
   const colors = blue
     ? [c.dark, c.skin, c.light]
     : wolf

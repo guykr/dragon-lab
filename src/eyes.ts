@@ -1,3 +1,4 @@
+import { jawGrowth } from './mature.ts'
 import * as T from 'three'
 import { maturity, random, type DNA } from './dna.ts'
 import type { Style } from './dragon.ts'
@@ -29,10 +30,10 @@ export function cornea() {
       float age=aim.z;
       p.y*=1.-.29*age;
       float r=length(p), phi=atan(p.y,p.x+.00001);
-      float pupil=length(p/vec2(.473-.274*age,.535+.059*age));
+      float pupil=length(p/vec2(.473-.317*age,.535+.059*age));
       float ray=phi*41.+2.6*sin(phi*12.+r*4.);
       float lines=.13*sin(ray)+.09*sin(ray*2.7+r*6.)+.076*cos(phi*113.-3.*r);
-      float light=clamp(.45-.78*lens.y,.062,1.15);
+      float light=clamp(.45-.78*lens.y,.062,1.15)+age*.108;
       vec3 pigment=diffuseColor.rgb*(.85+lines+.19*sin(r*16.)+.084*sin(phi*27.+r*21.))*light;
       pigment+=vec3(.29,.135,.039)*exp(-abs(pupil-1.)*6.)*light;
       vec3 dark=vec3(.004,.003,.006);
@@ -40,7 +41,7 @@ export function cornea() {
       vec3 eye=mix(dark,pigment,smoothstep(.96,1.036,pupil)*(1.-smoothstep(.78,.99,r)));
       // Skylight, softbox, and two pin reflections on the wet surface.
       vec2 box=(lens-vec2(-.1,.46)+vec2(.0,lens.x*lens.x*.31))/vec2(.56,.19);
-      eye+=vec3(.42,.58,.83)*(.33*exp(-dot(box,box))+.04*smoothstep(.02,.76,lens.y));
+      eye+=vec3(.42,.58,.83)*((.33-.223*age)*exp(-dot(box,box))+.04*smoothstep(.02,.76,lens.y));
       eye+=vec3(1.,.95,.86)*(1.-smoothstep(.088,.117,length(lens-vec2(-.312,.32))));
       eye+=vec3(.88,.91,1.)*(1.-smoothstep(.029,.05,length(lens-vec2(-.09,.423))));
       eye+=vec3(.81,.69,.57)*.46*(1.-smoothstep(.016,.04,length(lens-vec2(.35,-.46))));
@@ -80,23 +81,24 @@ export function expression(d: DNA) {
 function eyeFrame(d: DNA) {
   const age = maturity(d),
     brow = d.face === 1 ? 0.102 : d.face === 2 ? -0.019 : 0.012
-  const width = 0.269 - 0.033 * age,
-    height = 0.273 - 0.109 * age
+  const adult = jawGrowth(d)
+  const width = 0.269 - 0.033 * age - 0.063 * adult,
+    height = 0.273 - 0.109 * age - 0.029 * adult
 
   const slope = d.face === 0 || d.face === 3 ? 0.062 : 0
   const matrix = new T.Matrix4().set(
     0.684 * width,
     0,
     -0.729,
-    -0.68,
-    0.081 * age + brow * 0.212 * (1 - age),
+    -0.68 + 0.018 * adult,
+    0.067 * age + brow * 0.212 * (1 - age),
     height,
     0,
-    0.083 + 0.025 * age,
+    0.083 + 0.012 * age,
     0.729 * width,
     -slope * 0.45,
     0.684,
-    0.644 + slope * 0.58,
+    0.644 + slope * 0.58 + 0.017 * adult,
     0,
     0,
     0,
@@ -119,7 +121,7 @@ export function sockets(g: T.BufferGeometry, d: DNA) {
     const r = Math.hypot(p.x, p.y)
     if (r > 2.25) continue
     const brow = smooth(p.y, 0, 1.17)
-    const ridge = (0.029 + 0.045 * age) * brow
+    const ridge = (0.029 + 0.081 * age) * brow
     const target = -0.082 + (0.095 + ridge) * smooth(r, 0.75, 1.26) - 0.052 * Math.max(0, r - 1.35)
     const weight = (1 - smooth(r, 1.19, 2.24)) * smooth(p.z, -0.36, -0.13)
     p.z += (target - p.z) * weight
@@ -145,12 +147,15 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
     lidIdx: number[] = []
   const skin = [c.black, c.ink, c.skin, c.skin, c.skin, c.skin, c.skin, c.skin, c.skin]
   const coords: [number, number, number, number][] = []
+  const pigment = c.iris.clone()
+  if (d.echo === undefined && (d.element === 3 || d.element === 1))
+    pigment.lerp(d.element === 3 ? new T.Color(0xcb48ff) : new T.Color(0xff5309), jawGrowth(d))
   const lens = (s: number, u: number, v: number, distance: number) => {
     point.set(u, v, distance).applyMatrix4(matrix)
     point.z *= s
     return point.toArray()
   }
-  const depth = (x: number, y: number) => 0.096 - 0.073 * (x * x + y * y)
+  const depth = (x: number, y: number) => (0.096 - 0.073 * (x * x + y * y)) * (1 - 0.39 * age)
   const index = (a: number, n: number, list: number[]) =>
     list.push(a - n - 1, a - n, a, a - n - 1, a, a - 1)
   for (const s of [-1, 1]) {
@@ -164,7 +169,7 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
         pos.push(...lens(s, u, v, depth(u, v)))
         uv.push(u, v)
         aim.push(0, 0, age)
-        rgb.push(c.iris.r, c.iris.g, c.iris.b)
+        rgb.push(pigment.r, pigment.g, pigment.b)
       }
       for (const sign of [1, -1]) {
         const palette =
@@ -192,7 +197,10 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
   lidGeo.setAttribute('position', lids)
   lidGeo.setAttribute('color', new T.Float32BufferAttribute(lidColor, 3))
   lidGeo.setIndex(lidIdx)
-  const rim = new T.Mesh(lidGeo, d.body === 10 || d.body === 12 ? m.nap : m.satin)
+  const rim = new T.Mesh(
+    lidGeo,
+    jawGrowth(d) ? m.armor : d.body === 10 || d.body === 12 ? m.nap : m.satin,
+  )
   rim.receiveShadow = true
   rim.name = 'Eyelids'
   head.add(new T.Mesh(lensGeo, m.cornea), rim)

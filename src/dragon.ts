@@ -1,5 +1,6 @@
+import { jawGrowth, facePlates } from './mature.ts'
 import { eyes, expression } from './eyes.ts'
-import { bill, muzzle, sweptHorn } from './face.ts'
+import { matureSnout, bill, muzzle, sweptHorn } from './face.ts'
 import { coat, headTraits, features, lacewings } from './species.ts'
 import { elemental, mantle, infuseWing } from './elements.ts'
 import { anatomy, skull } from './anatomy.ts'
@@ -70,10 +71,12 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   skull(h, d, c, nose, preview)
   coat(h, d, true, preview)
   headTraits(h, d, c)
+  const grow = jawGrowth(d)
   // Scooped lower jaw, dark lip and a soft muzzle.
   if (d.body === 7 && !beak && !cat) {
     h.oval([-0.89, -0.19, 0], [0.75, 0.285, 0.72], [dark, light])
-  } else if (beak) bill(h, c)
+  } else if (grow) matureSnout(h, d, c, nose, preview)
+  else if (beak) bill(h, c)
   else muzzle(h, d, c, nose)
   for (const s of sides) {
     const P = (x: number, y: number, z: number): V => [x, y, s * z]
@@ -111,7 +114,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
           )
         }
     }
-    if (!soft)
+    if (!soft && !grow)
       for (let i = 0; i < 4; i++) {
         const r = i === 1 ? 0.062 : 0.037
         h.oval(
@@ -311,7 +314,12 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
     h.oval([-0.796, 0.381, 0], [0.064, 0.154, 0.112], gold, [0, 0, -0.53], 'gold', 8)
     h.oval([-0.841, 0.414, 0], [0.038, 0.088, 0.069], accent, [0, 0, -0.53], 'gloss', 10)
   }
-  if (d.body === 10 || d.body === 12) {
+  if (grow) {
+    facePlates(h, d, c, preview)
+    const a = h.batches.get('armor')!
+    a.push(...h.batches.get('hide')!)
+    h.batches.delete('hide')
+  } else if (d.body === 10 || d.body === 12) {
     // The skull and jaw are covered in fine down beneath the longer locks.
     h.batches.set('nap', h.batches.get('hide')!)
     h.batches.delete('hide')
@@ -792,7 +800,9 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
       mood.roll + 0.032 * sin(t * 0.86),
       (d.body >= 10 ? 0.373 - 0.023 * age : wyvern ? 0.262 : 0.4 - age * 0.181) +
         0.071 * sin(t * 0.763),
-      0.021 * b - 0.033 + age * (d.body === 12 ? 0.147 : 0.112),
+      0.021 * b -
+        0.033 +
+        age * (d.body === 12 ? 0.159 : d.body === 10 ? 0.227 : d.body === 11 ? 0.063 : 0.112),
     )
     wings.forEach((g, i) => {
       g.rotation.x = sides[i] * b * 0.034
@@ -800,5 +810,5 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     })
   }
   pose(0)
-  return { root, head, pose, c, sparkles: fx.points }
+  return { root, head, age, pose, c, sparkles: fx.points }
 }

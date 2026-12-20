@@ -2,10 +2,10 @@ import * as T from 'three'
 
 // Local-space triplanar scales stay attached when the head turns. The height
 // gradient perturbs the lit normal without a UV seam at the throat or hips.
-export function scaledHide(nap = false) {
+export function scaledHide(nap = false, armor = false) {
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.61, metalness: 0.034 })
-  mat.customProgramCacheKey = () => (nap ? 'nap' : 'scales')
-  if (nap) mat.side = T.DoubleSide
+  mat.customProgramCacheKey = () => (armor ? 'armor' : nap ? 'nap' : 'scales')
+  if (nap || armor) mat.side = T.DoubleSide
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec3 skinP; varying vec3 skinN;\n' +
@@ -27,6 +27,22 @@ export function scaledHide(nap = false) {
     vec2 q=floor(p), f=smoothstep(vec2(0.),vec2(1.),fract(p));
     return mix(mix(hashHair(q),hashHair(q+vec2(1.,0.)),f.x),
       mix(hashHair(q+vec2(0.,1.)),hashHair(q+vec2(1.)),f.x),f.y)-.5;
+  }
+  // Rounded, interlocking facial scales. The difference between the two
+  // closest growth centers places the crease at the edge of each plate.
+  vec2 plates(vec2 p){
+    vec2 cell=floor(p),f=fract(p);
+    float near1=4.,near2=4.,tint=0.;
+    for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){
+      vec2 o=vec2(float(i),float(j));
+      float seed=hashHair(cell+o);
+      vec2 delta=o+.5+.68*(vec2(seed,hashHair(cell+o+13.77))-.5)-f;
+      float d=dot(delta,delta);
+      if(d<near1){near2=near1;near1=d;tint=seed;}
+      else near2=min(near2,d);
+    }
+    float bevel=smoothstep(.0,.23,sqrt(near2)-sqrt(near1));
+    return vec2(.53*bevel-.41*near1,.439+.491*bevel+.31*(tint-.5));
   }
   vec2 scute(vec2 p){
     p*=vec2(15.2,17.4);
@@ -71,9 +87,18 @@ export function scaledHide(nap = false) {
        : `
    vec3 weights=pow(abs(n),vec3(5.));
    weights/=max(.001,dot(weights,vec3(1.)));
-   vec2 detail=scute(texP.xy)*weights.z+scute(texP.zy)*weights.x+scute(texP.xz)*weights.y;
+   ${
+     armor
+       ? `
+   vec3 q=skinP*vec3(14.,19.,17.)+.11*sin(27.*skinP.zxy)+.22*sin(12.*skinP.yzx);
+   vec2 detail=plates(q.xy)*weights.z+plates(q.zy)*weights.x+plates(q.xz)*weights.y;
+   detail.x+=.204*hair(q.xy*4.7);
+   detail.y*=.937+.207*hair(q.xy*.29);
+   `
+       : `vec2 detail=scute(texP.xy)*weights.z+scute(texP.zy)*weights.x+scute(texP.xz)*weights.y;`
+   }
    diffuseColor.rgb*=mix(1.,detail.y,mask);
-   float relief=detail.x*mask*.005;
+   float relief=detail.x*mask*${armor ? '.012' : '.005'};
    `
    }
   `,
@@ -133,6 +158,34 @@ export function fibers(feather: boolean) {
     totalEmissiveRadiance+=diffuseColor.rgb*.39*glint;
   `,
         )
+  }
+  return mat
+}
+
+// A hard horn grows in rings with finer longitudinal striations. Keep
+// angular detail periodic around the seam of the tapered sweep.
+export function keratin() {
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.468, metalness: 0.152 })
+  mat.onBeforeCompile = (shader) => {
+    const varying = 'varying vec2 hornUV;\n'
+    shader.vertexShader =
+      varying +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n hornUV=uv;')
+    shader.fragmentShader =
+      varying +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+  #include <color_fragment>
+  float angle=6.283185*hornUV.x;
+  float t=hornUV.y;
+  float ring=t*(13.+4.*t)+.045*sin(angle*7.+t*15.)+.046*sin(angle*3.-t*7.);
+  float trench=1.-smoothstep(.01,.108,abs(fract(ring+.5)-.5));
+  float cut=1.-smoothstep(.005,.057,abs(fract(ring+.41)-.5));
+  float striation=sin(angle*43.+sin(angle*17.+4.*t)+t*6.)*.108+.085*cos(angle*86.+t*19.);
+  diffuseColor.rgb*=1.-.49*trench+.43*cut+striation*(1.-smoothstep(.025,.11,fwidth(hornUV.x)));
+  `,
+      )
   }
   return mat
 }

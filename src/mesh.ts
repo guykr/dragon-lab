@@ -1,5 +1,5 @@
 import { cornea } from './eyes.ts'
-import { fibers, scaledHide } from './hide.ts'
+import { fibers, scaledHide, keratin } from './hide.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -32,6 +32,8 @@ export function finishes() {
       iridescence: 1,
     }),
     hide: scaledHide(),
+    armor: scaledHide(false, true),
+    horn: keratin(),
     nap: scaledHide(true),
     satin: make(0.59),
     gloss: make(0.22),
@@ -57,7 +59,7 @@ export class Part {
     }
     if (m === 'plume' || m === 'pelt') {
       for (let i = 0; i < p.count; i++) uv.setX(i, Math.sin(2 * Math.PI * uv.getX(i)))
-    } else g.deleteAttribute('uv')
+    } else if (m !== 'horn') g.deleteAttribute('uv')
     g.setAttribute('color', new T.BufferAttribute(colors, 3))
     if (!this.batches.has(m)) this.batches.set(m, [])
     this.batches.get(m)!.push(g)

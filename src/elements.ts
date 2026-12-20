@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Part, type V, lerp, times, plus, type Materials } from './mesh.ts'
-import { random, type DNA } from './dna.ts'
+import { maturity, random, type DNA } from './dna.ts'
 import type { Style } from './dragon.ts'
 
 const { sin, cos, PI, abs } = Math
@@ -303,7 +303,9 @@ export function elemental(
     energy.tube(path, r, [c.iris, c.white, aqua], 1, [0, 0, 1], 'light', 5, n)
     for (let i = 1; i < n; i += 2) point(path[i], 0.46, c.iris, 0.425)
   }
-  const crown: V = [hx + 0.21, hy + 0.736 * scale, 0]
+  // Clear the tall adult horns and move the charge toward the nape.
+  const nape = d.body >= 10 ? maturity(d) * scale : 0
+  const crown: V = [hx + 0.21 + 0.997 * nape, hy + 0.736 * scale, 0]
   if (element === 1) {
     flame(crown, 1.061 * scale, 0.184)
   } else if (element === 3) {
