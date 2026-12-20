@@ -255,15 +255,28 @@ export type GazeInput = {
 
 // Use one target for the pair. Bias its origin toward the nearer eye in
 // profile, then resolve the screen offset along the tilted head's axes.
-function cursorGaze(head: T.Group, frame: T.Matrix4, age: number) {
+export function cursorGaze(head: T.Group, d: DNA) {
+  const { matrix: frame, age } = eyeFrame(d)
+  // Curious, proud, fierce and wise. A dragon keeps its own timing as it grows.
+  const rng = random(d.seed + 7193)
+  const tempo = [14, 9, 12, 8][d.face] * (0.92 + rng() * 0.16) * (1 - age * 0.22)
+  const range = [0.51, 0.38, 0.48, 0.43][d.face] * (0.94 + rng() * 0.12) * (1 - age * 0.18)
+  const tilt = [0.106, 0.032, 0.165, 0.069][d.face] * (1 - age * 0.6)
+  const target = new T.Vector3(),
+    lead = new T.Vector3(),
+    turn = new T.Vector3()
+  const pivot = new T.Vector3()
   const view = new T.Matrix4()
   const origin = new T.Vector3(),
     up = new T.Vector2(),
     aim = new T.Vector2()
   let weight = 0
-  return (input?: GazeInput) => {
+  return (mood: ReturnType<ReturnType<typeof expression>>, input?: GazeInput) => {
+    target.set(0, 0, 0)
     if (!input) {
       weight = 0
+      lead.copy(target)
+      turn.copy(target)
       return
     }
     const { pointer, camera, dt } = input
@@ -286,9 +299,18 @@ function cursorGaze(head: T.Group, frame: T.Matrix4, age: number) {
       up.set(e[4], e[5]).normalize()
       // A soft elliptical limit keeps the iris under the lids. Adult
       // eyes have less vertical clearance, especially during a squint.
-      const reach = Math.hypot(0.49, dx, dy)
-      const x = ((dx * up.y - dy * up.x) * 0.353) / reach
-      const y = ((dx * up.x + dy * up.y) * (0.286 - 0.109 * age)) / reach
+      const horizontal = dx * up.y - dy * up.x,
+        vertical = dx * up.x + dy * up.y
+      const distance = Math.hypot(horizontal, vertical)
+      const reach = Math.hypot(0.49, distance)
+      const x = (horizontal * 0.353) / reach
+      const y = (vertical * (0.286 - 0.109 * age)) / reach
+      // Sample the resting pose each frame, so the turn never feeds back
+      // into its own target. Leave small movements entirely to the eyes.
+      const effort = (attention * smooth(distance, 0.19 + age * 0.08, 1.12)) / Math.max(distance, 0.01)
+      target
+        .set(horizontal * range, -vertical * range * 0.68, -horizontal * tilt)
+        .multiplyScalar(effort)
       if (!weight) aim.set(x, y)
       else {
         aim.x = T.MathUtils.damp(aim.x, x, 17, dt)
@@ -297,7 +319,20 @@ function cursorGaze(head: T.Group, frame: T.Matrix4, age: number) {
     }
     weight = T.MathUtils.damp(weight, attention, attention > weight ? 15 : 8, dt)
     if (weight < 0.001) weight = 0
-    return weight ? { x: aim.x, y: aim.y, weight } : undefined
+    // Two stages give the neck a soft start and stop, trailing the faster eyes.
+    const blend = 1 - Math.exp(-dt * (attention ? tempo : 8))
+    lead.lerp(target, blend)
+    turn.lerp(lead, blend)
+    if (turn.lengthSq() > 1e-8) {
+      // Keep the joint behind the eyes anchored to the neck.
+      const back = head.scale.x * 0.17
+      head.position.add(pivot.set(back, 0, 0).applyQuaternion(head.quaternion))
+      head.rotateY(turn.x).rotateZ(turn.y).rotateX(turn.z)
+      head.position.sub(pivot.set(back, 0, 0).applyQuaternion(head.quaternion))
+    }
+    // Let the irises ease inward again as the muzzle catches up.
+    mood.x = T.MathUtils.lerp(mood.x, aim.x - turn.x * 0.21, weight)
+    mood.y = T.MathUtils.lerp(mood.y, aim.y + turn.y * 0.19, weight)
   }
 }
 
@@ -429,16 +464,7 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
   const foldWidth = [0, 0, 0.013, 0.034, 0.081, 0.158, 0.26, 0.391, 0.554]
   const padding = [0, 0, -0.003, -0.008, -0.012, -0.002, 0.032, 0.073, 0.089]
   const relief = [0.011, 0.019, 0.022, 0.023, 0.022, 0.019, 0.011, -0.018, -0.115]
-  const follow = cursorGaze(head, matrix, age)
-  return (
-    { closed, x, y, squint, raise, asym }: ReturnType<ReturnType<typeof expression>>,
-    input?: GazeInput,
-  ) => {
-    const gaze = follow(input)
-    if (gaze) {
-      x = T.MathUtils.lerp(x, gaze.x, gaze.weight)
-      y = T.MathUtils.lerp(y, gaze.y, gaze.weight)
-    }
+  return ({ closed, x, y, squint, raise, asym }: ReturnType<ReturnType<typeof expression>>) => {
     if (x !== lastX || y !== lastY) {
       lastX = x
       lastY = y

@@ -520,3 +520,41 @@ test('cursor gaze follows the camera, respects eye limits and yields to idle and
     dispose(root)
   }
 })
+
+test('head turns trail glances, respect reach and settle back to the same resting joint', () => {
+  const materials = finishes()
+  const camera = new OrthographicCamera(-3, 3, 2, -2, 0.1, 60)
+  const tilts = []
+  for (const dna of hatchlings) {
+    const { root, head, pose } = dragon(dna, materials, true)
+    const rest = head.quaternion.clone(),
+      position = head.position.clone()
+    const center = head.getWorldPosition(new Vector3())
+    camera.position.copy(head.localToWorld(new Vector3(-10, 0, 0)))
+    camera.lookAt(center)
+    const track = (pointer, frames) => {
+      for (let i = 0; i < frames; i++) pose(0, { camera, pointer, dt: 1 / 60 })
+      return rest.clone().invert().multiply(head.quaternion)
+    }
+    const right = new Vector2(1, 0)
+    assert.ok(Math.abs(track(new Vector2(0.05, 0), 40).y) < 0.001)
+    const first = track(right, 1)
+    const held = track(right, 44)
+    assert.ok(held.y > 0.14 && held.y < 0.3 && Math.abs(first.y) < 0.02)
+    tilts.push(Math.abs(held.x))
+    assert.ok(track(new Vector2(-1, 0), 45).y < -0.14)
+    assert.ok(track(new Vector2(0, 1), 45).z < -0.07)
+    assert.ok(track(null, 1).z < -0.06)
+    track(null, 100)
+    assert.ok(head.quaternion.equals(rest) && head.position.equals(position))
+    track(right, 45)
+    pose(0)
+    assert.ok(head.quaternion.equals(rest) && head.position.equals(position))
+    camera.position.copy(head.localToWorld(new Vector3(10, 0, 0)))
+    camera.lookAt(center)
+    track(right, 45)
+    assert.ok(head.quaternion.equals(rest))
+    dispose(root)
+  }
+  assert.ok(Math.max(...tilts) - Math.min(...tilts) > 0.04)
+})
