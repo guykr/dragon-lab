@@ -156,11 +156,11 @@ main {
 #stage.mono {
   background: #e2e2ea;
 }
-#stage.mono + .identity {
+#stage.mono ~ .identity {
   color: #161727;
 }
-#stage.mono + .identity #subtitle,
-#stage.mono + .identity #code {
+#stage.mono ~ .identity #subtitle,
+#stage.mono ~ .identity #code {
   color: #333449 !important;
 }
 canvas {
@@ -594,7 +594,7 @@ dialog::backdrop {
   #viewer {
     background: linear-gradient(150deg, #191b2c, #191931 45%, #10111a 88%);
   }
-  #stage.mono + .identity {
+  #stage.mono ~ .identity {
     background: #e2e2ea;
     border-radius: 8px;
     padding: 4px;
@@ -925,5 +925,185 @@ dialog {
   }
   .identity h1 {
     font-size: 21px;
+  }
+}
+
+#atlas {
+  color: var(--lav);
+  border: 1px solid #514b68;
+  background: #29263c;
+  padding: 11px 14px;
+  justify-content: flex-start;
+}
+#atlas svg:last-child {
+  margin-left: auto;
+  transform: rotate(-90deg);
+}
+#atlas:hover {
+  background: #373051;
+}
+#growth {
+  position: absolute;
+  bottom: 22px;
+  left: var(--s);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #101119d9;
+  padding: 7px 11px;
+  border: 1px solid #ffffff21;
+  color: #c6c6d5;
+  font-size: 12px;
+  border-radius: 12px;
+}
+#growth strong {
+  color: var(--lav);
+  font-size: 14px;
+}
+#rare:empty {
+  display: none;
+}
+#rare,
+.bright,
+#siblings .mutant small,
+#collection .mutant small {
+  color: #ffcf76;
+}
+:is(#siblings, #collection) .mutant {
+  border-color: #ffcc65;
+}
+:is(#siblings, #collection) .mutant small {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  background: #382327ef;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+#odds {
+  font-size: 12px;
+  font-weight: 650;
+}
+#odds:not(.bright),
+#guide,
+.atlas #collection span {
+  color: var(--text);
+}
+#guide {
+  font-size: 13px;
+  margin: 2px 0 20px;
+}
+.atlas #collection span {
+  font-size: 11px;
+  font-weight: 550;
+}
+.atlas #collection button {
+  padding: 10px 5px 18px;
+  font-size: 15px;
+  color: #faf7ff;
+}
+.atlas #collection img {
+  height: clamp(132px, 22vh, 216px);
+}
+@media (min-width: 851px) {
+  dialog.atlas {
+    width: min(1460px, 96vw);
+  }
+  .atlas #collection {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-width: 850px) {
+  #growth {
+    bottom: 10px;
+    font-size: 10px;
+    gap: 5px;
+    padding: 6px;
+    flex-wrap: wrap;
+    max-width: 56%;
+  }
+  #growth strong {
+    font-size: 12px;
+  }
+  #odds {
+    font-size: 10px;
+  }
+  .atlas #collection button {
+    font-size: 13px;
+  }
+  .atlas #collection img {
+    height: 111px;
+  }
+  .atlas #collection span {
+    font-size: 10px;
+  }
+  .breeding .tray button {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  .breeding .tray h2 {
+    font-size: 14px;
+  }
+}
+
+#growth .peek {
+  color: var(--lav);
+  font-size: 11px;
+}
+#growth:hover {
+  border-color: var(--lav);
+}
+#progression p {
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.6;
+  margin-block: 12px;
+}
+#portraits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+#portraits figure {
+  background: radial-gradient(ellipse at center, #353347, #20202e);
+  border-radius: 15px;
+  border: 1px solid #ffffff13;
+  margin: 0;
+}
+#portraits .actual {
+  border-color: var(--lav);
+  color: var(--lav);
+}
+#portraits img {
+  aspect-ratio: 1;
+}
+#portraits figcaption {
+  padding: 10px;
+  font-size: 13px;
+  text-align: center;
+  font-weight: 700;
+  background: #0002;
+}
+@media (max-width: 850px) {
+  #portraits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #growth .peek {
+    font-size: 10px;
+  }
+}
+
+#stage:not(.mono) ~ .identity {
+  text-shadow:
+    0 1px 5px #111229,
+    0 0 10px #111229;
+}
+#stage.mono ~ .identity #subtitle span {
+  color: inherit !important;
+}
+@media (min-width: 1121px) {
+  #viewer:has(#rare:not(:empty)) #stage canvas {
+    transform: translateX(3.5%);
   }
 }

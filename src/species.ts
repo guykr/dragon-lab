@@ -560,13 +560,29 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
     for (const s of sides)
       for (let j = 0; j < 2; j++) {
         const a: V = [f.socket[0] + j * 0.38, f.socket[1], s * f.socket[2]]
+        const normal: V = [-0.48, 0, s]
         for (let i = 0; i < 10; i++) {
-          const b = plus(a, [
-            0.44 + i * 0.251,
-            3.32 - i * 0.125 - j * 2.45,
-            s * (1.11 + i * 0.17 + j * 0.91),
-          ])
-          body.blade(a, b, 0.259, [skin, light, white, gold], [-0.66, 0, s], [0, 0.33, 0], 0.31)
+          const u = i / 9
+          const end = plus(
+            a,
+            j === 0
+              ? [0.31 + 2.39 * u, 3.64 - 1.39 * u ** 1.5, s * (0.97 + 1.28 * u)]
+              : [2.89 - 1.87 * u, 0.84 - 1.51 * u, s * (1.43 + 1.38 * u)],
+          )
+          const arc: V = [-0.14, 0.272, s * 0.096]
+          body.blade(a, end, 0.23, [ink, skin, light, white, gold], normal, arc, 0.41)
+          const mid = plus(lerp(a, end, 0.63), [-0.153, 0.26, s * 0.201])
+          body.blade(a, mid, 0.192, [dark, skin, accent, belly], normal, arc, 0.45)
+          body.tube(
+            [plus(a, [0, 0, s * 0.06]), plus(lerp(a, mid, 0.6), [-0.148, 0.276, s * 0.184]), mid],
+            [0.038, 0.024, 0],
+            gold,
+            1,
+            normal,
+            'gold',
+            5,
+            7,
+          )
         }
       }
   for (let i = 1; i < Math.min(spine.length - 1, level(d)); i++)

@@ -37,6 +37,10 @@
       <div id="work">
         <section id="viewer" aria-label="Interactive 3D dragon">
           <div id="stage"></div>
+          <button id="growth" title="Compare growth at one scale">
+            <strong id="level"></strong><span id="scale"></span><span id="rare"></span
+            ><span class="peek">Growth ↗</span>
+          </button>
           <div class="identity">
             <div id="code"></div>
             <h1></h1>
@@ -67,6 +71,7 @@
         <section class="tray" id="brood" hidden>
           <div class="bar">
             <h2>Siblings</h2>
+            <span id="odds"></span>
             <button id="reroll"><i data-lucide="dices"></i>New clutch</button>
           </div>
           <div id="siblings"></div>
@@ -79,6 +84,9 @@
             <i data-lucide="rotate-ccw"></i>
           </button>
         </div>
+        <button id="atlas">
+          <i data-lucide="layout-grid"></i>Dragon atlas<i data-lucide="chevron-down"></i>
+        </button>
         <div id="fields"></div>
         <button id="generate"><i data-lucide="dices"></i>Generate dragon</button>
       </aside>
@@ -120,7 +128,15 @@
           ><button id="close" aria-label="Close"><i data-lucide="x"></i></button>
         </div>
       </div>
+      <p id="guide" hidden>Choose a level 1 dragon to inspect in Studio or use as a parent.</p>
       <div id="collection"></div>
+      <section id="progression" hidden>
+        <p>
+          One dragon at the same camera scale. Each merge adds one level to the higher parent’s level.
+        </p>
+        <div id="portraits"></div>
+        <p id="mutation-guide"></p>
+      </section>
     </dialog>
     <div id="status" role="status"></div>
     <script type="module" src="/src/main.ts"></script>

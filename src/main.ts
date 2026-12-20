@@ -24,7 +24,21 @@ import {
   ChevronDown,
   createIcons,
 } from 'lucide'
-import { traits, name, generate, starters, valid, type DNA } from './dna.ts'
+import {
+  traits,
+  name,
+  generate,
+  hatchlings,
+  specimens,
+  level,
+  growth,
+  mutationChance,
+  inheritanceChance,
+  mutationLevel,
+  starters,
+  valid,
+  type DNA,
+} from './dna.ts'
 import { studio } from './stage.ts'
 
 const el = (id: string) => document.getElementById(id)!
@@ -73,17 +87,13 @@ const secondRow: DNA[] = [
   pattern,
   hue,
 }))
-let extra = secondRow
-let original = starters[0],
+const atlas = [...hatchlings, ...specimens]
+let extra = [...starters.slice(3), ...secondRow.slice(0, 3)]
+let original = hatchlings[0],
   d = { ...original },
-  batch = starters
+  batch = [...hatchlings, ...starters.slice(0, 3)]
 const symbols = ['leaf', 'flame', 'snowflake', 'zap', 'waves'],
   colors = ['#8ee4aa', '#ff8564', '#8bddff', '#c89aff', '#58d9e6']
-const forms = [
-  'M2 21 4 13 3 5 8 9 13 7 11 13 15 16 21 16 31 8 28 16 36 15 31 21 39 24 45 17 43 26 34 28 30 26 31 32 26 32 23 26 15 26 13 32 8 32 9 21 5 23Z',
-  'M2 18 6 11 5 6 11 10 15 8 12 15 17 18 18 7 33 1 27 8 39 6 30 13 36 14 24 21 32 24 44 19 40 26 28 27 32 32 25 32 20 25 15 32 11 32 16 23 9 17 4 20Z',
-  'M2 14 7 8 6 2 11 7 17 3 15 10 20 11 17 15 Q10 24 22 24 T37 12 L34 8 42 9 44 4 Q48 35 18 31 Q4 29 9 16 L5 17Z',
-]
 const icon = (s: string) => '<i data-lucide="' + s + '"></i>'
 function icons() {
   createIcons({
@@ -111,38 +121,25 @@ function icons() {
     },
   })
 }
-const menus = ['build', 'face', 'crown', 'wings', 'tail', 'pattern'] as const
+const menus = ['body', 'build', 'face', 'crown', 'wings', 'tail', 'pattern'] as const
 const sliders = { size: 'Body mass', horns: 'Crown size', span: 'Wingspan', hue: 'Hue shift' }
 const ranges = Object.keys(sliders) as (keyof typeof sliders)[]
 el('fields').innerHTML =
-  (['body', 'element'] as const)
+  '<div><h3>Element</h3><div class="opts element">' +
+  traits.element
     .map(
-      (k) =>
-        '<div><h3>' +
-        k +
-        '</h3><div class="opts ' +
-        k +
+      (t, i) =>
+        '<button data-key="element" data-i="' +
+        i +
+        '" style="--tone:' +
+        colors[i] +
         '">' +
-        traits[k]
-          .map(
-            (t, i) =>
-              '<button data-key="' +
-              k +
-              '" data-i="' +
-              i +
-              '" style="--tone:' +
-              (k === 'element' ? colors[i] : '#c0afff') +
-              '">' +
-              (k === 'body'
-                ? '<svg viewBox="0 0 48 36"><path fill="currentColor" d="' + forms[i] + '"/></svg>'
-                : icon(symbols[i])) +
-              t +
-              '</button>',
-          )
-          .join('') +
-        '</div></div>',
+        icon(symbols[i]) +
+        t +
+        '</button>',
     )
     .join('') +
+  '</div></div>' +
   '<div class="menus">' +
   menus
     .map(
@@ -191,6 +188,10 @@ function update(reset = true) {
   el('subtitle').innerHTML =
     icon(symbols[d.element]) + traits.element[d.element] + ' <b>·</b> ' + traits.body[d.body]
   el('subtitle').style.color = colors[d.element]
+  el('level').textContent = 'Level ' + level(d)
+  el('scale').textContent = '+' + Math.round(100 * (growth(d) - 1)) + '% size'
+  el('scale').hidden = level(d) === 1
+  el('rare').textContent = d.mutation ? '✦ ' + d.mutation : ''
   el('code').textContent =
     (d.generation ? 'GEN ' + d.generation + '  /  ' : '') + 'SEED ' + String(d.seed).padStart(6, '0')
   document.querySelectorAll<HTMLButtonElement>('.opts button').forEach((b) => {
@@ -258,6 +259,14 @@ function gallery(id: string, list: DNA[], onSelect?: (v: DNA, i: number) => void
     section.append(b)
     b.dataset.key = k
     b.title = name(v)
+    b.setAttribute('aria-label', label(v))
+    if (v.mutation) {
+      b.classList.add('mutant')
+      b.title += ' · ' + v.mutation
+      const mark = document.createElement('small')
+      mark.textContent = '✦ Rare'
+      b.append(mark)
+    }
     b.setAttribute('aria-pressed', String(k === key(original)))
     b.style.setProperty('--tone', colors[v.element])
     b.onclick = () => {
@@ -276,7 +285,14 @@ function gallery(id: string, list: DNA[], onSelect?: (v: DNA, i: number) => void
     }
     img.alt = name(v)
     b.append(img)
-    if (id === 'collection') b.append(label(v))
+    if (id === 'collection') {
+      b.append(dialog.classList.contains('atlas') ? name(v) : label(v))
+      if (dialog.classList.contains('atlas')) {
+        const desc = document.createElement('span')
+        desc.textContent = descriptions[i]
+        b.append(desc)
+      }
+    }
     const render = () => {
       if (!b.isConnected || (id === 'collection' && !dialog.open)) return
       if (!cache.has(k)) {
@@ -302,6 +318,70 @@ function pump() {
       pump()
     })
   }
+}
+const descriptions = [
+  'Shaggy coat · Bat wings',
+  'Upright · Paddle tail',
+  'Golden plumage · Crown',
+  'Rhino armor · Stone hammer',
+  'Sky serpent · Floating gems',
+  'Four wings · Faceted eyes',
+  'Lion mane · Sliding claws',
+  'Lure · Luminous fins',
+  'Six legs · Molten core',
+  'Living forest · Mushrooms',
+]
+el('growth').onclick = () => {
+  el('collection').hidden = true
+  el('more').hidden = true
+  el('progression').hidden = false
+  el('dialog-title').textContent = name(d) + ' · Growth preview'
+  el('mutation-guide').textContent =
+    'From level ' +
+    mutationLevel +
+    ', each offspring has an ' +
+    mutationChance * 100 +
+    '% chance of twin tails, a solar halo or seraph wings. A parent’s mutation has a ' +
+    inheritanceChance * 100 +
+    '% chance to pass down first.'
+  const now = level(d)
+  const stages = [1, 2, now === 3 ? 3 : 4, now > 4 ? now : 8]
+  const rows = stages.map((n) => ({
+    ...d,
+    generation: n - 1,
+    mutation: n >= now ? d.mutation : undefined,
+  }))
+  el('portraits').replaceChildren()
+  dialog.showModal()
+  const urls = view.portraits(rows)
+  rows.forEach((row, i) => {
+    const card = document.createElement('figure')
+    card.classList.toggle('actual', level(row) === now)
+    const img = new Image()
+    img.src = urls[i]
+    img.alt = traits.body[d.body] + ' at level ' + level(row)
+    const caption = document.createElement('figcaption')
+    caption.textContent =
+      'Level ' + level(row) + (i ? '  ·  +' + Math.round(100 * (growth(row) - 1)) + '%' : '  ·  Base')
+    card.append(img, caption)
+    el('portraits').append(card)
+  })
+}
+dialog.addEventListener('close', () => {
+  el('collection').hidden = false
+  el('progression').hidden = true
+  el('portraits').replaceChildren()
+  dialog.classList.remove('atlas')
+  el('guide').hidden = true
+  if (location.hash === '#atlas') location.hash = ''
+})
+el('atlas').onclick = () => {
+  el('guide').hidden = false
+  el('dialog-title').textContent = 'Dragon atlas'
+  el('more').hidden = true
+  dialog.classList.add('atlas')
+  dialog.showModal()
+  gallery('collection', atlas, loadInStudio)
 }
 function openGallery(isSaved: boolean) {
   el('dialog-title').textContent = isSaved ? 'Saved dragons' : 'Dragon gallery'
@@ -355,7 +435,12 @@ el('generate').onclick = () => {
 }
 el('shuffle').onclick = shuffle
 function shuffle() {
-  const rows = Array.from({ length: 12 }, (_, i) => ({ ...fresh(), body: i % 3, element: i % 5 }))
+  const start = Math.floor(Math.random() * traits.body.length)
+  const rows = Array.from({ length: 12 }, (_, i) => ({
+    ...fresh(),
+    body: (i + start) % traits.body.length,
+    element: i % 5,
+  }))
   batch = rows.slice(0, 6)
   extra = rows.slice(6)
   gallery('lineup', batch)
@@ -368,7 +453,7 @@ let crossing = false,
   selected = 0
 let family: Cross[] = []
 const previous: DNA[] = []
-const label = (v: DNA) => name(v) + (v.generation ? ' · G' + v.generation : '')
+const label = (v: DNA) => name(v) + ' · Lv ' + level(v) + (v.mutation ? ' · ' + v.mutation : '')
 const picture = (v: DNA) => {
   const k = key(v)
   if (!cache.has(k)) cache.set(k, view.thumb(v))
@@ -398,7 +483,17 @@ function unique(rows: DNA[]) {
   return [...new Map(rows.map((v) => [key(v), v])).values()]
 }
 function stock() {
-  return unique([working, ...previous, ...saved, ...batch, ...extra, ...starters, parents.A, parents.B])
+  return unique([
+    working,
+    ...previous,
+    ...saved,
+    ...atlas,
+    ...batch,
+    ...extra,
+    ...starters,
+    parents.A,
+    parents.B,
+  ])
 }
 function pickParent(side: Source) {
   const other = side === 'A' ? 'B' : 'A'
@@ -416,9 +511,21 @@ function pickParent(side: Source) {
 }
 function selectChild(i: number) {
   selected = i
-  const { child, from, echoFrom } = family[i]
+  const { child, from, echoFrom, mutationFrom } = family[i]
   d = child
   update()
+  const mutant = parents.A.mutation || parents.B.mutation
+  el('odds').textContent =
+    level(d) < mutationLevel
+      ? 'Rare traits from Lv ' + mutationLevel
+      : mutationFrom
+        ? mutationFrom === 'new'
+          ? 'New mutation'
+          : 'Inherited from ' + mutationFrom
+        : (mutant ? inheritanceChance * 100 + '% inherit, else ' : '') +
+          mutationChance * 100 +
+          '% mutation'
+  el('odds').classList.toggle('bright', !!mutationFrom)
   el('gen').textContent = 'Generation ' + d.generation
   const row = (title: string, value: string, side: Source) =>
     '<div><span>' +
@@ -520,3 +627,4 @@ choose(original)
 gallery('lineup', batch)
 
 if (location.hash === '#combine') el('combine').click()
+if (location.hash === '#atlas') el('atlas').click()
