@@ -1208,3 +1208,51 @@ dialog {
     background: #191829e6;
   }
 }
+
+#fidelity {
+  position: absolute;
+  top: var(--s);
+  right: var(--s);
+  color: #e0dcf1;
+  background: #1c1b2be6;
+  border: 1px solid #ffffff26;
+  box-shadow: 0 3px 14px #08092214;
+  font-size: 12px;
+  min-width: 126px;
+  overflow: hidden;
+}
+#stage.day ~ #fidelity,
+#stage.mono ~ #fidelity {
+  color: #48425e;
+  background: #fff;
+  border-color: #ddd8e6;
+}
+#viewer #fidelity[aria-pressed='true'] {
+  background: #393050;
+  color: #ebdfff;
+  border-color: #a88bed;
+}
+#fidelity[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  height: 3px;
+  bottom: 0;
+  left: 0;
+  width: var(--progress);
+  background: #ccb6ff;
+}
+#download:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+@media (max-width: 850px) {
+  #fidelity {
+    top: 55px;
+    right: 12px;
+    padding: 8px;
+    min-width: 0;
+  }
+  #fidelity span {
+    display: none;
+  }
+}

@@ -9,6 +9,7 @@ import {
   Heart,
   Download,
   Rotate3d,
+  Sparkles,
   Scan,
   ZoomIn,
   Contrast,
@@ -52,7 +53,17 @@ function notify(text: string) {
 }
 function setup() {
   try {
-    return studio(el('stage'))
+    return studio(el('stage'), (done, total) => {
+      const button = el('fidelity')
+      const busy = done < total
+      button.setAttribute('aria-busy', String(busy))
+      button.style.setProperty('--progress', (total ? (100 * done) / total : 0) + '%')
+      button.querySelector('span')!.textContent =
+        busy && done ? 'Refining ' + done + '/' + total : 'High fidelity'
+      const download = el('download') as HTMLButtonElement
+      download.disabled = busy
+      download.title = busy ? 'Finishing high fidelity render' : 'Download transparent PNG'
+    })
   } catch (e) {
     el('stage').textContent = 'The 3D viewer needs WebGL 2. Enable hardware acceleration and reload.'
     throw e
@@ -107,6 +118,7 @@ function icons() {
       Heart,
       Download,
       Rotate3d,
+      Sparkles,
       Scan,
       ZoomIn,
       Contrast,
@@ -245,6 +257,7 @@ function update(reset = true) {
   updateSaved()
   icons()
   cancelAnimationFrame(draw)
+  view.invalidate()
   draw = requestAnimationFrame(() => view.show(model, reset))
 }
 function choose(v: DNA) {
@@ -462,9 +475,19 @@ el('fit').onclick = () => {
   view.portrait(false)
 }
 el('download').onclick = () => view.exportPNG(name(d) + '-' + d.seed)
-for (const k of ['rotate', 'silhouette', 'light', 'portrait'] as const)
+for (const k of ['rotate', 'silhouette', 'light', 'portrait', 'fidelity'] as const)
   el(k).onclick = () => {
     const enabled = el(k).getAttribute('aria-pressed') !== 'true'
+    if (enabled) {
+      // A still exposure and either of these viewing modes are exclusive.
+      const reset =
+        k === 'fidelity'
+          ? (['rotate', 'silhouette'] as const)
+          : k === 'rotate' || k === 'silhouette'
+            ? (['fidelity'] as const)
+            : []
+      for (const id of reset) if (el(id).getAttribute('aria-pressed') === 'true') el(id).click()
+    }
     el(k).setAttribute('aria-pressed', String(enabled))
     view[k](enabled)
   }
@@ -677,7 +700,8 @@ gallery('lineup', batch)
 if (location.hash === '#combine') el('combine').click()
 if (location.hash === '#atlas') el('atlas').click()
 
-if (location.hash === '#hatchlings') el('light').click()
+if (location.hash === '#hatchlings' || location.hash === '#fidelity') el('light').click()
+if (location.hash === '#fidelity') el('fidelity').click()
 
 if (location.hash === '#adult' || studyIndex >= 0) {
   ages.value = '8'

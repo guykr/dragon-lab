@@ -13,18 +13,21 @@ try {
     route.fulfill({ contentType: 'text/html', body: '<link rel="icon" href="data:,">' }),
   )
   await page.goto('http://127.0.0.1:5188/hatchlings.html')
-  const sheets = await page.evaluate(async () => {
+  const hd = process.argv.includes('--fidelity')
+  const sheets = await page.evaluate(async (hd) => {
     const T = await import('/node_modules/three/build/three.module.js')
     const { lighting, contactShadow } = await import('/src/stage.ts')
     const { dragon } = await import('/src/dragon.ts')
     const { hatchlings } = await import('/src/dna.ts')
     const { finishes, dispose } = await import('/src/mesh.ts')
-    const renderer = new T.WebGLRenderer({ antialias: true })
+    const renderer = new T.WebGLRenderer({ antialias: true, alpha: hd })
     const scene = new T.Scene()
-    lighting(scene)
+    const key = lighting(scene)
     renderer.shadowMap.enabled = true
-    renderer.setClearColor(0xfffefd)
+    if (!hd) renderer.setClearColor(0xfffefd)
     const m = finishes()
+    const { createRefiner, samples } = await import('/src/fidelity.ts')
+    const refiner = hd ? createRefiner(renderer, m) : null
     const camera = new T.OrthographicCamera(-2, 2, 2, -2, 0.1, 50)
 
     const models = hatchlings.map((d) => dragon(d, m))
@@ -38,6 +41,7 @@ try {
     canvas.width = width * 3
     canvas.height = height
     const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#fffefd'
     for (const [name, theta] of [
       ['hatchlings', -2.403],
       ['side', -0.099],
@@ -86,15 +90,17 @@ try {
           })
         }
         camera.updateProjectionMatrix()
-        renderer.render(scene, camera)
+        if (refiner) for (let i = 0; i < samples; i++) refiner.sample(scene, camera, root, key, i)
+        else renderer.render(scene, camera)
+        if (hd) ctx.fillRect(width * i, 0, width, height)
         ctx.drawImage(renderer.domElement, width * i, 0, width, height)
         scene.remove(root)
       }
-      sheets[name] = canvas.toDataURL().split(',')[1]
+      sheets[hd ? 'hd-' + name : name] = canvas.toDataURL().split(',')[1]
     }
     models.forEach(({ root }) => dispose(root))
     return sheets
-  })
+  }, hd)
   assert.deepEqual(errors, [])
   for (const [name, png] of Object.entries(sheets))
     await writeFile('previews/' + name + '.png', Buffer.from(png, 'base64'))

@@ -4,6 +4,7 @@ A local Three.js studio for exploring procedural creature designs. Open `dist/in
 
 ## Explore
 
+- Open `#fidelity` or select **High fidelity** (the sparkles button on phones) for a still render. Orbit and zoom as usual. When the camera settles, the viewer holds an open-eyed pose and averages 16 samples. Export PNG becomes available when the image is ready. Turn off High fidelity to resume idle animation. Auto rotate and Silhouette also return to live rendering.
 - Open `#hatchlings` for the light studio. The first three thumbnails select level 1 Ashling, Skipper and Aurelia.
 - Drag to orbit and scroll or pinch to zoom. Use the sun button for a light studio with contact shadows. Use the magnifying glass for a face close-up. It follows the selected dragon as you change ages or choose a sibling. Open `#portrait` directly for a close-up in the light studio. The other three buttons toggle auto rotation, reset the camera to the whole dragon and switch to silhouette mode.
 - Open Dragon atlas (`#atlas`) for Ashling, Skipper and Aurelia plus seven other level 1 specimens. All ten are available in the parent picker. The Body menu also includes the original Drake, Wyvern and Wyrm.
@@ -53,7 +54,7 @@ npm run build
 
 The dev server uses http://127.0.0.1:5188. Run `npm run capture`, `node test/combine.js`, `node test/evolution.js` and `node test/maturity.js` with the server active and Google Chrome installed to run the browser smoke test and generate ignored desktop, phone, gallery and orbit captures in `previews/`. On macOS the offline test can also run from the project root with `LAB_URL="file://$PWD/dist/index.html" npm run capture`.
 
-Run `node test/hatchlings.js` with the Vite server active for front, side, rear and close-up views of the level 1 trio. Run `node test/expression.js` with the Vite server active to capture portraits, side profiles, three timed expressions per adult and exact blink frames using the live generator and studio lights.
+Run `node test/hatchlings.js` with the Vite server active for front, side, rear and close-up views of the level 1 trio. Add `--fidelity` for the corresponding high-fidelity renders. Run `node test/fidelity.js` to exercise the mode, camera changes and transparent export with the server or the same `LAB_URL` override. Run `node test/expression.js` with the Vite server active to capture portraits, side profiles, three timed expressions per adult and exact blink frames using the live generator and studio lights.
 
 ## Generator
 
@@ -66,6 +67,7 @@ Run `node test/hatchlings.js` with the Vite server active for front, side, rear 
 - `src/occlusion.ts` estimates local ambient occlusion from the assembled dragon in its rest pose. Only full-size models bake this shading into vertex colors. Gallery models omit the bake and loose strands.
 - `src/hide.ts` shades the curved guard hairs, feather shafts and barbs, wing membranes and local-space scales. It approximates light scattering at the muzzle and backlighting through thin surfaces. `src/dragon.ts` assembles the features, pose groups and wing surfaces.
 - `src/elements.ts` builds elemental crests, wing and tail growths, lights, animated flame tongues and lightning. `src/breeding.ts` handles deterministic recombination.
+- `src/fidelity.ts` accumulates a subpixel grid and a distributed key light in linear color. With floating-point color buffers, it also adds a prefiltered room environment. Work buffers are limited to 4.4 million pixels each. `src/groom.ts` expands loose coat guides on the GPU only for these stills. These extra instances are outside the live geometry budget.
 - `src/stage.ts` frames the meshes with an orthographic camera, lights and shadows. Gallery images are rendered from the same generator in one shared thumbnail renderer.
 - `src/main.ts` manages controls and local saves.
 

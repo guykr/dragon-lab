@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { createRefiner, samples } from './fidelity.ts'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { dragon } from './dragon.ts'
 import { random, maturity, type DNA } from './dna.ts'
@@ -22,6 +23,7 @@ export function lighting(scene: T.Scene) {
   lamp(0xbadaff, 2.56, 3, 4, -5)
   lamp(0xffd098, 2.77, -1, 2, -5)
   lamp(0xc6dcff, 0.48, 3, 1, 4)
+  return key
 }
 const direction = new T.Vector3(-0.533, 0.184, 0.846).normalize()
 function frame(camera: T.OrthographicCamera, root: T.Group, aspect: number, stage: boolean) {
@@ -198,7 +200,7 @@ export function contactShadow() {
   }
   return { mesh, update }
 }
-export function studio(host: HTMLElement) {
+export function studio(host: HTMLElement, progress: (completed: number, total: number) => void) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
   const canvas = renderer.domElement
   host.append(canvas)
@@ -228,7 +230,7 @@ export function studio(host: HTMLElement) {
   stage.add(floor, contact.mesh)
   const particles = dust()
   stage.add(particles)
-  lighting(stage)
+  const key = lighting(stage)
   const flat = new T.MeshBasicMaterial({ color: 0x101221, side: T.DoubleSide })
   let current: ReturnType<typeof dragon>, base: T.Group
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -237,6 +239,16 @@ export function studio(host: HTMLElement) {
     closeup = false,
     day = false,
     mono = false
+  let quality = false,
+    completed = 0,
+    settleAt = 0,
+    dirty = false
+  let refiner: ReturnType<typeof createRefiner> | undefined
+  function invalidate() {
+    if (quality && !dirty) progress(0, samples)
+    dirty = true
+  }
+  controls.addEventListener('change', invalidate)
   function fit() {
     if (!current) return
     current.pose(0)
@@ -299,8 +311,14 @@ export function studio(host: HTMLElement) {
     contact.mesh.visible = floor.visible = day && !mono
     particles.visible = base.visible = !mono && !day
     stage.overrideMaterial = mono ? flat : null
-    current.pose(t)
-    particles.rotation.y = t * 0.026
+    // Hold a neutral, open-eyed pose during a photograph. Never blend
+    // different poses, cameras, models or canvas sizes into one image.
+    current.pose(quality ? 0 : t)
+    particles.rotation.y = (quality ? 0 : t) * 0.026
+    dirty = false
+    completed = 0
+    settleAt = performance.now() + 160
+    if (quality) progress(0, samples)
     renderer.render(stage, cam)
   }
   renderer.setAnimationLoop((now) => {
@@ -308,8 +326,14 @@ export function studio(host: HTMLElement) {
     const dt = Math.min(0.06, (now - last) / 1000)
     if (dt < 0.016) return
     last = now
-    if (!motion.matches) t += dt
-    if (controls.update(dt) || !motion.matches) render()
+    if (!quality && !motion.matches) t += dt
+    const moving = controls.update(dt)
+    if (moving || dirty || (!quality && !motion.matches)) render()
+    else if (quality && completed < samples && now >= settleAt) {
+      refiner ??= createRefiner(renderer, mat)
+      refiner.sample(stage, cam, current.root, key, completed)
+      progress(++completed, samples)
+    }
   })
   // Draw thumbnails with the same lighting. One offscreen context serves the entire gallery.
   const small = new T.WebGLRenderer({ alpha: true, antialias: true })
@@ -348,6 +372,7 @@ export function studio(host: HTMLElement) {
   }
   return {
     portraits,
+    invalidate,
     fit,
     show,
     thumb,
@@ -368,8 +393,17 @@ export function studio(host: HTMLElement) {
       host.classList.toggle('mono', on)
       render()
     },
-    exportPNG(name: string) {
+    fidelity(on: boolean) {
+      quality = on
+      if (!on) {
+        refiner?.release()
+        progress(0, 0)
+      }
       render()
+    },
+    exportPNG(name: string) {
+      if (!quality) render()
+      else if (completed < samples || dirty) return
       const link = document.createElement('a')
       link.download = name + '.png'
       link.href = canvas.toDataURL()
