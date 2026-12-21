@@ -5,6 +5,8 @@
     "test": "tsx --test test/*.test.js",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "check": "npm test && npm run build",
+    "test:offline": "npm run build && node test/offline.js",
     "capture": "node test/browse.js"
   },
   "type": "module",

@@ -1,7 +1,11 @@
 // Inspect the real pose at exact animation times, independent of browser frame rate.
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
+
+const lab = new URL('/expression.html', process.env.LAB_URL || 'http://127.0.0.1:5188/')
+if (!['http:', 'https:'].includes(lab.protocol)) throw new Error('This capture needs a running Vite server')
+await mkdir('previews', { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
   const page = await browser.newPage()
@@ -12,7 +16,7 @@ try {
   await page.route('**/expression.html', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<link rel="icon" href="data:,">' }),
   )
-  await page.goto('http://127.0.0.1:5188/expression.html')
+  await page.goto(lab.href)
   const sheets = await page.evaluate(async () => {
     const T = await import('/node_modules/three/build/three.module.js')
     const { lighting } = await import('/src/stage.ts')

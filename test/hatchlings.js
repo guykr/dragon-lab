@@ -1,7 +1,11 @@
 // Compare the same three seed models from the front quarter, profile and rear quarter.
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
+
+const lab = new URL('/hatchlings.html', process.env.LAB_URL || 'http://127.0.0.1:5188/')
+if (!['http:', 'https:'].includes(lab.protocol)) throw new Error('This capture needs a running Vite server')
+await mkdir('previews', { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
   const page = await browser.newPage()
@@ -12,7 +16,7 @@ try {
   await page.route('**/hatchlings.html', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<link rel="icon" href="data:,">' }),
   )
-  await page.goto('http://127.0.0.1:5188/hatchlings.html')
+  await page.goto(lab.href)
   const hd = process.argv.includes('--fidelity')
   const sheets = await page.evaluate(async (hd) => {
     const T = await import('/node_modules/three/build/three.module.js')
