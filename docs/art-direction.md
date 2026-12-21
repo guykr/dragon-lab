@@ -1,0 +1,40 @@
+# Dragon Lab art direction
+
+The goal is a family of attractive, distinct creatures assembled from inherited anatomy, animal features and elemental traits. The models need to hold up from multiple angles, through growth and in motion. The studio currently focuses on appearance and combining. Hatching gameplay, husbandry, locomotion, combat and a production skeleton are future design space.
+
+## Supplied concept sheets
+
+These are the original user-provided images, in left-to-right order within each sheet. Use them as visual targets. Compare them against fresh renders from the current checkout. They are separate from runtime assets and automated test output.
+
+| Sheet | What to inspect |
+| --- | --- |
+| [First hatchling concept](references/hatchlings-original.png) | Relative size, appeal, eye highlights and the three different stances |
+| [Level 1 front three-quarter](references/hatchlings-front.png) | Eyes, nostrils, mouths, crest, cheek silhouette, paw size |
+| [Level 1 profile](references/hatchlings-side.png) | Brow-to-nose curve, wing roots, posture, belly and tail balance |
+| [Level 1 rear three-quarter](references/hatchlings-rear.png) | Nape, fur flow, folded wings, dorsal fins, layered feathers and tail joins |
+| [Adult concept](references/adults.png) | Mature skulls, weight, wing span, elemental lighting and distinct adult silhouettes |
+
+## Three visual anchors
+
+| Lineage | Level 1 in `#hatchlings` | Level 8 study |
+| --- | --- | --- |
+| Ashling · Wolfkin | Stocky four-legged gray cub, amber eyes, dark swept horns, soft cheek fur, bat wings and a fluffy tail | `#ember-face` · low, powerful stance, broad brow, long horns, muscular shoulders and a warm glow in the jaw |
+| Skipper | Blue biped with a cream belly, bright eyes, small smile, delicate fin webs, short forearms and a fluke | `#tide-face` · athletic upright swimmer, swept crest, longer snout, webbed fins, cool scales and water accents |
+| Aurelia · Gryphon | Golden feathered quadruped, amber eyes, small crown, smooth hooked bill, layered wings and a full breast | `#storm-face` · proud feathered guardian with violet plumage, tall wings, curved horns and a precise beak silhouette |
+
+The studies use `portraitStudies` in `src/dna.ts`. Ember and Storm alter the starter seed, element and some styling. For a true same-individual comparison, use the level slider on one design. Growing the original Aurelia keeps her golden Ember palette. The prior two-dragon portraits paired adult Aurelia with Skipper using custom framing and lighting. The Studio viewer shows one dragon at a time.
+
+## What to protect
+
+- Keep hatchlings endearing. Use rounded cheeks, clear catchlights, natural lid closure and a muzzle that flows into the jaw. Preserve established eye size and facial proportions during surface refinements. Avoid exaggerated scowls.
+- Make adults imposing through stance, head-to-body ratio, chest, limb length, jaw shape and wing carriage. A scaled-up hatchling misses the change in anatomy. Check intermediate stages, especially the jaw transition beginning at level 3.
+- Keep inherited Griffin beaks smooth and scale-free on both mandibles through adulthood. Check the hooked tip and nostrils in profile. Inspect moving lips, eyes and the skull-to-muzzle join under side lighting. `blendMuzzle` adjusts normals and color at contact without moving vertices.
+- Grade short facial fur into longer locks, follow the cheek and mane flow, and overlap feather vanes naturally. Skin, feathers, fur and thin membranes should respond differently to light. Keep the silhouette legible under dramatic elemental effects.
+- Let the eyes lead small glances and let the neck catch up on longer ones. Classic is quick and curious, Griffin restrained, Lynx more inclined to tilt, Eastern slower. Age tempers the motion. Preserve blinks, planted paws and breathing. Check that effects stay attached as the body moves.
+
+## Reproduce a visual review
+
+1. Hold full DNA, level, camera, lighting, pose time and resolution constant. Save the baseline separately before repeating a capture because filenames are reused. Inspect the relevant reference sheets above.
+2. On the [development server](../README.md#development), run `node test/hatchlings.js` for the three views, paws, eyes and blinks. Add `--fidelity` for the 16-sample stills. Run `node test/expression.js` for matched portraits, profiles, transitions and timed expressions. Inspect the PNGs under `previews/`.
+3. Use `#growth-gallery` to compare levels 1, 4 and 8 across 13 bodies. Shared scale shows physical growth. Faces and Silhouettes expose shape changes that color may hide. Include a hybrid, an unusual face/body pairing and a mutation when changing shared anatomy.
+4. In live `#portrait`, try small glances, a sweep to the edges, orbiting, turning away and pointer exit. Check a hatchling and an adult. High fidelity is a still, and Silhouette and reduced motion disable tracking. Check transparent PNG export after refinement settles when changing materials or lighting.

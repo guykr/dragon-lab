@@ -2,6 +2,8 @@
 
 A local Three.js studio for exploring procedural creature designs. Open `dist/index.html` in a WebGL 2 browser after building, or run the Vite server. Dependencies and fonts are included in the single HTML build. No account or backend is used.
 
+Start a new coding session in this repository with [AGENTS.md](AGENTS.md). The [art direction guide](docs/art-direction.md) links the five supplied concept sheets and maps them to reproducible views.
+
 ## Explore
 
 - Open **Growth gallery** (`#growth-gallery`) to compare all 13 body types at levels 1, 4 and 8. Each row keeps the seed, element and traits fixed. The first three rows use the Ember, Tide and Storm studies. **Full body** fits each portrait individually. **Shared scale** aligns the ground and uses the same scale within each row. **Faces** and **Silhouettes** isolate changes to the head and outline. Select any cell to inspect it in Studio. The age is a preview, so the selected dragon remains level 1 for saving and breeding.
@@ -46,20 +48,30 @@ For a repeatable example, reload the studio, open Combine and keep the first sib
 
 ## Development
 
-Use Node 20.19+ or a current Node 22+ release.
+Use Node 20.19+ on the 20.x line or Node 22.12+ with npm. The browser scripts launch installed Google Chrome through Playwright. Unit tests and builds run without Chrome.
 
 ```sh
 npm ci
+npm run check
 npm run dev
-npm test
-npm run build
 ```
 
-The dev server uses http://127.0.0.1:5188. Run `npm run capture`, `node test/combine.js`, `node test/evolution.js` and `node test/maturity.js` with the server active and Google Chrome installed to run the browser smoke test and generate ignored desktop, phone, gallery and orbit captures in `previews/`. On macOS the offline test can also run from the project root with `LAB_URL="file://$PWD/dist/index.html" npm run capture`.
+`npm run check` runs `npm test` and `npm run build` (TypeScript plus Vite). Open [Studio](http://127.0.0.1:5188/) on the default server or open the built `dist/index.html` directly. For a complete offline browser pass run `npm run test:offline`. It rebuilds and runs the six UI suites below against that file, independent of any running server or `LAB_URL`.
 
-Run `LAB_URL="file://$PWD/dist/index.html" node test/growth-gallery.js` after building to check all 39 body portraits, the four views, age selection and mobile layout. The script exports three comparison sheets to `previews/growth-1.png` through `previews/growth-3.png`.
+### Focused browser checks
 
-Run `node test/hatchlings.js` with the Vite server active for front, side, rear, face, paw and closed-eye views of the level 1 trio. Add `--fidelity` for the corresponding high-fidelity renders. Run `node test/fidelity.js` to exercise the mode, camera changes and transparent export with the server or the same `LAB_URL` override. Run `node test/expression.js` with the Vite server active to capture portraits, side profiles, three timed expressions per adult and exact blink frames using the live generator and studio lights.
+Run individual scripts from the project root. They default to the Vite server on port 5188. For a parallel checkout, start `npm run dev -- --port 5190` and in another terminal in that checkout run `export LAB_URL=http://127.0.0.1:5190/` before the desired commands. Use a free port and a base URL without a hash. To test one UI suite offline after building, use e.g. `LAB_URL="file://$PWD/dist/index.html" npm run capture`.
+
+| UI command | Coverage |
+| --- | --- |
+| `npm run capture` | Studio, gallery, orbit, resize and mobile |
+| `node test/combine.js` | Parent choice, sibling selection, elemental comparison and saves |
+| `node test/evolution.js` | Atlas, growth, mutations and reload |
+| `node test/maturity.js` | Level slider, growth previews, actual breeding levels and adult links |
+| `node test/growth-gallery.js` | All 39 body portraits, four views, selection and mobile layout |
+| `node test/fidelity.js` | Refinement, interruption, camera controls, Combine and transparent export |
+
+Two additional scripts import TypeScript modules directly and require a running Vite server. Both respect `LAB_URL` over HTTP. Run `node test/hatchlings.js` for hatchling turnarounds and close-ups, optionally with `--fidelity`. Use `node test/expression.js` for adult studies and exact animation frames. Generated captures go to ignored `previews/` and repeated runs replace same-named files.
 
 ## Generator
 
@@ -74,6 +86,7 @@ Run `node test/hatchlings.js` with the Vite server active for front, side, rear,
 - `src/limbs.ts` blends knuckles and toes into each starter body and shapes Skipper’s bent forearms. Paw spread and claw length grow with age.
 - `src/eyes.ts` shapes the orbital sockets and curved eyelids in the same local frame as the cornea. Each dragon has seeded glance and blink timing. Prismantis keeps its compound eyes. Reduced motion holds the neutral expression. `src/face.ts` adds nostrils on the generated muzzle or bill, horns and the opening jaws. The head, feet, shoulder positions, spinal curve and wing spread develop at different rates. Age is derived from the existing generation field, so saved dragons use the new shapes automatically.
 - `src/mature.ts` builds upper and lower jaws around a shared lip curve and adds teeth, facial plates, fin membranes and feather fans. The skull, lids and facial plates share the adult scale shader.
+- `src/junction.ts` blends color and normals where the skull meets the upper jaw. The adult face and smooth bill use separate materials in `src/mesh.ts` and `src/hide.ts`. In `src/dragon.ts`, a seeded pigment phase follows the moving face and a subtle resting brow bias combines with animated expressions. `test/face-surface.test.js` covers these invariants.
 - `src/species.ts` grows short fur or feathers into longer locks around the ruff and breast. Nearby hairs converge on shared points projected along the skin. The comb direction turns down at the nape. It also builds species anatomy, rare features and animated appendages on the sculpted frame.
 - `src/occlusion.ts` estimates local ambient occlusion from the assembled dragon in its rest pose. Full-size models and the growth gallery bake this shading into vertex colors. Smaller thumbnails skip the bake.
 - `src/hide.ts` shades the curved guard hairs, feather shafts and barbs, wing membranes and local-space scales. It approximates light scattering at the muzzle and backlighting through thin surfaces. `src/dragon.ts` assembles the features, pose groups and wing surfaces.

@@ -1,0 +1,39 @@
+# Dragon Lab
+
+This repository is the standalone Three.js creature studio. Start here even if the chat began in Snakes. Keep work in this Git root. The early inheritance HTML experiment and the snake game are separate projects.
+
+## Start a session
+
+1. Run `git status -sb`, `git worktree list` and `git log -3 --oneline --decorate`. Preserve unrelated changes and previews. Use a dedicated task branch, normally `codex/<task>`, and a separate worktree if another session is active.
+2. Check the intended base. Merge `432e8f5` brings together the adult face work from DragonLab-Atlas, eye and head tracking, and the level slider. The handoff branch is `codex/dragon-agent-handoff`. For a continuation, use its latest integrated descendant. `git merge-base --is-ancestor 432e8f5 HEAD` checks this in a full clone. The older `codex/dragon-lab` and `codex/adult-skin-continuity` branches predate integration. The Atlas directory is a linked worktree, not a dependency.
+3. Read [README](README.md) for interaction and breeding rules. For visual work open the relevant [art references](docs/art-direction.md) and reproduce the current view before editing.
+4. Use Node 20.19+ on the 20.x line or Node 22.12+ and npm. Run `npm ci` in a fresh checkout, then `npm run dev`. WebGL 2 is required. No backend, credentials or separate asset download is needed.
+5. With codebase-memory-mcp available, use `list_projects` to match this worktree by path, index it if missing, then try `search_graph`, `trace_path` or `get_code_snippet`. Check current files for dynamic callbacks and recent changes.
+
+Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `npm run dev -- --port 5190` on a free port and set `LAB_URL=http://127.0.0.1:5190/` for captures in another terminal. Verify the port belongs to your checkout. Changing origin also changes the browser's saved collection.
+
+## Find the change
+
+| Area | Start in `src/` | Focused checks in `test/` |
+| --- | --- | --- |
+| Trait IDs, seeds, levels, inheritance, mutations | `dna.ts`, `breeding.ts` | `breeding.test.js`, `combine.js`, `evolution.js` |
+| Studio, saved DNA, level projections, Combine | `main.ts` (`choose`, `project`, `update`, `clutch`), `style.css`, root `index.html` | `browse.js`, `maturity.js` |
+| Body plans, silhouettes, paws, wings, skinning | `development.ts`, `anatomy.ts`, `torso.ts`, `sculpt.ts`, `limbs.ts`, `species.ts`, `dragon.ts` | `anatomical.test.js`, `dragon.test.js`, `growth-gallery.js` |
+| Faces, beaks, fur, scales | `cranium.ts`, `face.ts`, `mature.ts`, `junction.ts`, `hatchling.ts`, `hide.ts`, `groom.ts` | `face-surface.test.js`, `hatchlings.js`, `expression.js` |
+| Tracking, expressions, breathing, effects | `stage.ts` → `dragon.ts` pose → `eyes.ts`, plus `breath.ts`, `elements.ts`, `sparks.ts` | `dragon.test.js`, `expression.js`, live `#portrait` |
+| Materials, lighting, cameras, PNG, comparison | `mesh.ts`, `occlusion.ts`, `stage.ts`, `fidelity.ts`, `comparison.ts` | `fidelity.test.js`, `fidelity.js`, `growth-gallery.js` |
+
+## Preserve these behaviors
+
+- The saved format is full DNA in `dragon-lab:1`. Numeric trait indices are persistent. Keep existing IDs stable and update validation, defaults, generation, inheritance, controls and tests together when extending traits. A seed alone cannot recreate edits.
+- A clutch has six siblings. The catalyst changes elemental expression while seed, anatomy and mutation stay fixed for a given parent pair and sibling. Keep visual randomness deterministic and independent of breeding rolls.
+- Actual level is generation + 1. A merge advances the higher parent by one level. Mutations unlock at level 4. Skeletal maturity peaks at 8, scale can keep growing. The level slider previews a copy. Save and breeding use actual DNA, PNG uses the displayed dragon.
+- Body and face can be inherited independently. Check crossed traits and special jaws. The head faces local −X. Apply gaze to a fresh resting pose each frame. `pose(0)` without input must produce a repeatable still. Keep seeded brow bias and pigmentation stable through animation.
+- Keep the live renderer responsive. The `preview` argument to `dragon()` selects cheaper geometry for thumbnails, unrelated to level previews. Keep full-detail meshes for the main view. Dispose replaced geometry and reuse shared materials. Consult the scoped mesh and triangle assertions in `test/dragon.test.js` before raising budgets.
+- Preserve the offline single-file build. Keep generated `dist/`, `previews/`, local dependencies and test reports out of commits. The supplied images in `docs/references/` are design inputs only.
+
+## Verify and hand off
+
+Run a focused check while iterating, for example `npx tsx --test test/face-surface.test.js`. Run `npm run check` for unit tests, type checking and build. For integration or packaging changes use `npm run test:offline` with installed Google Chrome. See [Development](README.md#development) for individual browser runs.
+
+For visual changes compare matched before and after captures and inspect them. Test motion live as well as stills. Check narrow phones when touching controls. Stage explicit paths and make focused local commits. Report the branch, what changed, tests actually run, any limitations and the relevant preview link or capture. Keep this guide current when invariants or launch commands change.
