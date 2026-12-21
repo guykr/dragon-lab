@@ -1,4 +1,5 @@
-import { adultJaw, flex } from './mature.ts'
+import { blendMuzzle } from './junction.ts'
+import { adultJaw, flex, jawGrowth } from './mature.ts'
 import { MathUtils, Color, Vector3, Ray, type BufferGeometry } from 'three'
 import { type V, Part, grad, lerp, plus } from './mesh.ts'
 import { maturity, type DNA } from './dna.ts'
@@ -109,7 +110,7 @@ export function matureSnout(
   nose: number,
   preview: boolean,
 ) {
-  const { pore, shell } = adultJaw(jaw, p, d, c, nose, preview)
+  const { pore, shell, stride } = adultJaw(jaw, p, d, c, nose, preview)
   const beak = d.face === 1
   for (const [i, s] of sides.entries()) {
     nostril(
@@ -123,6 +124,7 @@ export function matureSnout(
       true,
     )
   }
+  blendMuzzle(p.batches.get('hide')![0], shell, stride, jawGrowth(d))
 }
 export function bill(p: Part, c: Style, chick = false) {
   const first = p.batches.get('satin')?.length ?? 0

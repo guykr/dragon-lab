@@ -36,6 +36,7 @@ export function finishes() {
     pearl: scaledHide(false, false, true),
     armor: scaledHide(false, true),
     faceArmor: scaledHide(false, 'face'),
+    bill: scaledHide(false, 'bill'),
     horn: keratin(),
     nap: scaledHide(true),
     satin: make(0.59),

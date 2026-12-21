@@ -411,13 +411,34 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   const flare = grow && !deepJaw(d) && control(pores, 'Nostrils')
   const arches = grow ? brows.map((part, i) => control(part, i ? 'Right brow' : 'Left brow')) : []
   const look = d.body === 5 ? () => {} : eyes(head, d, c, finishes, preview)
+  // A single animal has the same pigment phase on every animated piece.
+  // Store it with the geometry so siblings can share a material and a scene.
+  // Mix adjacent clutch seeds before the first draw of the linear generator.
+  const key = Math.imul(d.seed + 9739, 2654435761)
+  const signature = random(key ^ (key >>> 16))
+  const phase = Math.floor(signature() * 65536)
+  const intensity = 0.119 + 0.129 * signature()
+  const favoredSide = signature() < 0.5 ? -1 : 1
+  const poise = grow * favoredSide * intensity
+  if (grow)
+    head.traverse((mesh) => {
+      if (
+        !(mesh instanceof T.Mesh) ||
+        (mesh.material !== materials.faceArmor && mesh.material !== materials.bill)
+      )
+        return
+      const values = new Uint16Array(mesh.geometry.attributes.position.count).fill(phase)
+      mesh.geometry.setAttribute('pigmentPhase', new T.BufferAttribute(values, 1, true))
+    })
   function emote(mood: ReturnType<ReturnType<typeof expression>>) {
     look(mood)
     if (bite && flare) {
       bite(mood.bite)
       flare(mood.flare)
     }
-    arches.forEach((lift, i) => lift(mood.raise - mood.squint * 0.46 + sides[i] * mood.asym))
+    arches.forEach((lift, i) =>
+      lift(mood.raise - mood.squint * 0.46 + sides[i] * (mood.asym + poise * (1 - 0.38 * mood.closed))),
+    )
   }
   return { head, emote }
 }

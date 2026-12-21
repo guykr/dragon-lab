@@ -198,7 +198,7 @@ test('adult studies keep level one DNA and support every inherited face at both 
         const shell = head.children.find((child) => child.material === materials.faceArmor)
         assert.ok(shell)
         const bite = head.getObjectByName('Bite')
-        assert.equal(bite.children[0].material, face === 1 ? materials.satin : materials.faceArmor)
+        assert.equal(bite.children[0].material, face === 1 ? materials.bill : materials.faceArmor)
         assert.equal(
           accents.some((a) => a.name === 'Element jaw'),
           study.element === 1 && face !== 1,
@@ -340,7 +340,7 @@ test('growing bills retain a smooth hook and never sprout bridge plates', () => 
       bridge = new Part()
     const { shell } = adultJaw(jaw, bridge, { ...study, generation }, young.c, 1, true)
     assert.equal(shell.length, 2)
-    assert.deepEqual(jaw.batches.get('satin'), shell)
+    assert.deepEqual(jaw.batches.get('bill'), shell)
     assert.equal(jaw.batches.has('armor'), false)
     assert.equal(bridge.batches.size, 0)
     dispose(jaw.finish(materials))
