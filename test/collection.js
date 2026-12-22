@@ -77,6 +77,17 @@ try {
   await portraits('#collection', 2)
   await page.screenshot({ path: 'previews/collection-phone.png' })
   assert.ok(await page.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth))
+  // Links to a screen work in a tab that is already open, even over a window.
+  const crossing = () => page.waitForFunction(() => document.body.classList.contains('breeding'))
+  await page.evaluate(() => (location.hash = '#combine'))
+  await crossing()
+  assert.ok(!(await page.locator('dialog').isVisible()))
+  await click('#tab')
+  assert.ok(await page.locator('#studio-controls').isVisible())
+  await page.evaluate(() => (location.hash = '#combine'))
+  await crossing()
+  await page.evaluate(() => (location.hash = '#atlas'))
+  await page.locator('#dialog-title', { hasText: 'Dragon atlas' }).waitFor()
   assert.deepEqual(errors, [])
   console.log('Names, sorting, family tree, discoveries and backup passed')
 } finally {

@@ -121,8 +121,11 @@ async function exporting() {
   const midway = await extent(page, await image(page))
   assert.equal(await doing(page), 'celebrate')
   const exported = await extent(page, await save())
-  assert.ok(Math.hypot(midway[0] - still[0], midway[1] - still[1]) > 0.04, 'the burst fills the live view')
-  assert.ok(Math.hypot(exported[0] - still[0], exported[1] - still[1]) < 0.02, 'the export holds still')
+  // An export keeps the idle breathing, which moves the edges by up to 0.03. The
+  // leap and its sparks would push them outward, as they do in the live view.
+  const reach = (from) => Math.max(still[0] - from[0], still[1] - from[1])
+  assert.ok(reach(midway) > 0.04, `the burst reaches past the dragon: ${midway} against ${still}`)
+  assert.ok(reach(exported) < 0.03, `the export holds still: ${exported} against ${still}`)
   assert.equal(await doing(page), 'celebrate')
   assert.deepEqual(page.errors, [])
 }

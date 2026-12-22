@@ -11,7 +11,7 @@ const infant: Record<string, Channels> = {
   Gilded: { dark: '71420d', skin: 'cf9626', light: 'f5ce62', belly: 'ffedb6', accent: 'fff0b8', ink: '4c2c0b' },
 }
 const grown: Record<string, Channels> = {
-  Albino: { skin: 'e2d6d2', deep: '9f888a', warm: 'f2e9e3', belly: 'f7ede4', shade: 'b7a1a1', horn: 'd9c6b7', tip: 'fffaf5', claw: '9c8783', web: 'eebfc2', bone: 'd6c3c1', glow: 'ffb0be', eye: 'f23a58' },
+  Albino: { skin: 'fdf8f5', deep: 'ead9d5', warm: 'fffaf6', belly: 'fffaf5', shade: 'e6d5d1', horn: 'd9c6b7', tip: 'fffaf5', claw: '9c8783', web: 'eebfc2', bone: 'd6c3c1', glow: 'ffb0be', eye: 'f23a58' },
   Midnight: { skin: '191a25', deep: '08080e', warm: '2a2c3d', belly: '353749', shade: '13131b', horn: '24242f', tip: '5b6080', claw: '0f0f15', web: '20213a', bone: '181924' },
   Gilded: { skin: 'ae7c20', deep: '4c2d0b', warm: 'd9aa44', belly: 'efd290', shade: '795316', horn: 'e4be62', tip: 'ffe9a4', claw: '6a4918', web: 'c88c2a', bone: '936519', glow: 'ffd873' },
 }
@@ -26,4 +26,11 @@ export function tintGrown(d: DNA, palette: object) {
     const { r, g, b } = new T.Color('#' + hex)
     colors[k] = [r, g, b].map((v, i) => colors[k][i] + (v - colors[k][i]) * strength) as [number, number, number]
   }
+}
+// White hair scatters light instead of losing it between the strands. Values
+// above one glow, and a vane past 4 along uv.y is a lock of fur.
+export function scatter(d: DNA, fur?: { col: number[]; uv: number[] }) {
+  if (d.mutation !== 'Albino' || !fur) return
+  for (let i = 0; i < fur.col.length; i++)
+    if (fur.uv[Math.floor(i / 3) * 2 + 1] >= 4) fur.col[i] += (1.14 - fur.col[i]) * 0.6
 }

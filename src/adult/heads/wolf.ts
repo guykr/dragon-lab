@@ -74,6 +74,9 @@ function build(kit: Kit, breed?: Breed): Head {
   const { h, hj, hk, d, age, youth, palette: P, preview, rng } = kit
   const fire = d.element === 1
   const black = hex('121012')
+  // Without pigment the skin around the eyes and mouth is rosy.
+  const albino = d.mutation === 'Albino',
+    rims = albino ? hex('b9807f') : black
 
   // Edge of the upper lip, with half the width of the muzzle along it.
   const seam = (x: number) =>
@@ -159,7 +162,7 @@ function build(kit: Kit, breed?: Breed): Head {
   const lip = (q: V) => (billed ? 0 : 1) * step(q[0], 481, 487) * (1 - step(q[0], smile ? 556 : 526, smile ? 574 : 545)) * (1 - step(Math.abs(q[1] - seam(q[0]) + 0.3), 0.5, 2.1))
   const nose = (q: V) => billed ? 0 : 1 - step(Math.hypot((q[0] - 478) / 7.6, (q[1] - 531) / 7, q[2] / 9), 0.86, 1.04)
   const leather = (q: V) => Math.max(nose(q), 0.6 * lip(q))
-  const lips = mixC(black, mixC(P.deep, P.skin, 0.4), 0.34)
+  const lips = mixC(rims, mixC(P.deep, P.skin, 0.4), 0.34)
   // Where the hollow of the ear shows.
   const hollow = (q: V, n: V) => {
     if (q[1] > 500) return 0
@@ -169,7 +172,7 @@ function build(kit: Kit, breed?: Breed): Head {
   }
 
   // A grey wolf's mask: dark crown, bridge and rims, pale muzzle, cheeks and brows.
-  const dark = mixC(dim(P.deep, 0.75), P.skin, 0.16),
+  const dark = albino ? mixC(P.deep, P.skin, 0.4) : mixC(dim(P.deep, 0.75), P.skin, 0.16),
     mid = mixC(P.skin, P.tip, 0.12),
     pale = dim(mixC(mixC(P.belly, P.tip, 0.6), P.skin, 0.06), 1.12)
   const tuft: Look['tuft'] = (out, f, at, dir, length, width, { curl = [0, 0, 0] as V, root = dark, tip = pale, kind = 2 } = {}) => {
@@ -206,7 +209,7 @@ function build(kit: Kit, breed?: Breed): Head {
     const along = (q[0] - ex) * 0.9 + (z - ez) * 0.45,
       across = q[1] - ey + 0.34 * (q[0] - ex)
     const rim = Math.hypot(along / 1.75, across)
-    top = mixC(top, black, 0.94 * (1 - step(rim, 6.6, 10)))
+    top = mixC(top, rims, 0.94 * (1 - step(rim, 6.6, 10)))
     if (q[1] < 500) top = mixC(mixC(top, dark, 0.5 * step(500 - q[1], 0, 40)), mixC(pale, hex('8a6a5e'), 0.35), 0.8 * hollow(q, n))
     if (dress.mask) top = dress.mask(top, q, n)
     return mixC(dim(mixC(top, P.tip, 0.3 * youth), 1 + 0.2 * youth), lips, 0.9 * lip(q))
@@ -215,7 +218,7 @@ function build(kit: Kit, breed?: Breed): Head {
     const top = dim(mask(q, n), 0.72 + 0.28 * step(open, 0.35, 0.9))
     return { top, groove: mixC(dim(P.deep, 0.7), top, 0.7 + 0.3 * nap(q)), edge: mixC(top, P.tip, 0.2) }
   }
-  const [leathery, sheen] = d.mutation === 'Albino' ? [pink, hex('f8dcd8')] : [black, hex('4a4448')]
+  const [leathery, sheen] = albino ? [pink, hex('f8dcd8')] : [black, hex('4a4448')]
   const wet = (n: V) => mixC(leathery, sheen, 0.7 * step(n[1], 0.3, 0.95))
   // Walls that face the middle belong to the mouth.
   const inward = (n: V, q: V) => n[2] * Math.sign(q[2]) < -0.12

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Style } from './dragon.ts'
+import { scatter } from './coats.ts'
 import { lights } from './elements.ts'
 import { growth, knob, maturity, random, type DNA } from './dna.ts'
 import { cursorGaze, expression, type GazeInput } from './eyes.ts'
@@ -662,6 +663,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       }
   }
 
+  for (const hide of [torso, mouth]) scatter(d, hide.batches.get('vane'))
   const flesh = torso.finish(materials, skeleton)
   const bite = mouth.finish(materials, skeleton)
   bite.name = 'Bite'
