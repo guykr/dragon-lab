@@ -24,6 +24,8 @@ import {
   Zap,
   Waves,
   ChevronDown,
+  Link,
+  Upload,
   createIcons,
 } from 'lucide'
 import {
@@ -49,6 +51,7 @@ import {
 import { sculpted } from './adult.ts'
 import { comparison } from './comparison.ts'
 import { adjusts } from './shape.ts'
+import { link, linked, open, pack, unpack } from './share.ts'
 import { studio, type Focus } from './stage.ts'
 
 const el = (id: string) => document.getElementById(id)!
@@ -144,6 +147,8 @@ function icons() {
       Zap,
       Waves,
       ChevronDown,
+      Link,
+      Upload,
     },
   })
 }
@@ -520,6 +525,7 @@ dialog.addEventListener('close', () => {
   el('portraits').replaceChildren()
   dialog.classList.remove('atlas')
   el('guide').hidden = true
+  el('import').hidden = el('backup').hidden = true
   if (location.hash === '#atlas' || location.hash === '#growth-gallery') location.hash = ''
 })
 el('atlas').onclick = () => {
@@ -533,6 +539,7 @@ el('atlas').onclick = () => {
 function openGallery(isSaved: boolean) {
   el('dialog-title').textContent = isSaved ? 'Saved dragons' : 'Dragon gallery'
   el('more').hidden = isSaved
+  el('import').hidden = el('backup').hidden = !isSaved
   dialog.showModal()
   gallery(
     'collection',
@@ -553,15 +560,74 @@ el('more').onclick = () => {
 }
 el('close').onclick = () => dialog.close()
 el('tab').onclick = () => (crossing ? studioMode() : view.fit())
+function store(next: DNA[]) {
+  try {
+    localStorage.setItem(storage, JSON.stringify(next))
+  } catch {
+    notify('Browser storage is unavailable or full.')
+    return false
+  }
+  saved = next
+  updateSaved()
+  return true
+}
+const count = (n: number) => n + (n === 1 ? ' dragon' : ' dragons')
+el('backup').onclick = () => {
+  if (!saved.length) return notify('Save a dragon first.')
+  const url = URL.createObjectURL(new Blob([pack(saved)], { type: 'application/json' }))
+  const file = document.createElement('a')
+  file.download = 'dragon-lab-collection.json'
+  file.href = url
+  file.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+const picker = el('backup-file') as HTMLInputElement
+el('import').onclick = () => picker.click()
+picker.onchange = async () => {
+  const file = picker.files?.[0]
+  if (!file) return
+  const found = unpack(await file.text())
+  // Clear it, so choosing the same file again still counts as a change.
+  picker.value = ''
+  if (!found) return notify('This file is not a Dragon Lab backup.')
+  const next = unique([...saved, ...found.dragons])
+  const added = next.length - saved.length
+  if (added && !store(next)) return
+  if (dialog.open) gallery('collection', saved)
+  notify(
+    (added ? 'Added ' + count(added) : 'Nothing new to add') +
+      (found.skipped ? ', skipped ' + found.skipped + ' unreadable' : '') +
+      '.',
+  )
+}
+el('share').onclick = async () => {
+  const shown = project(ages.valueAsNumber)
+  const url = location.href.split('#')[0] + link(shown)
+  try {
+    await navigator.clipboard.writeText(url)
+    notify('Link to ' + name(shown) + ' copied.')
+  } catch {
+    location.hash = link(shown)
+    notify('Copy the link from the address bar.')
+  }
+}
+// Open a dragon that arrived as a link, on load or pasted into an open tab.
+function welcome() {
+  if (!linked(location.hash)) return
+  const guest = open(location.hash)
+  if (!guest) return notify('This dragon link is damaged.')
+  if (key(guest) === key(project(ages.valueAsNumber))) return
+  if (dialog.open) dialog.close()
+  if (crossing) studioMode()
+  loadInStudio(guest)
+}
+window.addEventListener('hashchange', welcome)
 el('save').onclick = () => {
   const shown = project(ages.valueAsNumber)
   const next = saved.some((v) => key(v) === key(shown))
     ? saved.filter((v) => key(v) !== key(shown))
     : [{ ...shown }, ...saved]
-  try {
-    localStorage.setItem(storage, JSON.stringify(next))
-    saved = next
-    updateSaved()
+  if (store(next)) {
     if (shown !== d)
       notify(
         (el('save').classList.contains('active') ? 'Saved ' : 'Removed ') +
@@ -569,8 +635,6 @@ el('save').onclick = () => {
           ' at level ' +
           level(shown),
       )
-  } catch {
-    notify('Browser storage is unavailable or full.')
   }
 }
 el('reset').onclick = () => choose(original)
@@ -848,6 +912,7 @@ if (studyIndex >= 0) {
 }
 choose(original)
 gallery('lineup', batch)
+welcome()
 
 if (location.hash === '#combine') el('combine').click()
 if (location.hash === '#atlas') el('atlas').click()

@@ -27,6 +27,9 @@
         ><button id="saved"><i data-lucide="heart"></i>Saved <span id="count">0</span></button>
       </nav>
       <div class="actions">
+        <button id="share" title="Copy a link to this dragon" aria-label="Copy a link to this dragon">
+          <i data-lucide="link"></i>
+        </button>
         <button id="download" title="Download transparent PNG" aria-label="Download PNG">
           <i data-lucide="download"></i><span>Export PNG</span>
         </button>
@@ -168,6 +171,11 @@
       <div class="bar">
         <h2 id="dialog-title">Saved dragons</h2>
         <div class="actions">
+          <button id="import" title="Add dragons from a backup file" hidden>
+            <i data-lucide="upload"></i>Import</button
+          ><button id="backup" title="Download every saved dragon as a file" hidden>
+            <i data-lucide="download"></i>Back up</button
+          ><input id="backup-file" type="file" accept=".json,application/json" hidden />
           <button id="more"><i data-lucide="shuffle"></i>New batch</button
           ><button id="close" aria-label="Close"><i data-lucide="x"></i></button>
         </div>
