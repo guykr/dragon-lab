@@ -18,7 +18,7 @@ function manner(d: DNA) {
   const age = maturity(d),
     kind = gaitOf(d)
   const slow = heavy.includes(d.body) ? 1.18 : d.body === 5 ? 0.86 : 1
-  const stride = { four: 0.66, two: 0.78, crawl: 0.26, glide: 0.9 }[kind] * (0.8 + 0.2 * age) * (d.body === 5 ? 0.7 : 1)
+  const stride = { four: 0.58, two: 0.74, crawl: 0.21, glide: 0.9 }[kind] * (0.8 + 0.2 * age) * (d.body === 5 ? 0.7 : 1)
   return {
     age,
     kind,
@@ -49,7 +49,7 @@ function step(u: number, stride: number, duty: number, lift: number): Foot {
   const h = q * q * (3 - 2 * q)
   return {
     fwd: stride * (h - 0.5) + slope * (q * (1 - q) ** 2 - q * q * (1 - q)),
-    up: lift * sin(PI * q ** 0.85) ** 1.3,
+    up: lift * sin(PI * q ** 0.85) ** 1.8,
     heel: 0.42 * (1 - smooth(q, 0, 0.55)) - 0.16 * smooth(q, 0.5, 0.8) * (1 - smooth(q, 0.86, 1)),
     toe: 0.42 * smooth(q, 0, 0.25) * (1 - smooth(q, 0.3, 0.75)) - 0.2 * smooth(q, 0.6, 0.85) * (1 - smooth(q, 0.88, 1)),
   }
@@ -96,7 +96,7 @@ export function walk(d: DNA, phase: number, amount = 1, run = 0): Motion {
     set('hind', 'L', 0)
     set('hind', 'R', 0.5)
     // The trunk is lowest with both feet down and tips over the one that stands.
-    m.crouch = 0.055 + 0.028 * bounce * cos(2 * c - 0.5)
+    m.crouch = 0.07 + 0.028 * bounce * cos(2 * c - 0.5)
     m.sway = 0.045 * bounce * sin(c + 0.35)
     m.turn = -0.075 * cos(c)
     m.look = 0.07 * cos(c - 0.3)
@@ -116,7 +116,7 @@ export function walk(d: DNA, phase: number, amount = 1, run = 0): Motion {
     set('fore', 'L', 1 - early)
     set('hind', 'R', 0.5)
     set('fore', 'R', 0.5 - early)
-    m.crouch = (kind === 'crawl' ? 0.09 : 0.04) + 0.016 * bounce * mass * cos(2 * c - 0.4)
+    m.crouch = (kind === 'crawl' ? 0.17 : 0.085) + 0.016 * bounce * mass * cos(2 * c - 0.4)
     m.sway = (kind === 'crawl' ? 0.05 : 0.026) * bounce * mass * sin(c + 0.5)
     m.turn = -0.034 * cos(c)
     m.look = 0.034 * cos(c - 0.3)

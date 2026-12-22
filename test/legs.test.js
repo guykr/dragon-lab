@@ -83,7 +83,8 @@ test('standing feet stay on the ground and move exactly as fast as it does', () 
       let down = 0
       feet.forEach((_, k) => {
         assert.ok(a[k].y > rest[k].y - 0.005 * height, `${name} foot below ground`)
-        const flat = (p) => p[k].y - rest[k].y < 0.003 * height
+        // A foot that has begun to lift no longer stands.
+        const flat = (p) => p[k].y - rest[k].y < 0.001 * height
         if (flat(a)) down++
         // A step that lands or lifts in between is neither.
         const swing = b[k].x - a[k].x
@@ -96,6 +97,31 @@ test('standing feet stay on the ground and move exactly as fast as it does', () 
       assert.ok(down >= (gaitOf(d) === 'crawl' ? 1 : feet.length / 2), `${name} is held up`)
     }
     assert.ok(planted > steps, name)
+  })
+})
+
+test('no joint jumps in the middle of a stride', () => {
+  // Every level that walks differently, including the young adults in between.
+  each([0, 1, 2, 4, 7], (d, { legs, pose }, name) => {
+    const steps = 160
+    const at = (phase) => {
+      pose(0, undefined, walk(d, phase))
+      return legs.bones.map((b) => b.quaternion.clone())
+    }
+    let last = at(-1 / steps),
+      speeds
+    for (let i = 0; i <= steps; i++) {
+      const now = at(i / steps),
+        next = now.map((q, k) => last[k].angleTo(q) * steps)
+      // In radians per cycle. A leg that snapped into place once reached 270.
+      next.forEach((v, k) => {
+        const joint = `${name} ${legs.limbs[k >> 2].slot} joint ${k % 4} at ${i / steps}`
+        assert.ok(v < 20, `${joint} turns at ${v}`)
+        if (speeds) assert.ok(Math.abs(v - speeds[k]) < 5, `${joint} jerks by ${v - speeds[k]}`)
+      })
+      last = now
+      speeds = next
+    }
   })
 })
 

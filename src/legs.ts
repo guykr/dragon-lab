@@ -265,6 +265,7 @@ export function legwork(limbs: Limb[], masses: Mass[], parent: T.Object3D, stiff
     ball = new T.Vector3(),
     hock = new T.Vector3(),
     aloft = new T.Vector3(),
+    rise = new T.Vector3(),
     dir = new T.Vector3(),
     axis = new T.Vector3()
   const swing = new T.Quaternion(),
@@ -319,18 +320,31 @@ export function legwork(limbs: Limb[], masses: Mass[], parent: T.Object3D, stiff
         return dir.copy(hock).sub(H).length()
       }
       let d = aim(0)
-      if (d > limit && !flipper) {
-        // Out of reach: rise onto the toes, as far as it takes.
+      // Ease into the full length, since a knee snaps when it straightens at speed.
+      // Legs that are straight at rest bend with a crouch, also when the belly is
+      // down already.
+      const easy = (flipper ? 0.98 : 0.95) * (a + b)
+      const soft = Math.min(limit, c > easy ? T.MathUtils.lerp(c, easy, T.MathUtils.clamp(m.crouch / 0.06, 0, 1)) : easy),
+        slack = limit - soft
+      const target = d <= soft ? d : slack > 1e-6 ? limit - slack * Math.exp((soft - d) / slack) : limit
+      if (d > target && !flipper && !free) {
+        // Out of reach: rise onto the toes, at most until the foot points at the hip.
+        // Every step here has to be continuous, or the leg jumps in the middle of a walk.
+        rise.copy(hock).sub(ball)
+        dir.copy(H).sub(ball)
+        const most = T.MathUtils.clamp(Math.atan2(rise.x * dir.y - rise.y * dir.x, rise.x * dir.x + rise.y * dir.y), 0, 0.9)
         let low = 0,
-          high = 0.9
-        if (aim(high) < limit)
-          for (let i = 0; i < 9; i++) {
+          high = most
+        if (aim(high) < target)
+          for (let i = 0; i < 14; i++) {
             const mid = (low + high) / 2
-            if (aim(mid) < limit) high = mid
+            if (aim(mid) < target) high = mid
             else low = mid
           }
-        d = aim(high)
+        aim(high)
       }
+      d = Math.min(d, target)
+      dir.copy(hock).sub(H)
       d = T.MathUtils.clamp(d, 1.04 * Math.abs(a - b) + 0.02 * a, limit)
       // Turn the whole leg toward the hock, then close or open the knee in the
       // plane it bends in at rest.
