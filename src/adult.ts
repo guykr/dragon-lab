@@ -700,7 +700,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   })
   // The widest a jaw opens before its corners tear.
   // A cub's jaw starts from shut, and would swing into its chest.
-  const gape = 0.42 - 0.45 * skull.shut * shut
+  const gape = 0.42 - 0.36 * skull.shut * shut
   function pose(t: number, gaze?: GazeInput, motion?: Motion) {
     const breath = Math.sin(t * 1.83)
     const mood = emotion(t)
