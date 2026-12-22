@@ -138,6 +138,11 @@ async function link() {
   const page = await browser.newPage({ reducedMotion: 'reduce' })
   page.on('pageerror', (e) => errors.push(String(e)))
   await page.goto(url + '#photo')
+  // Quick fingers change the picture before the first dragon is there.
+  await page.evaluate(() => {
+    if (document.querySelector('#photo-controls').hidden) document.querySelector('#photo').click()
+    for (const value of ['none', 'stage']) document.querySelector(`#scenes [data-value=${value}]`).click()
+  })
   await drawn(page)
   await page.waitForFunction(() => document.querySelectorAll('#pose-list img').length === 17)
   await page.click('#photo-done')

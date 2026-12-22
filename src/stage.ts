@@ -333,7 +333,7 @@ export function studio(
   const podium = () => !mono && (shot ? shot.scene === 'stage' : !day)
   const ground = () => !mono && (shot ? shot.scene === 'light' || shot.scene === 'color' : day)
   function held(): Motion | undefined {
-    if (!shot) return
+    if (!shot || !current) return
     const next = hold(stance(), shown)
     if (!before || glide >= 1) return next
     const at = T.MathUtils.smootherstep(glide, 0, 1)
