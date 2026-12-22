@@ -6,7 +6,8 @@ import { growth, knob, maturity, random, type DNA } from './dna.ts'
 import { cursorGaze, expression, type GazeInput } from './eyes.ts'
 import { Field, type Sample } from './field.ts'
 import { moveBody, moveHead, type Motion } from './gestures.ts'
-import { drape, legwork, mingle, owner, weigher, type Limb } from './legs.ts'
+import { legwork, mingle, owner, weigher, type Limb } from './legs.ts'
+import { wagger } from './tails.ts'
 import type { Materials, V } from './mesh.ts'
 import { crown } from './adult/crowns.ts'
 import { flourish } from './adult/flourish.ts'
@@ -717,18 +718,11 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     follow = cursorGaze(head, d)
   const still = body.still,
     standing = new T.Matrix4()
-  // Tails lie in any direction, so find the one that lifts each joint's tip.
-  const tailEnd = tailLine.getPoint(1)
-  const rises = tailJoints.map(([x, , z]) => {
-    const dx = tailEnd.x - x,
-      dz = tailEnd.z - z,
-      reach = Math.hypot(dx, dz) || 1
-    return [dx / reach, dz / reach]
-  })
-  // Where each joint of the tail ends, and how high that lies at rest.
-  const stops = [...tailJoints.slice(1), tailEnd.toArray() as V]
-  const lengths = stops.map((p, i) => sub(p, tailJoints[i])),
-    heights = stops.map((p) => p[1])
+  const tailEnd = tailLine.getPoint(1).toArray() as V
+  const wag = wagger([
+    { bones: tails, joints: tailJoints, end: tailEnd },
+    ...(twin ? [{ bones: twins, joints: tailJoints.map(flipZ), end: flipZ(tailEnd) }] : []),
+  ])
   // The widest a jaw opens before its corners tear.
   // A cub's jaw starts from shut, and would swing into its chest.
   const gape = 0.42 - 0.36 * skull.shut * shut
@@ -755,24 +749,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     glows.forEach((g) => g.tick(t))
     jaw.rotation.z = skull.bite * (mood.bite - 0.12) - skull.shut * shut
     if (motion) jaw.rotation.z += (gape - jaw.rotation.z) * Math.min(1, motion.gape)
-    for (const [q, chain] of [tails, twins].entries())
-      chain.forEach((b, i) => {
-        const lag = i * 0.8 + q * 1.1
-        const wave = Math.sin(t * 0.9 - lag) - Math.sin(-lag)
-        b.rotation.y = wave * (0.035 + 0.03 * i)
-        b.rotation.x = b.rotation.z = 0
-        if (!motion) return
-        // Twins swing the same way, so they never cross.
-        b.rotation.y += [motion.tail0, motion.tail1, motion.tail2][i] * (q ? 0.85 : 1)
-        const lift = motion.curl * (0.5 + 0.5 * i)
-        b.rotation.x = -rises[i][1] * (q ? -1 : 1) * lift
-        b.rotation.z = rises[i][0] * lift
-      })
-    if (motion && (motion.crouch || motion.rear || motion.lift)) {
-      rig.updateMatrix()
-      drape(tails, lengths, heights, rig.matrix)
-      if (twin) drape(twins, lengths.map(flipZ), heights, rig.matrix)
-    }
+    wag(t, motion, rig)
     if (ring) ring.rotation.x = 0.12 * t
     wings.forEach((g, i) => {
       const s = i % 2 ? 1 : -1,

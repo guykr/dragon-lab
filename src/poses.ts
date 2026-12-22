@@ -91,8 +91,7 @@ export const poses = {
   },
   sit: {
     title: 'Sitting',
-    // The stiff tail of most hatchlings leaves them no room to sit.
-    fits: (d) => !low(d) && !seated(d) && (level(d) > 1 || [6, 10, 12].includes(d.body)),
+    fits: (d) => !low(d) && !seated(d),
     motion: (age) => ({ crouch: 0.6, rear: 0.24 + 0.24 * age, nod: 0.2 + 0.2 * age, look: 0.42, tilt: 0.1, curl: 0.5, raise: 0.1, foreLFwd: -0.22, foreRFwd: -0.16, hindLFwd: 0.34, hindRFwd: 0.3, hindLOut: 0.1, hindROut: 0.1, tail0: 0.14, tail1: 0.2, tail2: 0.26 }),
   },
   portrait: {

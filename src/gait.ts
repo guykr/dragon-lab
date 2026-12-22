@@ -126,7 +126,8 @@ export function walk(d: DNA, phase: number, amount = 1, run = 0): Motion {
     m.lean = 0.012 * sin(2 * c + 0.6)
     m.nod = 0.01 + 0.036 * mass * sin(2 * c + 1.5)
     m.tilt = -0.05 * (1 - age) * sin(c)
-    tail(0.085, 0.75, 0.4)
+    // The young wag as they go.
+    tail(age ? 0.085 : 0.15, 0.75, 0.4)
   }
   if (kind !== 'glide') {
     m.wing = 0.03 * sin(2 * c - 0.6) * bounce - 0.02

@@ -60,6 +60,10 @@ export type Paint = (u: number, v: number) => T.Color
 export class Part {
   group = new T.Group()
   batches = new Map<Finish, T.BufferGeometry[]>()
+  // How many vertices each list holds so far.
+  counts() {
+    return new Map([...this.batches.values()].map((list) => [list, list.reduce((n, g) => n + g.attributes.position.count, 0)]))
+  }
   add(g: T.BufferGeometry, c: Tint | Paint, m: Finish = 'satin') {
     const p = g.getAttribute('position'),
       uv = g.getAttribute('uv')

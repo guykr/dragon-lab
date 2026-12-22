@@ -467,7 +467,10 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     : wyrm || coil
       ? [spine[2][0], spine[2][1], radii[2] * 0.5]
       : [-0.441, h + 0.361 * bulk, 0.312 * bulk]
-  return { spine, radii, hx, hy, headSize, socket, claws, h, bulk, limbs, masses }
+  // Where the tail starts to bend, as an index along the spine. Coils bend only
+  // where they leave the ground.
+  const root = wyrm ? 9.2 : coil ? 12.6 : insect ? 4.1 : sea ? 5.3 : upright ? 5.9 : 5.5
+  return { spine, radii, root, hx, hy, headSize, socket, claws, h, bulk, limbs, masses }
 }
 
 export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean) {

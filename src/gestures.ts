@@ -380,10 +380,10 @@ export function moveBody(body: T.Object3D, m?: Motion, size = 1, stand?: Stand) 
     let down = Math.min(m.crouch * stand.height, stand.belly),
       rear = m.rear
     const [x, y] = stand.pivot
-    // A stiff tail lets the body go only as far as the tail stays above ground.
-    if (stand.stiff && (down > 0 || rear > 0)) {
+    // The body goes only as far as the root of the tail stays above ground.
+    if (stand.behind && (down > 0 || rear > 0)) {
       const clear = (k: number) =>
-        stand.stiff!.every(([a, b, , r]) => {
+        stand.behind!.every(([a, b, , r]) => {
           const low = y + (b - y) * Math.cos(k * rear) - (a - x) * Math.sin(k * rear) - k * down + Math.max(0, m.lift) - r
           return low > Math.min(0, b - r) - 0.1 * stand.height
         })

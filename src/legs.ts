@@ -13,9 +13,10 @@ export type Limb = { slot: Slot; side: number; joints: V[] }
 // A tapered capsule of flesh. Those without a limb belong to the trunk.
 export type Mass = { a: V; b: V; ra: number; rb: number; limb?: number }
 // What moving the trunk has to know: the height of the hips, where it rears and
-// how far the belly is from the ground. A tail without joints is `stiff`: points
-// along it with their radius.
-export type Stand = { height: number; pivot: V; belly: number; stiff?: number[][] }
+// how far the belly is from the ground. `behind` are points of the trunk with
+// their radius, like the root of a tail, which swings down as the body rears. They
+// stay above the ground.
+export type Stand = { height: number; pivot: V; belly: number; behind?: number[][] }
 
 const add = (a: V, b: V, s = 1): V => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s]
 const sub = (a: V, b: V) => add(a, b, -1)
@@ -115,11 +116,11 @@ export function mingle(trunk: number[], limb: ReturnType<ReturnType<typeof weigh
   return [...four.map(([b]) => b), ...four.map(([, w]) => w)]
 }
 
-// Bind finished meshes to the legs. `last` ties a mesh to the bones that hold the
-// toes. Whatever no leg moves stays an ordinary mesh.
-export function fasten(group: T.Object3D, limbs: Limb[], masses: Mass[], skeleton: T.Skeleton, last = false) {
-  const follow = weigher(limbs, masses)
-  for (const mesh of [...group.children]) {
+// Bind finished meshes to a skeleton. `bind` gives four bones and four weights for
+// a vertex, or nothing if it stays with the ground bone. Whatever no bone moves
+// stays an ordinary mesh.
+export function fasten(group: T.Object3D, skeleton: T.Skeleton, bind: (p: V, mesh: number, vertex: number) => number[] | undefined) {
+  for (const [k, mesh] of [...group.children].entries()) {
     if (!(mesh instanceof T.Mesh)) continue
     const { position } = mesh.geometry.attributes,
       n = position.count
@@ -129,9 +130,9 @@ export function fasten(group: T.Object3D, limbs: Limb[], masses: Mass[], skeleto
       let moved = false
       for (let i = 0; i < n; i++) {
         const p: V = [position.getX(i), position.getY(i), position.getZ(i)]
-        const pull = last ? { limb: owner(limbs, p, p), w: [0, 0, 0, 1] } : follow(p)
+        const pull = bind(p, k, i)
         moved ||= !!pull
-        out.set(mingle([0, 0, 0, 0, 1, 0, 0, 0], pull, 1), 8 * i)
+        out.set(pull ?? [0, 0, 0, 0, 1, 0, 0, 0], 8 * i)
       }
       return moved ? out : undefined
     })
@@ -202,7 +203,7 @@ export function drape(chain: T.Object3D[], ends: V[], heights: number[], from: T
 }
 // The bones, and a solver that sets each foot where the motion wants it. Feet
 // stay on the ground while the trunk sinks, leans and turns above them.
-export function legwork(limbs: Limb[], masses: Mass[], parent: T.Object3D, stiff = false) {
+export function legwork(limbs: Limb[], masses: Mass[], parent: T.Object3D) {
   const bones = limbs.flatMap(({ joints }) => {
     let above = parent
     return [0, 1, 2, 3].map((k) => {
@@ -222,10 +223,6 @@ export function legwork(limbs: Limb[], masses: Mass[], parent: T.Object3D, stiff
     belly: 0.94 * belly(walking, masses),
     pivot: hips.length ? [mean(hips, 0), mean(hips, 1), 0] : [0.5, 0.5, 0],
   }
-  if (stiff && walking.length)
-    stand.stiff = masses
-      .filter((m) => m.limb === undefined && m.b[0] > stand.pivot[0] + 0.3)
-      .map(({ b, rb }) => [...b, rb])
   const armed = limbs.some((l) => l.slot === 'arm')
   const rigs = limbs.map(({ slot, side, joints }, i) => {
     const [H, K, A, B, tip] = joints.map(vec)
