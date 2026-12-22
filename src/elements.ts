@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { Part, type V, lerp, times, plus, type Materials } from './mesh.ts'
-import { maturity, random, type DNA } from './dna.ts'
+import { Part, type V, lerp, plus, type Materials } from './mesh.ts'
+import { random, type DNA } from './dna.ts'
 import type { Style } from './dragon.ts'
 
 const { sin, cos, PI, abs } = Math
@@ -65,164 +65,6 @@ function blossom(p: Part, o: V, r: number, s: number, c: Style) {
     'gold',
     10,
   )
-}
-
-// Elemental growths in skull space turn with the dragon's head.
-export function mantle(p: Part, d: DNA, c: Style) {
-  const { dark, light, belly, ink, skin, gold, white } = c
-  for (const s of [-1, 1]) {
-    const P = (x: number, y: number, z: number): V => [x, y, z * s]
-    const N = P(-0.33, 0, 0.93)
-    if (d.element === 0) {
-      for (let i = 0; i < 8; i++) {
-        const a = P(0.22, 0.53 - i * 0.135, 0.538),
-          b = P(1.26 - 0.067 * i, 0.94 - 0.317 * i, 0.858 + 0.255 * sin(i * 0.45))
-        p.blade(a, b, 0.22, [dark, skin, color(0x93cf5d), belly], N, P(0, 0.115, 0.135), 0.5)
-        p.tube(
-          [a, plus(lerp(a, b, 0.49), P(-0.047, 0.117, 0.238)), b],
-          [0.031, 0.016, 0],
-          gold,
-          1,
-          N,
-          'satin',
-          6,
-          8,
-        )
-      }
-      blossom(p, P(0.55, 0.117, 1.087), 0.35, s, c)
-      blossom(p, P(0.655, -0.327, 1.157), 0.209, s, c)
-      // Tendrils droop from the lower petals.
-      p.tube(
-        [
-          P(0.484, 0.002, 1.02),
-          P(0.502, -0.582, 1.102),
-          P(0.231, -0.955, 1.147),
-          P(0.097, -0.882, 1.157),
-        ],
-        [0.034, 0.034, 0.027, 0],
-        dark,
-      )
-      p.blade(P(0.41, -0.726, 1.118), P(0.17, -1.178, 1.19), 0.113, [dark, light, belly])
-    } else if (d.element === 1) {
-      for (let i = 0; i < 6; i++) {
-        const o = P(0.08, 0.525 - i * 0.171, 0.606)
-        const e = P(1.37 - 0.058 * i, 1.32 - 0.359 * i, 0.892)
-        p.tube(
-          [o, plus(lerp(o, e, 0.31), P(0, 0, 0.14)), lerp(o, e, 0.72), e],
-          [0.17, 0.205, 0.104, 0],
-          [dark, ink, ink, hot],
-          0.64,
-          N,
-          'facet',
-          7,
-          8,
-        )
-        p.blade(
-          plus(o, P(0, 0, 0.056)),
-          plus(e, P(0.119, 0.164, 0.009)),
-          0.074,
-          [hot, sun, hot],
-          N,
-          P(0, 0.11, 0.224),
-          0.55,
-          'light',
-        )
-      }
-      p.tube(
-        [
-          P(-0.774, 0.287, 0.459),
-          P(-0.506, 0.419, 0.655),
-          P(-0.02, 0.555, 0.862),
-          P(0.224, 0.723, 0.855),
-        ],
-        [0.021, 0.033, 0.022, 0],
-        [sun, hot, sun],
-        1,
-        N,
-        'light',
-        7,
-      )
-    } else if (d.element === 2) {
-      for (let j = 0; j < 9; j++) {
-        const o = P(0.15, 0.527 - 0.114 * j, 0.57)
-        const end = P(1.38 - 0.059 * j, 1.223 - 0.334 * j, 0.91 + 0.183 * sin(0.531 * j))
-        p.tube(
-          [o, lerp(o, end, 0.434), lerp(o, end, 0.687), end],
-          [0.102, 0.178, 0.129, 0],
-          [dark, skin, aqua, white],
-          0.76,
-          N,
-          'facet',
-          5,
-          4,
-        )
-      }
-      for (let j = 0; j < 4; j++) {
-        const a = P(-0.535 + j * 0.135, -0.364, 0.809)
-        p.tube(
-          [a, plus(a, P(0.05, -0.193, 0.066)), plus(a, P(0.177, -0.311 - j * 0.09, 0.123))],
-          [0.106, 0.111, 0],
-          [skin, light, white],
-          0.68,
-          N,
-          'facet',
-          5,
-          4,
-        )
-      }
-    } else if (d.element === 3) {
-      for (let i = 0; i < 5; i++) {
-        const a = P(0.119, 0.41 - i * 0.152, 0.628),
-          b = P(1.531 - 0.13 * i, 1.29 - 0.452 * i, 1.049)
-        const k = plus(lerp(a, b, 0.57), P(0, -0.075, 0.038))
-        p.tube(
-          [a, k, plus(k, P(-0.205, 0.183, 0)), b],
-          [0.128, 0.167, 0.112, 0],
-          [ink, skin, light, white],
-          0.56,
-          N,
-          'facet',
-          5,
-          7,
-        )
-        p.tube(
-          [a, plus(k, P(-0.085, 0, 0.115)), plus(k, P(-0.163, 0.163, 0.102)), b],
-          [0.02, 0.029, 0.021, 0],
-          [c.iris, white, c.iris],
-          1,
-          N,
-          'light',
-          6,
-          5,
-        )
-      }
-    } else {
-      for (let i = 0; i < 5; i++) {
-        const a = P(0.218, 0.52 - i * 0.185, 0.664)
-        const b = P(1.562 + 0.328 * sin(i * 0.76), 0.963 - 0.562 * i, 1.12 + i * 0.07)
-        p.tube(
-          [a, plus(a, P(0.505, 0.087, 0.315)), plus(b, P(-0.538, -0.18, 0.132)), b],
-          [0.061, 0.176, 0.145, 0],
-          [ink, skin, light, c.accent],
-          0.31,
-          N,
-          'satin',
-          10,
-          18,
-        )
-        p.tube(
-          [a, plus(a, P(0.505, 0.23, 0.362)), plus(b, P(-0.538, -0.061, 0.18)), b],
-          [0.037, 0.026, 0.019, 0],
-          [gold, aqua, white],
-          1,
-          N,
-          'light',
-          6,
-          16,
-        )
-      }
-    }
-  }
 }
 
 export function elemental(
@@ -304,7 +146,7 @@ export function elemental(
     for (let i = 1; i < n; i += 2) point(path[i], 0.46, c.iris, 0.425)
   }
   // Clear the tall adult horns and move the charge toward the nape.
-  const nape = d.body >= 10 ? maturity(d) * scale : 0
+  const nape = d.body >= 10 ? 0 : 0
   const crown: V = [hx + 0.21 + 0.997 * nape, hy + 0.736 * scale, 0]
   if (d.body >= 10) {
     if (element === 1) point([hx - 0.96 * scale, hy - 0.46 * scale, 0.28 * scale], 0.37, hot, 0.49)
@@ -324,60 +166,7 @@ export function elemental(
   }
   if (d.tail === 6) point(plus(tail, [0.24, 0.63, 0]), 1.19, c.light, 0.59)
   else if (d.body >= 10 && tailElement === 3) point(tail, 0.48, c.iris, 0.57)
-  else if (
-    maturity(d) > 0.6 &&
-    ((d.body === 10 && tailElement === 1) || (d.body === 11 && tailElement === 4))
-  ) {
-    // Follow the rising tip, then peel away from it in a curl. Split the
-    // sheet into ribbons of spray or tapering tongues of flame.
-    const water = tailElement === 4
-    const spray = random(d.seed + 133)
-    const paint = water ? [c.skin, aqua, c.white, aqua] : [hot, color(0xff8d17), sun, hot]
-    const lead = spine.at(-2)!
-    for (let i = -2; i <= 2; i++) {
-      const curl = 0.61 + spray() * 0.52
-      const w = (water ? 0.065 : 0.05) * (1 - abs(i) * 0.196)
-      const path: V[] = [
-        lerp(lead, tail, 0.28),
-        plus(lerp(lead, tail, 0.67), [0.14, 0.06, 0.12 + i * 0.062]),
-        plus(tail, [0.146, 0.076, 0.18 + i * 0.114]),
-        plus(tail, [0.14 + 0.094 * i, 0.43 * curl, 0.238 + 0.144 * i]),
-        plus(tail, [-0.083 + 0.129 * i, 0.703 * curl, 0.34 + 0.131 * i]),
-        plus(tail, [-0.316 + 0.176 * i, 0.951 * curl, 0.223 + 0.18 * i]),
-      ]
-      const widths = [0.007, w, w * 1.2, w * 0.89, w * 0.42, 0.001]
-      p.tube(path, widths, paint, 0.56, [0, 0, 1], 'glass', 7, 27)
-      energy.tube(
-        path,
-        widths.map((k) => k * (water ? 0.148 : 0.4)),
-        paint,
-        0.9,
-        [0, 0, 1],
-        'light',
-        6,
-        29,
-      )
-      for (let j = 0; j < 8; j++) {
-        const o = plus(path[2 + (j % 4)], [
-          (spray() - 0.5) * 0.58,
-          spray() * 0.48,
-          (spray() - 0.5) * 0.72,
-        ])
-        const radius = 0.011 + 0.047 * spray() ** 3
-        if (water)
-          p.oval(
-            o,
-            [radius, radius * 1.31, radius],
-            [c.dark, aqua, c.white],
-            [0, 0, spray()],
-            'glass',
-            8,
-          )
-        point(o, radius * (water ? 2.6 : 5), water ? aqua : hot, 1.9)
-      }
-    }
-    point(plus(tail, [0.04, 0.31, 0.279]), 0.962, water ? aqua : hot, 0.69)
-  } else if (tailElement === 1) flame(tail, d.body === 10 ? 0.56 : 1.343, 0.22)
+  else if (tailElement === 1) flame(tail, d.body === 10 ? 0.56 : 1.343, 0.22)
   else if (tailElement === 0) {
     for (const sign of [-1, 1]) {
       const end = plus(tail, [sign * 0.482, 0.516, 0.153])

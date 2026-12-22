@@ -1,4 +1,3 @@
-import { subdivide, type Cage } from './cage.ts'
 import * as T from 'three'
 import { type V, vec, Part } from './mesh.ts'
 
@@ -11,7 +10,6 @@ export class Sculpt {
   private ny: number
   private nz: number
   private field: Float32Array
-  private fused = false
   constructor(lo: V, hi: V, pitch: number) {
     this.lo = lo
     this.pitch = pitch
@@ -59,79 +57,6 @@ export class Sculpt {
       const u = line.getUtoTmapping(i / steps, 0)
       const r = profile.getPoint(u).y
       this.oval(line.getPoint(u).toArray(), [ratio[0] * r, ratio[1] * r, ratio[2] * r], blend)
-    }
-  }
-  // Fuse a subdivided muscle or ribcage with the other parts of the body.
-  // Cut the quad strips at grid planes, then measure each voxel against
-  // that contour. The slope correction converts transverse distances into
-  // approximate surface-normal distances on steep sections.
-  fuse(cage: Cage, axis: 0 | 1, blend: number) {
-    this.fused = true
-    const rows = subdivide(cage, 2)
-    const step = this.pitch,
-      b = 1 - axis
-    const strides = [1, this.nx, this.nx * this.ny],
-      counts = [this.nx, this.ny, this.nz]
-    const start = (k: number, v: number) => Math.max(0, Math.ceil((v - this.lo[k]) / step))
-    const end = (k: number, v: number) => Math.min(counts[k] - 1, Math.floor((v - this.lo[k]) / step))
-    const first = start(axis, rows[0][0][axis]),
-      last = end(axis, rows.at(-1)![0][axis])
-    let j = 1
-    for (let i = first; i <= last; i++) {
-      const a = this.lo[axis] + i * step
-      while (j < rows.length - 1 && rows[j][0][axis] < a) j++
-      const low = rows[j - 1],
-        high = rows[j]
-      const dist = high[0][axis] - low[0][axis]
-      const t = (a - low[0][axis]) / dist
-      const loop = low.map((p, k) => [p[b] + t * (high[k][b] - p[b]), p[2] + t * (high[k][2] - p[2])])
-      const edges = loop.map(([u, v], k) => {
-        const next = loop[(k + 1) % loop.length]
-        const du = next[0] - u,
-          dv = next[1] - v,
-          len = du * du + dv * dv
-        const slope = ((high[k][b] - low[k][b]) * dv - (high[k][2] - low[k][2]) * du) / dist
-        return {
-          u,
-          v,
-          du,
-          dv,
-          inv: 1 / Math.max(len, 1e-12),
-          scale: Math.max(0.19, Math.sqrt(len / Math.max(len + slope * slope, 1e-12))),
-        }
-      })
-      const ys = loop.map((p) => p[0]),
-        zs = loop.map((p) => p[1])
-      const margin = blend + step * 2
-      const y0 = start(b, Math.min(...ys) - margin),
-        y1 = end(b, Math.max(...ys) + margin)
-      const z0 = start(2, Math.min(...zs) - margin),
-        z1 = end(2, Math.max(...zs) + margin)
-      for (let z = z0; z <= z1; z++) {
-        const v = this.lo[2] + z * step
-        for (let y = y0; y <= y1; y++) {
-          const u = this.lo[b] + y * step
-          let nearest = Infinity,
-            inside = false,
-            scale = 1
-          for (const e of edges) {
-            const x = u - e.u,
-              r = v - e.v
-            if (r < 0 !== r < e.dv && x < (e.du * r) / e.dv) inside = !inside
-            const w = Math.min(1, Math.max(0, (x * e.du + r * e.dv) * e.inv))
-            const sq = (x - e.du * w) ** 2 + (r - e.dv * w) ** 2
-            if (sq < nearest) {
-              nearest = sq
-              scale = e.scale
-            }
-          }
-          const at = i * strides[axis] + y * strides[b] + z * strides[2]
-          const prev = this.field[at],
-            next = (inside ? -1 : 1) * Math.sqrt(nearest) * scale
-          const overlap = Math.max(0, blend - Math.abs(prev - next))
-          this.field[at] = Math.min(prev, next) - (overlap * overlap) / (4 * blend)
-        }
-      }
     }
   }
   bake(
@@ -214,37 +139,7 @@ export class Sculpt {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
     g.setIndex(tri)
-    if (this.fused) relax(g, this.pitch > 0.06 ? 2 : 5)
     g.computeVertexNormals()
     return g
-  }
-}
-
-// Relax the muscle seams before coloring or projecting scales. Preserve
-// the distal pads so stance and nail attachment points do not drift.
-function relax(g: T.BufferGeometry, passes: number) {
-  const p = g.attributes.position.array
-  const tri = g.index!.array
-  const sum = new Float32Array(p.length)
-  const count = new Uint16Array(p.length / 3)
-  for (let i = 0; i < tri.length; i++) count[tri[i]]++
-  for (let pass = 0; pass < passes; pass++) {
-    sum.fill(0)
-    for (let i = 0; i < tri.length; i += 3) {
-      const a = 3 * tri[i],
-        b = 3 * tri[i + 1],
-        c = 3 * tri[i + 2]
-      for (let k = 0; k < 3; k++) {
-        sum[a + k] += p[b + k]
-        sum[b + k] += p[c + k]
-        sum[c + k] += p[a + k]
-      }
-    }
-    for (let i = 0; i < p.length; i += 3) {
-      const weight = 0.67 * T.MathUtils.smoothstep(p[i + 1], 0.34, 0.69)
-      const n = count[i / 3]
-      if (!weight || !n) continue
-      for (let k = i; k < i + 3; k++) p[k] += weight * (sum[k] / n - p[k])
-    }
   }
 }

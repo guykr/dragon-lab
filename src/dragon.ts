@@ -1,19 +1,15 @@
 import { shadeCreases } from './occlusion.ts'
 import { hatchlingWing, flukes } from './hatchling.ts'
-import { deepJaw, jawGrowth, facePlates } from './mature.ts'
 import { cursorGaze, eyes, expression, type GazeInput } from './eyes.ts'
-import { matureSnout, bill, muzzle, sweptHorn } from './face.ts'
+import { bill, deepJaw, muzzle, sweptHorn } from './face.ts'
 import { coat, headTraits, features, lacewings } from './species.ts'
-import { elemental, mantle, infuseWing } from './elements.ts'
-import { bindBreath } from './breath.ts'
+import { elemental, infuseWing } from './elements.ts'
 import { anatomy, skull } from './anatomy.ts'
 import { accents } from './sparks.ts'
-import { scutes } from './scutes.ts'
-import { adultPlan } from './development.ts'
 import { sculptAdult, sculpted } from './adult.ts'
 import * as T from 'three'
 import { Part, grad, plus, times, lerp, type V, type Materials, type Tint } from './mesh.ts'
-import { growth, level, maturity, random, swatches, type DNA } from './dna.ts'
+import { growth, maturity, random, swatches, type DNA } from './dna.ts'
 
 const { sin, cos, PI } = Math
 const sides = [-1, 1]
@@ -89,26 +85,21 @@ function flower(p: Part, o: V, w: number, s: number, c: Style) {
 function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   const { dark, skin, light, belly, accent, iris, ink, gold, white } = c
   const h = new Part(),
-    brows = [new Part(), new Part()],
-    jaw = new Part(),
-    pores = new Part(),
     blink = new Part(),
     rng = random(d.seed + 29)
-  const age = maturity(d),
-    soft = age < 0.39
+
   const long = d.face === 3,
     beak = d.face === 1,
     cat = d.face === 2,
     raptor = (d.body === 1 && !cat) || beak,
-    M = (d.horns / 100) * (0.82 + 0.742 * age)
-  const nose = (long ? 1.13 : cat ? 0.823 : raptor ? 1.04 : 0.924) + age * (cat ? 0.382 : 0.464)
+    M = (d.horns / 100) * 0.82
+  const nose = long ? 1.13 : cat ? 0.823 : raptor ? 1.04 : 0.924
   const fork = 0.84 + rng() * 0.39,
     sweep = rng() * 0.29
   skull(h, d, c, nose, preview)
   coat(h, d, true, preview)
-  scutes(h, d, true, preview)
   headTraits(h, d, c)
-  const grow = jawGrowth(d)
+
   // Scooped lower jaw, dark lip and a soft muzzle.
   if (deepJaw(d)) {
     h.oval(
@@ -128,7 +119,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
           [
             origin,
             plus(origin, [0.015, -0.083, 0]),
-            plus(origin, [0.034, -(0.109 + 0.134 * age) * (1 + 0.24 * cos(j * 3)), 0.012 * s]),
+            plus(origin, [0.034, -0.109 * (1 + 0.24 * cos(j * 3)), 0.012 * s]),
           ],
           [0.049, 0.031, 0.002],
           [dark, light, belly],
@@ -140,23 +131,12 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         )
       }
     }
-  } else if (grow) matureSnout(h, jaw, pores, d, c, nose, preview)
-  else if (beak) bill(h, c, soft && !age)
+  } else if (beak) bill(h, c, true)
   else muzzle(h, d, c, nose)
   for (const s of sides) {
     const P = (x: number, y: number, z: number): V => [x, y, s * z]
-    if (cat && !soft && d.body !== 10)
-      for (let i = 0; i < 3; i++) {
-        const start = P(-nose * 1.203, -0.246 - 0.039 * i, 0.39)
-        h.tube(
-          [start, P(-nose * 1.112, -0.186 - 0.105 * i, 0.88), P(-0.83, -0.055 - 0.239 * i, 1.363)],
-          [0.012, 0.009, 0],
-          belly,
-          1,
-          [0, 1, 0],
-        )
-      }
-    const eye = soft ? P(-0.65, 0.022, 0.566) : P(-0.59, 0.071, 0.618)
+
+    const eye = P(-0.65, 0.022, 0.566)
     const E = (x: number, y: number, z: number) => plus(eye, P(x, y, z))
     if (d.body === 5) {
       blink.oval(eye, [0.412, 0.439, 0.314], [ink, iris, ink], [0, -s * 0.76, 0], 'facet', 13)
@@ -179,39 +159,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
           )
         }
     }
-    if (!soft && !grow)
-      for (let i = 0; i < 4; i++) {
-        const r = i === 1 ? 0.062 : 0.037
-        h.oval(
-          P(
-            -0.457 + 0.136 * i,
-            -0.241 + 0.08 * (i % 2),
-            0.886 + (i === 1 ? 0.029 : i === 2 ? 0.017 : -0.002),
-          ),
-          [r, r * 0.77, r * 0.55],
-          i === 1 ? accent : belly,
-          [0, 0, 0],
-          'satin',
-          14,
-        )
-      }
-    // Swallow-shaped cheek fringe
-    if (!soft && d.body < 10)
-      for (let j = 0; j < 3; j++) {
-        h.blade(
-          P(0.026, 0.135 - j * 0.165, 0.736),
-          P(
-            (beak ? 1.421 : 1.04) - j * 0.102,
-            0.26 - j * (long ? 0.518 : 0.344),
-            (cat ? 1.13 : 0.96) - j * 0.046,
-          ),
-          0.203 - j * 0.023,
-          [skin, light, beak ? gold : cat ? belly : j === 0 ? belly : light],
-          P(-0.23, 0, 1),
-          P(0, -0.075, 0.085),
-          0.52,
-        )
-      }
+
     if (long) {
       h.blade(
         P(-0.58, -0.559, 0.134),
@@ -237,7 +185,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         'gold',
       )
     }
-    if (d.crown !== 3 && (!soft || d.crown === 5) && (d.body < 10 || d.crown === 5)) {
+    if (d.crown !== 3 && d.crown === 5 && (d.body < 10 || d.crown === 5)) {
       const ear = P(cat ? 0.54 : 0.85, d.crown === 5 ? 1.65 : cat ? 1.15 : 0.7, 1.16)
       h.blade(
         P(0.04, 0.15, 0.62),
@@ -363,91 +311,30 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         )
     }
   }
-  if (!soft && (d.body === 2 || d.body === 4 || d.body === 9)) {
-    mantle(h, d, c)
-    // Forehead gem and layered crest
-    for (let j = 0; j < 3; j++)
-      h.blade(
-        [-0.52 + j * 0.268, 0.58 + j * 0.015, 0],
-        [0.145 + j * 0.37, 1.047 + 0.072 * j, 0],
-        0.177,
-        [skin, light, j === 2 ? accent : belly],
-        [0, 1, 0],
-        [0, 0.103, 0],
-        0.63,
-      )
-    h.oval([-0.796, 0.381, 0], [0.064, 0.154, 0.112], gold, [0, 0, -0.53], 'gold', 8)
-    h.oval([-0.841, 0.414, 0], [0.038, 0.088, 0.069], accent, [0, 0, -0.53], 'gloss', 10)
-  }
-  if (grow) {
-    facePlates(h, brows, d, c, preview)
-    const a = h.batches.get('armor')!
-    a.push(...h.batches.get('hide')!)
-    h.batches.delete('hide')
-  } else if (d.body === 10 || d.body === 12) {
+
+  if (d.body === 10 || d.body === 12) {
     // The skull and jaw are covered in fine down beneath the longer locks.
     h.batches.set('nap', [...h.batches.get('hide')!, ...(h.batches.get('nap') ?? [])])
     h.batches.delete('hide')
   }
-  if (!age && d.body === 11) {
+  if (d.body === 11) {
     // Keep the pearl gill rays alongside the skull when batching.
     h.batches.set('pearl', [...h.batches.get('hide')!, ...(h.batches.get('pearl') ?? [])])
     h.batches.delete('hide')
   }
   // Local scale flow is shared by the moving and stationary facial skin.
   // Keratin, eyes and plumage retain their own separate materials.
-  const finishes = grow ? { ...materials, armor: materials.faceArmor } : materials
+  const finishes = materials
   const head = h.finish(finishes)
   if (d.body === 5) head.add(blink.finish(materials))
-  function control(part: Part, name: string) {
-    const group = part.finish(finishes)
-    group.name = name
-    head.add(group)
-    const weights = group.children.map((mesh) => (mesh as T.Mesh).morphTargetInfluences!)
-    return (value: number) => {
-      for (const target of weights) target[0] = value
-    }
-  }
-  const bite = grow && !deepJaw(d) && control(jaw, 'Bite')
-  const flare = grow && !deepJaw(d) && control(pores, 'Nostrils')
-  const arches = grow ? brows.map((part, i) => control(part, i ? 'Right brow' : 'Left brow')) : []
   const look = d.body === 5 ? () => {} : eyes(head, d, c, finishes, preview)
-  // A single animal has the same pigment phase on every animated piece.
-  // Store it with the geometry so siblings can share a material and a scene.
-  // Mix adjacent clutch seeds before the first draw of the linear generator.
-  const key = Math.imul(d.seed + 9739, 2654435761)
-  const signature = random(key ^ (key >>> 16))
-  const phase = Math.floor(signature() * 65536)
-  const intensity = 0.119 + 0.129 * signature()
-  const favoredSide = signature() < 0.5 ? -1 : 1
-  const poise = grow * favoredSide * intensity
-  if (grow)
-    head.traverse((mesh) => {
-      if (
-        !(mesh instanceof T.Mesh) ||
-        (mesh.material !== materials.faceArmor && mesh.material !== materials.bill)
-      )
-        return
-      const values = new Uint16Array(mesh.geometry.attributes.position.count).fill(phase)
-      mesh.geometry.setAttribute('pigmentPhase', new T.BufferAttribute(values, 1, true))
-    })
-  function emote(mood: ReturnType<ReturnType<typeof expression>>) {
-    look(mood)
-    if (bite && flare) {
-      bite(mood.bite)
-      flare(mood.flare)
-    }
-    arches.forEach((lift, i) =>
-      lift(mood.raise - mood.squint * 0.46 + sides[i] * (mood.asym + poise * (1 - 0.38 * mood.closed))),
-    )
-  }
-  return { head, emote }
+  return { head, emote: look }
 }
 
 // Curved, scalloped panels between finger bones, with pigment bands near the edge.
 function wing(d: DNA, c: Style, s: number, materials: Materials) {
   const p = new Part(),
-    { ink, dark, skin, light, belly, accent, gold } = c
+    { ink, dark, skin, light, belly, accent } = c
   const W = (x: number, y: number, z: number): V => [x, y, s * z],
     N = W(-0.46, 0, 1)
   const edgeTips: V[] = []
@@ -455,13 +342,10 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
     arm = W(0.245, 0.782, 0.58),
     wrist = W(0.466, 1.22, 0.843)
   const span = 0.9 + random(d.seed + 158)() * 0.31
-  if (level(d) === 1 && d.body >= 10 && d.wings === 1) hatchlingWing(p, d, c, s)
+  if (d.body >= 10 && d.wings === 1) hatchlingWing(p, d, c, s)
   else if (d.wings === 6) lacewings(p, c, s)
   else if (d.wings === 1) {
-    // The fingers and the membranes share a curved seam. The unsupported
-    // edge recedes toward the wrist between each pair of tips.
-    const age = maturity(d)
-    const arch = W(0.18 - 0.23 * age, (1.45 + (d.body === 11 ? 0.693 : 0.94) * age) * span, 1.32)
+    const arch = W(0.18, 1.45 * span, 1.32)
     const ribs = [
       W(2.36, 1.281, 3.202),
       W(2.656, 0.297, 2.78),
@@ -507,7 +391,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
         // Small hooks along the metacarpal, continuous with the leading edge.
         for (let k = 2; k < 14; k += 3) {
           const start = path[k]
-          const len = (0.06 + 0.053 * age) * (1 - 0.039 * k)
+          const len = 0.06 * (1 - 0.039 * k)
           p.tube(
             [start, plus(start, W(0.036, len, 0.028)), plus(start, W(0.105, len * 1.8, 0.064))],
             [0.075, 0.039, 0.001],
@@ -525,16 +409,15 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
         uv = [],
         idx = []
       // Keep seams fixed on the fingers. The trailing edge flutters more
-      // than the wrist, with a few shallow splits in the thinner web.
-      const steps = age ? 36 : 18,
+      // than the wrist.
+      const steps = 18,
         stride = steps + 1
       for (let i = 0; i <= steps; i++) {
         const u = i / steps,
           arching = sin(PI * u)
         for (let k = 0; k <= steps; k++) {
-          const v = k / steps,
-            split = 0.024 * sin(14 * u + j * 8) ** 14 + 0.009 * sin(37 * u + 2.11 * j)
-          const t = v * (1 - ((j === 1 ? 0.175 : 0.207) + age * split) * arching * v ** 2)
+          const v = k / steps
+          const t = v * (1 - (j === 1 ? 0.175 : 0.207) * arching * v ** 2)
           const point = lerp(ray(j - 1, t), ray(j, t), u)
           const billow = arching * sin(PI * t)
           const folds = sin(u * 21 + 2.7 * t) + 0.51 * sin(u * 39 - 7 * t + j)
@@ -618,7 +501,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
     const fin = d.wings === 3,
       leaf = d.wings === 4
     const quill = random(d.seed + 841)
-    const n = leaf ? 6 : fin ? 11 : 11 + Math.round(4 * maturity(d))
+    const n = leaf ? 6 : fin ? 11 : 11
     for (let j = 0; j < n; j++) {
       const t = j / (n - 1),
         root = lerp(wrist, base, t)
@@ -632,17 +515,13 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
         end[0] += 0.183 * quill() + 0.184 * sin(j * 2.53) + 0.146 * sin(PI * t)
         end[1] += 0.65 * (1 - t) ** 3 - 0.32 * t + 0.105 * quill()
         end[2] += s * (0.16 * t - (0.072 * j) / n)
-        const adult = maturity(d)
-        const bend = W(
-          0.161 - 0.15 * adult,
-          -0.165 + 0.19 * t + 0.102 * adult * sin(j * 4.7),
-          0.038 + 0.111 * adult * cos(3.1 * j),
-        )
+
+        const bend = W(0.161, -0.165 + 0.19 * t, 0.038)
         const pale = j % 4 === 2 || j === 1
         p.blade(
           root,
           end,
-          0.218 + 0.021 * quill() - 0.038 * adult,
+          0.218 + 0.021 * quill(),
           [
             dark,
             dark,
@@ -655,8 +534,8 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
           0.182,
           'plume',
         )
-        for (let row = 0; row < (adult > 0.3 ? 4 : 2); row++) {
-          const t1 = adult > 0.3 ? 0.747 - row * 0.15 : row === 0 ? 0.711 : 0.442
+        for (let row = 0; row < 2; row++) {
+          const t1 = row === 0 ? 0.711 : 0.442
           const anchor = plus(root, W(-0.062 * row, 0.045, 0.053 + row * 0.039))
           const tip = plus(
             lerp(root, end, t1 + quill() * 0.103),
@@ -665,7 +544,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
           p.blade(
             anchor,
             tip,
-            0.196 - 0.024 * row - 0.037 * adult,
+            0.196 - 0.024 * row,
             [ink, dark, pale ? light : skin, row ? mix(skin, light, 0.6) : pale ? belly : light],
             N,
             W(0.06, -0.09, 0.09),
@@ -715,28 +594,6 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
     }
     p.tube([base, arm, wrist, W(0.971, 1.6, 1.279)], [0.191, 0.132, 0.115, 0], [dark, skin, light])
     if (!fin && !leaf) {
-      const age = maturity(d)
-      if (age)
-        for (const side of [-1, 1])
-          for (let j = 0; j < 33; j++) {
-            const t = j / 33
-            const stem = t < 0.55 ? lerp(base, arm, t / 0.55) : lerp(arm, wrist, (t - 0.55) / 0.45)
-            const start = plus(stem, W(-0.063, -0.06, 0.091 * side))
-            const tip = plus(
-              stem,
-              W(0.2 + 0.151 * quill(), 0.38 + 0.25 * quill(), side * (0.147 + 0.24 * quill())),
-            )
-            p.blade(
-              start,
-              tip,
-              0.087 + 0.038 * quill(),
-              [dark, skin, mix(skin, light, 0.32), mix(skin, light, 0.22 + 0.48 * quill())],
-              W(-0.75, 0.21, side),
-              W(-0.083, 0.045, 0.08 * side),
-              0.28,
-              'plume',
-            )
-          }
       // Wrap the bent leading edge in short staggered coverts. Attach
       // these to the elbow itself so the wrist stays covered in profile.
       for (const side of [-1, 1])
@@ -789,15 +646,10 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
       )
     }
   }
-  if (d.wings !== 0 && (level(d) >= 3 || d.body < 10)) infuseWing(p, d, c, s, wrist, edgeTips)
+  if (d.wings !== 0 && d.body < 10) infuseWing(p, d, c, s, wrist, edgeTips)
   const g = p.finish(materials)
   const k = (d.span / 100) * (d.body === 1 ? 1.13 : d.body === 2 ? 0.77 : 1)
-  g.scale.setScalar(
-    k *
-      (d.body >= 10 ? 1 - (d.body === 11 ? 0.316 : 0.171) * (1 - maturity(d)) ** 2 : 1) *
-      (d.body === 3 ? 0.49 : 1) *
-      (1 + 0.097 * Math.log(level(d))),
-  )
+  g.scale.setScalar(k * (d.body >= 10 ? 1 - (d.body === 11 ? 0.316 : 0.171) : 1) * (d.body === 3 ? 0.49 : 1))
   return g
 }
 
@@ -805,25 +657,10 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
   const { dark, skin, light, belly, accent, gold, ink } = c
   const P = (x: number, y: number, z: number): V => plus(o, [x, y, z])
   if (d.body >= 10) {
-    if (d.tail === 2) return flukes(p, c, o, maturity(d))
+    if (d.tail === 2) return flukes(p, c, o)
     if (d.tail === 0) {
       if (d.body === 10) {
-        if (d.element === 1 && maturity(d) > 0.6) {
-          for (let i = -2; i <= 2; i++)
-            p.blade(
-              P(-0.26, -0.21, -0.14),
-              P(-0.18 + 0.05 * Math.abs(i), 0.38 - 0.074 * Math.abs(i), 0.13 * i),
-              0.114,
-              [ink, skin, accent],
-              [0, 0, 1],
-              [0.105, 0.064, 0.082],
-              0.54,
-              'armor',
-            )
-          return
-        }
-        if (level(d) === 1) {
-          p.tube(
+        p.tube(
             [
               P(-0.54, 0.018, 0),
               P(-0.278, -0.125, 0),
@@ -842,29 +679,9 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
           )
           coat(p, d, false, preview, p.batches.get('nap')!.at(-1)!)
           return
-        }
-        p.tube(
-          [
-            P(-0.33, -0.27, 0),
-            P(-0.062, -0.053, 0),
-            P(0.29, 0.065, 0),
-            P(0.478, 0.289, 0),
-            P(0.466, 0.56, 0),
-          ],
-          [0.098, 0.182, 0.239, 0.175, 0.005],
-          [dark, skin, light, belly],
-          1,
-          [0, 0, 1],
-          'nap',
-          preview ? 23 : 42,
-          preview ? 21 : 43,
-        )
-        coat(p, d, false, preview, p.batches.get('nap')!.at(-1)!)
-        return
       }
       const tailRng = random(d.seed + 47)
-      if (level(d) === 1) {
-        for (let i = 0; i < 74; i++) {
+      for (let i = 0; i < 74; i++) {
           const t = i / 74,
             a = i * 2.4,
             r = Math.sqrt(t)
@@ -885,30 +702,6 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
           )
         }
         return
-      }
-      if (d.body === 12) {
-        const growth = maturity(d)
-        for (let i = 0; i < 54; i++) {
-          const a = i * 2.4,
-            r = Math.sqrt(i / 54),
-            lift = 0.27 * (1 - r) + tailRng() * 0.11
-          p.blade(
-            P((0.37 + 0.82 * tailRng()) * growth, 0.071 + 0.14 * tailRng(), -0.135 + 0.22 * tailRng()),
-            P(
-              -0.41 - (1.09 + 1.45 * tailRng()) * growth + 0.37 * r * cos(a),
-              lift + 0.27 * r * cos(a),
-              0.68 * r * sin(a),
-            ),
-            0.171,
-            [ink, dark, skin, i % 4 ? light : accent],
-            [0, 0.4, 1],
-            [0, 0.06 + 0.16 * r * cos(a), 0.37 * r * sin(a)],
-            0.39,
-            'plume',
-          )
-        }
-        return
-      }
     }
   }
   p.oval(o, [0.151, 0.135, 0.148], gold, [0, 0, 0], 'gold')
@@ -990,36 +783,27 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     }
     return { ...model, pose, sparkles: new T.Points(), accents: sparks.all }
   }
-  const age = maturity(d)
-  const plan = adultPlan(d)
+
   const wyvern = d.body === 1
   const body = new Part(),
     root = new T.Group()
   const frame = anatomy(d, body, c, preview)
   const { hx, hy, spine, radii, headSize, socket } = frame
-  coat(body, d, false, preview, undefined, frame)
-  scutes(body, d, false, preview)
+  coat(body, d, false, preview)
   const advance = features(body, d, c, frame, materials, root)
   root.scale.setScalar(0.86 * growth(d))
   const fx = elemental(d, c, materials, spine, radii, hy, hx, headSize)
   root.add(fx.group)
-  fx.group.visible = level(d) > 1 || d.body < 10
+  fx.group.visible = d.body < 10
   const secondary = d.echo === undefined ? c : style({ ...d, element: d.echo, hue: 0, echo: undefined })
   if (d.tail !== 6) tailTip(body, d, secondary, spine.at(-1)!, preview)
   const emotion = expression(d)
   const { head, emote } = face(d, c, materials, preview)
   head.position.set(hx, hy, 0)
-  head.scale.set(
-    headSize * (1 + age * (d.face === 1 ? 0.36 : 0.142)),
-    headSize * (1 - 0.126 * age),
-    headSize,
-  )
+  head.scale.setScalar(headSize)
   if (d.face === 3) head.scale.multiply(new T.Vector3(1.13, 0.91, 0.966))
   if (d.face === 2) head.scale.multiplyScalar(1.025)
-  const adult = jawGrowth(d)
-  head.scale.y *= 1 + adult * [-0.032, 0.133, -0.067, 0.052][d.face]
-  head.scale.z *= 1 + adult * [-0.083, -0.114, 0.026, -0.103][d.face]
-  head.scale.x *= 1 + adult * [0, -0.18, 0, -0.08][d.face]
+
   const wings = sides.map((s) => {
     const g = wing(
       d,
@@ -1045,7 +829,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
       g.scale.z *= 1.125
       g.scale.y *= 1.084
     }
-    if (level(d) === 1 && d.body >= 10) {
+    if (d.body >= 10) {
       if (d.wings === 1) {
         const small = d.body === 11
         g.position.set(small ? 0.302 : -0.124, small ? 1.356 : 1.615, s * (small ? 0.318 : 0.369))
@@ -1061,39 +845,17 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
         g.scale.y *= d.body === 12 ? 1.26 : 1.21
       }
     }
-    g.scale.multiply(
-      new T.Vector3(
-        1 + age * (d.body === 11 ? -0.21 : d.body === 10 ? 0.02 : 0.31),
-        1 + age * (d.body === 12 ? 0.323 : d.body === 11 ? 0.327 : d.body === 10 ? 0.744 : 0.4),
-        1 + age * (plan.spread - 1),
-      ),
-    )
-    if (d.body < 10 && d.wings !== 5) g.scale.multiplyScalar(1 - 0.24 * (1 - age) ** 2)
-    if (d.wings === 1) g.rotation.y = -s * age * (d.body === 11 ? -0.287 : d.body === 1 ? 0.49 : 0.64)
-    if (d.body === 12) {
-      g.position.x += 0.59 * age
-      g.rotation.y = s * 0.317 * age
-      g.scale.x *= 1 + age * 0.24
-    }
-    if (d.body === 11) {
-      g.position.x += 0.221 * age
-      g.scale.z *= 1 - 0.24 * age
-      g.scale.x *= 1 - 0.408 * age
-    }
+    if (d.body < 10 && d.wings !== 5) g.scale.multiplyScalar(0.76)
+    if (d.wings === 1) g.rotation.y = 0
+    if (d.body === 12) g.rotation.y = 0
     return g
   })
-  if (age > 0) {
-    const hide = body.batches.get('hide')!
-    const skin = hide.shift()!
-    if (!hide.length) body.batches.delete('hide')
-    body.batches.set('armor', [skin, ...(body.batches.get('armor') ?? [])])
-  } else if (d.body === 11) {
+  if (d.body === 11) {
     body.batches.set('pearl', body.batches.get('hide')!)
     body.batches.delete('hide')
   }
   const torso = body.finish(materials)
   root.add(torso, head, ...wings)
-  const breathe = !preview && age ? bindBreath(torso, spine, plan.breast, age) : undefined
   const sparks = accents(d, materials, torso, head, wings)
   const follow = cursorGaze(head, d)
   function pose(t: number, gaze?: GazeInput) {
@@ -1101,33 +863,21 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     fx.tick(t)
     sparks.update(t)
     const b = sin(t * 1.83)
-    breathe?.(b)
     head.position.set(hx, hy + b * 0.032, 0)
     const mood = emotion(t)
     head.rotation.set(
       mood.roll + 0.032 * sin(t * 0.86),
-      (d.body >= 10
-        ? 0.373 + (d.body === 10 ? -0.04 : d.body === 12 ? -0.14 : -0.02) * age - 0.149 * (1 - age) ** 3
-        : wyvern
-          ? 0.262
-          : 0.4 - age * 0.181) +
-        mood.yaw +
-        0.071 * sin(t * 0.763),
-      mood.pitch +
-        (d.body >= 10 ? 0.086 * (1 - age) ** 3 : 0) +
-        0.021 * b -
-        0.033 +
-        age * (d.body === 12 ? 0.222 : d.body === 10 ? 0.333 : d.body === 11 ? 0.178 : 0.112),
+      (d.body >= 10 ? 0.224 : wyvern ? 0.262 : 0.4) + mood.yaw + 0.071 * sin(t * 0.763),
+      mood.pitch + (d.body >= 10 ? 0.086 : 0) + 0.021 * b - 0.033,
     )
     follow(mood, gaze)
     emote(mood)
     wings.forEach((g, i) => {
       g.rotation.x = sides[i] * b * 0.034
-      g.rotation.z =
-        (d.build === 1 ? 0.033 : d.build === 0 ? -0.084 : 0.049) + 0.033 * b + age * plan.wingLift
+      g.rotation.z = (d.build === 1 ? 0.033 : d.build === 0 ? -0.084 : 0.049) + 0.033 * b
     })
   }
   pose(0)
   if (!preview) shadeCreases(root)
-  return { root, head, age, pose, c, sparkles: fx.points, accents: sparks.all, portrait: undefined }
+  return { root, head, age: 0, pose, c, sparkles: fx.points, accents: sparks.all, portrait: undefined }
 }

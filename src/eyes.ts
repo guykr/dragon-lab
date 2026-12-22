@@ -1,4 +1,3 @@
-import { jawGrowth } from './mature.ts'
 import * as T from 'three'
 import { maturity, random, type DNA } from './dna.ts'
 import type { Style } from './dragon.ts'
@@ -88,7 +87,7 @@ export function expression(d: DNA) {
     age = maturity(d)
   const curious = d.face === 0,
     proud = d.face === 1
-  const ageFactor = jawGrowth(d),
+  const ageFactor = T.MathUtils.smoothstep(maturity(d), 0.2, 1),
     fierce = d.face === 2,
     wise = d.face === 3
   // Variations in tempo, strength and favored side are stable across reloads.
@@ -148,38 +147,26 @@ export function expression(d: DNA) {
 
 // Use the very same slanted frame for the bony socket and the cornea.
 function eyeFrame(d: DNA) {
-  const age = maturity(d),
-    brow = d.face === 1 ? 0.102 : d.face === 2 ? -0.019 : 0.012
-  const adult = jawGrowth(d)
-  const young = (d.body >= 10 ? 1 : 0.71) * (1 - age) ** 2
-  const width =
-      0.269 +
-      young * (d.face === 1 ? 0.014 : 0.009) -
-      0.033 * age -
-      [0.092, 0.093, 0.094, 0.082][d.face] * adult,
-    height =
-      0.273 -
-      young * (d.face === 0 ? 0.009 : 0.003) -
-      0.119 * age -
-      [0.041, 0.059, 0.042, 0.045][d.face] * adult
+  const brow = d.face === 1 ? 0.102 : d.face === 2 ? -0.019 : 0.012
+
+  const young = d.body >= 10 ? 1 : 0.71
+  const width = 0.269 + young * (d.face === 1 ? 0.014 : 0.009),
+    height = 0.273 - young * (d.face === 0 ? 0.009 : 0.003)
 
   const slope = d.face === 0 || d.face === 3 ? 0.062 : 0
   const matrix = new T.Matrix4().set(
     0.684 * width,
     0,
     -0.729,
-    -0.68 + 0.049 * adult - (d.body >= 10 ? 0.026 * (1 - age) ** 3 : 0),
-    young * [0.018, 0.032, 0.006, 0.024][d.face] +
-      0.067 * age +
-      adult * [-0.031, -0.014, -0.014, -0.019][d.face] +
-      brow * 0.212 * (1 - age),
+    -0.68 - (d.body >= 10 ? 0.026 : 0),
+    young * [0.018, 0.032, 0.006, 0.024][d.face] + brow * 0.212,
     height,
     0,
-    0.083 + 0.012 * age + adult * 0.012 - (d.body >= 10 ? 0.039 * (1 - age) ** 3 : 0),
+    0.083 - (d.body >= 10 ? 0.039 : 0),
     0.729 * width,
     -slope * 0.45,
     0.684,
-    0.644 + slope * 0.58 + 0.024 * adult - (d.body >= 10 ? 0.043 * (1 - age) ** 3 : 0),
+    0.644 + slope * 0.58 - (d.body >= 10 ? 0.043 : 0),
     0,
     0,
     0,
@@ -187,18 +174,16 @@ function eyeFrame(d: DNA) {
   )
   // A taper at the corners is shared by the bony rim, lids and the lens.
   // The arch is high on the cub, swept on the gryphon and round on the swimmer.
-  const taper = (u: number) =>
-    1 - 0.31 * age * abs(u) - young * (0.127 - 0.068 * u) * Math.min(1, u * u)
+  const taper = (u: number) => 1 - young * (0.127 - 0.068 * u) * Math.min(1, u * u)
   // The inner corner drains toward the nose. Ease this displacement
   // across the bridge, continuing the same line into the surrounding skin.
-  const cornerDrop = (u: number) =>
-    adult * 0.12 * smooth(-u, 0.41, 1) + young * (d.face === 1 ? 0.122 : 0.182) * smooth(-u, 0.51, 1.09)
-  return { age, brow, matrix, young, taper, cornerDrop }
+  const cornerDrop = (u: number) => young * (d.face === 1 ? 0.122 : 0.182) * smooth(-u, 0.51, 1.09)
+  return { age: 0, brow, matrix, young, taper, cornerDrop }
 }
 
 export function sockets(g: T.BufferGeometry, d: DNA) {
   const { matrix, age, young, taper, cornerDrop } = eyeFrame(d)
-  const adult = jawGrowth(d)
+
   const inverse = matrix.clone().invert(),
     p = new T.Vector3()
   const pos = g.attributes.position
@@ -212,7 +197,7 @@ export function sockets(g: T.BufferGeometry, d: DNA) {
     p.y += drop
     const corner = T.MathUtils.clamp(p.x, -1, 1)
     const r = Math.hypot(p.x, p.y / (1 - young * (1 - taper(corner)) * 0.69))
-    if (r > 2.25 + 0.56 * adult) continue
+    if (r > 2.25) continue
     const brow = smooth(p.y, 0, 1.17)
     const ridge = (0.024 + 0.054 * age) * brow
     const base = -0.082 + (0.095 + ridge) * smooth(r, 0.75, 1.26) - 0.052 * Math.max(0, r - 1.35)
@@ -223,22 +208,13 @@ export function sockets(g: T.BufferGeometry, d: DNA) {
     const arch = brow * (0.031 + 0.039 * sweep + (d.face === 0 ? 0.018 : 0))
     const crease = 0.009 * brow * Math.exp(-(((r - 1.17) / 0.122) ** 2))
     const lower = smooth(-p.y, 0.05, 0.73)
-    // Extend the brow through the external corner instead of rounding
-    // it off like an eye ring. A trough separates the lid and bony arch.
-    const shelf = smooth(p.y, 0.72, 1.42) * (1 - smooth(p.y, 1.67, 2.62))
-    const canal = Math.exp(-(((r - 1.04) / 0.21) ** 2))
-    const bone =
-      shelf * (0.017 + arch * (d.face === 2 ? 0.83 : 0.66)) * smooth(p.x, -1.96, 0.05) +
-      pad * smooth(r, 0.92, 1.7) -
-      canal * (0.017 + 0.013 * brow)
     const target =
       base +
-      adult * bone +
       young *
         ((pad + 0.67 * arch) * smooth(r, 0.91, 1.43) -
           crease +
           0.052 * lower * Math.exp(-(((r - 1.038) / 0.32) ** 2)))
-    const weight = (1 - smooth(r, 1.19, 2.24 + 0.56 * adult * sweep)) * smooth(p.z, -0.36, -0.13)
+    const weight = (1 - smooth(r, 1.19, 2.24)) * smooth(p.z, -0.36, -0.13)
     p.z += (target - p.z) * weight
     p.y -= drop
     p.applyMatrix4(matrix)
@@ -341,7 +317,7 @@ export function cursorGaze(head: T.Group, d: DNA) {
 export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boolean) {
   const { age, brow, matrix, young, taper, cornerDrop } = eyeFrame(d)
   const point = new T.Vector3()
-  const adult = jawGrowth(d)
+
   const cols = preview ? 16 : 36,
     rows = preview ? 8 : 16
   const pos: number[] = [],
@@ -353,19 +329,16 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
     lidIdx: number[] = []
   const skin = [c.black, c.ink, c.skin, c.skin, c.skin, c.skin, c.skin, c.skin, c.skin]
   const coords: [number, number, number, number][] = []
-  const pigment = c.iris.clone().multiplyScalar(1 - (d.element === 4 ? 0.64 : 0.23) * jawGrowth(d))
-  if (d.echo === undefined && (d.element === 3 || d.element === 1))
-    pigment.lerp(d.element === 3 ? new T.Color(0xcb48ff) : new T.Color(0xff5309), jawGrowth(d))
+  const pigment = c.iris.clone().multiplyScalar(1)
+
   const lens = (s: number, u: number, v: number, distance: number) => {
     point.set(u, v - cornerDrop(u), distance).applyMatrix4(matrix)
     point.z *= s
     return point.toArray()
   }
   const depth = (x: number, y: number) =>
-    (0.096 - young * 0.013 - (0.073 + young * 0.008) * (x * x + y * y)) *
-    (1 - 0.39 * age - 0.119 * adult)
-  const index = (a: number, n: number, list: number[]) =>
-    list.push(a - n - 1, a - n, a, a - n - 1, a, a - 1)
+    (0.096 - young * 0.013 - (0.073 + young * 0.008) * (x * x + y * y)) * (1 - 0.39 * age)
+  const index = (a: number, n: number, list: number[]) => list.push(a - n - 1, a - n, a, a - n - 1, a, a - 1)
   for (const s of [-1, 1]) {
     for (let i = 0; i <= cols; i++) {
       const u = -cos((PI * i) / cols),
@@ -399,13 +372,7 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
           const col = palette[j]
             .clone()
             .multiplyScalar([0.37, 0.45, 0.62, 0.73, 0.825, 1, 0.96, 0.91, 0.86][j])
-          if (adult) {
-            if (sign < 0) col.lerp(c.skin, 0.32 * adult * smooth(j, 1, 6))
-            // A soft occlusion band wraps under the projecting orbital shelf.
-            col.multiplyScalar(
-              1 - adult * arc * (sign > 0 ? 0.72 : 0.16) * smooth(j, 0, 3) * (1 - smooth(j, 4, 7)),
-            )
-          }
+
           if (young) {
             const lower = sign < 0
             // Light from the muzzle is reflected in the lower fold.
@@ -441,13 +408,7 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
   lidGeo.setIndex(lidIdx)
   const rim = new T.Mesh(
     lidGeo,
-    jawGrowth(d)
-      ? m.armor
-      : d.body === 10 || d.body === 12
-        ? m.nap
-        : d.body === 11 && !age
-          ? m.pearl
-          : m.satin,
+    d.body === 10 || d.body === 12 ? m.nap : d.body === 11 && !age ? m.pearl : m.satin,
   )
   rim.receiveShadow = true
   rim.name = 'Eyelids'
@@ -459,10 +420,6 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
     lastX = Infinity,
     lastY = Infinity
   const radial = [0, 0.04, 0.077, 0.137, 0.21, 0.31, 0.44, 0.62, 0.82]
-  // Leave the wet margin at index zero fixed. Widen the outer bands
-  // to nest the upper fold in the arch and feather the lower one into the cheek.
-  const foldWidth = [0, 0, 0.013, 0.034, 0.081, 0.158, 0.26, 0.391, 0.554]
-  const padding = [0, 0, -0.003, -0.008, -0.012, -0.002, 0.032, 0.073, 0.089]
   const relief = [0.011, 0.019, 0.022, 0.023, 0.022, 0.019, 0.011, -0.018, -0.115]
   return ({ closed, x, y, squint, raise, asym }: ReturnType<ReturnType<typeof expression>>) => {
     if (x !== lastX || y !== lastY) {
@@ -485,12 +442,8 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
       const [s, u, v, j] = coords[i]
       const upper = i % (skin.length * 2) < skin.length
       const rest = upper
-        ? 0.927 -
-          brow -
-          0.106 * age -
-          adult * (0.263 - 0.081 * u - 0.108 * u * u) +
-          (0.041 * u - 0.142 * u * u) * (1 - age)
-        : 0.906 - 0.102 * age - adult * (0.036 - 0.047 * u) - (0.118 * u * u + 0.037 * u) * (1 - age)
+        ? 0.927 - brow - 0.106 * age + (0.041 * u - 0.142 * u * u) * (1 - age)
+        : 0.906 - 0.102 * age - (0.118 * u * u + 0.037 * u) * (1 - age)
       // Vary the upper arc independently of the smile in the lower lid.
       const juvenile = upper
         ? [0.933, 0.878, 0.944, 0.89][d.face] + 0.116 * u - 0.077 * u * u
@@ -498,17 +451,12 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
       const gesture = upper ? raise + asym * s * (1 - 0.45 * u) - squint : -0.56 * squint + 0.33 * raise
       const aperture = Math.min(0.977, rest + (juvenile - rest) * young + gesture * (1 - j / 8))
       const fold = closed * (1 - (j / 8) ** 1.85)
-      const r =
-        (radial[j] + adult * foldWidth[j] * (upper ? 1 : 0.75)) *
-        (1 - young * (0.15 + abs(v) * (upper ? -0.1 : 0.11)))
+      const r = radial[j] * (1 - young * (0.15 + abs(v) * (upper ? -0.1 : 0.11)))
       const px = u * (1 + r)
       const py = v * ((aperture + r) * (1 - fold) + (upper ? -0.23 : 0.205) * fold)
-      const ridge =
-        0.91 +
-        abs(v) * (upper ? 0.23 + 1.19 * age - 0.655 * adult + 2 * squint + 0.58 * asym * s : -0.19)
+      const ridge = 0.91 + abs(v) * (upper ? 0.23 + 1.19 * age + 2 * squint + 0.58 * asym * s : -0.19)
       const z =
         depth(px, py) +
-        adult * padding[j] * abs(v) * (upper ? 1 : 0.44) * (1 - fold) +
         (1 - young * (0.34 + abs(v) * (upper ? -0.18 : 0.15))) * relief[j] * ridge +
         young * (1 - fold) * abs(v) * (upper ? 0.011 : 0.004) * Math.exp(-(((j - 4.5) / 1.8) ** 2)) +
         0.02 * r * (1 - fold) -

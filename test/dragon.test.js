@@ -13,7 +13,6 @@ import {
 import { dragon } from '../src/dragon.ts'
 import { finishes, dispose } from '../src/mesh.ts'
 import { anatomy } from '../src/anatomy.ts'
-import { adultJaw } from '../src/mature.ts'
 import { Part } from '../src/mesh.ts'
 import {
   Box3,
@@ -116,32 +115,6 @@ test('rare meshes stay finite on every atlas body, with growth on the actual mod
   }
 })
 
-test('all body plans extend their spines and change skull proportions before world scaling', () => {
-  const materials = finishes()
-  for (const d of [...hatchlings, ...specimens, ...starters.slice(0, 3)]) {
-    const { root, c } = dragon(d, materials, true)
-    dispose(root)
-    const sample = (generation) => {
-      const body = new Part()
-      const plan = anatomy({ ...d, generation }, body, c, true)
-      const length = plan.spine.reduce(
-        (sum, joint, i) =>
-          i === 0 ? 0 : sum + Math.hypot(...joint.map((x, k) => x - plan.spine[i - 1][k])),
-        0,
-      )
-      dispose(body.finish(materials))
-      dispose(plan.claws.finish(materials))
-      return { length, x: plan.hx, ratio: plan.headSize / length }
-    }
-    const baby = sample(0),
-      juvenile = sample(3),
-      adult = sample(7)
-    assert.ok(adult.x < juvenile.x && juvenile.x < baby.x, traits.body[d.body])
-    assert.ok(adult.length > baby.length, traits.body[d.body])
-    assert.ok(adult.ratio < baby.ratio, traits.body[d.body])
-  }
-})
-
 test('eyelids sweep across stationary corneas and reset after a glance', () => {
   const materials = finishes()
   for (const d of hatchlings) {
@@ -183,54 +156,12 @@ test('studies keep level one DNA and hatch as plain cubs', () => {
     const young = dragon(study, materials, true)
     assert.ok(
       !young.head.children.some(
-        (child) => child.material === materials.armor || child.material === materials.faceArmor,
+        (child) => child.material === materials.armor,
       ),
     )
     assert.equal(young.accents.length, 0)
     dispose(young.root)
   }
-})
-
-test('nasal plates face out and stay on their own side of the ridge', () => {
-  const materials = finishes()
-  const study = portraitStudies[0]
-  const young = dragon(study, materials, true)
-  for (const face of [0, 2, 3]) {
-    const jaw = new Part(),
-      bridge = new Part()
-    adultJaw(jaw, bridge, { ...study, face, generation: 7 }, young.c, 1.35, false)
-    const plates = bridge.batches.get('armor').slice(0, 2)
-    for (const [i, geometry] of plates.entries()) {
-      const { position, normal } = geometry.attributes
-      const side = i === 0 ? -1 : 1
-      let outward = 0
-      for (let j = 0; j < position.count; j++) {
-        assert.ok(position.getZ(j) * side > 0)
-        outward += normal.getY(j) + side * normal.getZ(j)
-      }
-      assert.ok(outward > position.count * 0.5)
-    }
-    dispose(bridge.finish(materials))
-    dispose(jaw.finish(materials))
-  }
-  dispose(young.root)
-})
-
-test('growing bills retain a smooth hook and never sprout bridge plates', () => {
-  const materials = finishes()
-  const study = portraitStudies[2]
-  const young = dragon(study, materials, true)
-  for (const generation of [2, 4, 7, 12]) {
-    const jaw = new Part(),
-      bridge = new Part()
-    const { shell } = adultJaw(jaw, bridge, { ...study, generation }, young.c, 1, true)
-    assert.equal(shell.length, 2)
-    assert.deepEqual(jaw.batches.get('bill'), shell)
-    assert.equal(jaw.batches.has('armor'), false)
-    assert.equal(bridge.batches.size, 0)
-    dispose(jaw.finish(materials))
-  }
-  dispose(young.root)
 })
 
 test('nearby layers shade the surface below while hidden and emissive effects stay out of the bake', () => {
@@ -285,31 +216,29 @@ test('bat membranes keep their vein coordinates and fur combines locks with sepa
   dispose(root)
 })
 
-test('starter bodies plant a separate sole at each foot through growth', () => {
+test('starter bodies plant a separate sole at each foot', () => {
   const materials = finishes()
   for (const d of hatchlings) {
     const { root, c } = dragon(d, materials, true)
     dispose(root)
-    for (const generation of [0, 3, 7]) {
-      const body = new Part()
-      const plan = anatomy({ ...d, generation }, body, c, false)
-      const positions = body.batches.get('hide')[0].attributes.position
-      const pads = new Map()
-      for (let i = 0; i < positions.count; i++) {
-        const y = positions.getY(i)
-        assert.ok(y >= 0)
-        if (y > 0.01) continue
-        const x = positions.getX(i),
-          z = positions.getZ(i)
-        const foot = (d.body === 11 ? 'hind' : x < 0 ? 'front' : 'hind') + Math.sign(z)
-        pads.set(foot, (pads.get(foot) ?? 0) + 1)
-      }
-      const label = traits.body[d.body] + ' level ' + (generation + 1)
-      assert.equal(pads.size, d.body === 11 ? 2 : 4, label)
-      for (const [foot, count] of pads) assert.ok(count > 10, label + ' ' + foot)
-      dispose(body.finish(materials))
-      dispose(plan.claws.finish(materials))
+    const body = new Part()
+    const plan = anatomy(d, body, c, false)
+    const positions = body.batches.get('hide')[0].attributes.position
+    const pads = new Map()
+    for (let i = 0; i < positions.count; i++) {
+      const y = positions.getY(i)
+      assert.ok(y >= 0)
+      if (y > 0.01) continue
+      const x = positions.getX(i),
+        z = positions.getZ(i)
+      const foot = (d.body === 11 ? 'hind' : x < 0 ? 'front' : 'hind') + Math.sign(z)
+      pads.set(foot, (pads.get(foot) ?? 0) + 1)
     }
+    const label = traits.body[d.body]
+    assert.equal(pads.size, d.body === 11 ? 2 : 4, label)
+    for (const [foot, count] of pads) assert.ok(count > 10, label + ' ' + foot)
+    dispose(body.finish(materials))
+    dispose(plan.claws.finish(materials))
   }
 })
 

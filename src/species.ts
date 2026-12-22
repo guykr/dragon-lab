@@ -1,8 +1,8 @@
 import { crown, plumage, gills } from './hatchling.ts'
-import { deepJaw, jawGrowth } from './mature.ts'
+import { deepJaw } from './face.ts'
 import * as T from 'three'
 import { Part, grad, plus, lerp, type V, type Materials } from './mesh.ts'
-import { maturity, level, random, type DNA } from './dna.ts'
+import { random, type DNA } from './dna.ts'
 import type { Style } from './dragon.ts'
 import type { anatomy } from './anatomy.ts'
 const { sin, cos, PI } = Math,
@@ -44,10 +44,9 @@ export function coat(
   face: boolean,
   preview: boolean,
   brush?: T.BufferGeometry,
-  neck?: Pick<ReturnType<typeof anatomy>, 'hx' | 'hy' | 'headSize'>,
 ) {
   if (d.body !== 10 && d.body !== 12 && d.body !== 6) return
-  if (d.body === 10 && d.element === 1 && maturity(d) === 1) return
+
   const mesh = brush ?? p.batches.get('hide')![0]
   const { position, normal, color } = mesh.attributes
   const jitter = random(d.seed + 3571),
@@ -65,14 +64,13 @@ export function coat(
     side = new T.Vector3(),
     center = new T.Vector3(),
     tmp = new T.Vector3()
-  const age = maturity(d)
-  const baby = !age
+
   for (let i = 0; i < position.count; i++) {
     a.fromBufferAttribute(position, i)
     n.fromBufferAttribute(normal, i)
     const smooth = T.MathUtils.smoothstep
     const cheek = Math.abs(a.z)
-    const orbit = Math.hypot(a.x + 0.68, (a.y - 0.084) * (1 + 0.47 * age), cheek - 0.644)
+    const orbit = Math.hypot(a.x + 0.68, a.y - 0.084, cheek - 0.644)
     // Blend from short muzzle nap to the heavy ruff, and from the paws
     // up to the chest. Keep the lid margin, nostrils and smile unobstructed.
     const ruff = brush
@@ -87,22 +85,9 @@ export function coat(
           smooth(a.x, -1.23, -0.879) *
           (1 - smooth(-a.x, 0.285, 0.517) * (1 - smooth(Math.abs(a.y + 0.335), 0.082, 0.173)))
         : smooth(a.y, 0.169, 0.311) * (1 - smooth(a.x, 1.75, 2.31))
-    if (face && jawGrowth(d) && a.x < -0.94 + (feather ? 0.824 : 1.09) * jawGrowth(d) - 0.14 * rng())
-      continue
+
     const density = brush ? 0.73 : face ? (feather ? 0.245 : 0.293) : feather ? 0.176 : 0.18
-    const coverage =
-      feather && !face
-        ? 1 -
-          age *
-            0.986 *
-            smooth(cheek, 0.31, 0.704) *
-            (1 - smooth(a.y, 1.609, 2.415)) *
-            (0.16 + 0.84 * smooth(a.y, 0.434, 0.723))
-        : d.body === 6
-          ? 0.14
-          : d.body === 10 && d.element === 1
-            ? 1 - age * (brush ? 0.91 : 0.998)
-            : 1
+    const coverage = !feather && d.body === 6 ? 0.14 : 1
     if (rng() > coverage * density * (preview ? 2.79 : 1) * clearance) continue
     const col = new T.Color().fromBufferAttribute(color as T.BufferAttribute, i)
     const brow = face ? smooth(a.y, 0.039, 0.43) * smooth(orbit, 0.264, 0.45) : 0
@@ -111,7 +96,7 @@ export function coat(
     const short = face ? 1 - smooth(a.x, -0.62, -0.19) : 0
     const w =
       (1 - (feather ? 0.75 : 0.558) * short) *
-      (feather ? (baby ? 0.073 : 0.055) : baby ? 0.032 : 0.029) *
+      (feather ? 0.073 : 0.032) *
       (preview ? 1.38 : 1) *
       (0.68 + rng() * 0.63) *
       (0.099 + 0.901 * Math.sqrt(shag))
@@ -120,20 +105,17 @@ export function coat(
     // Sweep away from the center line of the forehead, fan around the
     // eyes and comb the breast downwards. Curl adjacent locks together.
     const tuft = sin(a.y * 25 + cheek * 12 + sin(11 * a.x)) * cos(16 * a.x - 12 * cheek)
-    if (baby) {
-      const rootShade = face
-        ? 1 - smooth(a.x, -0.345, 0.364) * 0.23
-        : 1 - 0.28 * smooth(a.y, 0.721, 1.51)
-      col.multiplyScalar(rootShade * (0.921 + (0.232 * stream + 0.182 * tuft) * (1 - 0.58 * short)))
-      if (!brush) len *= face ? 1.057 + 0.324 * tuft : 1.007 + 0.191 * tuft
-    }
+    const rootShade = face
+      ? 1 - smooth(a.x, -0.345, 0.364) * 0.23
+      : 1 - 0.28 * smooth(a.y, 0.721, 1.51)
+    col.multiplyScalar(rootShade * (0.921 + (0.232 * stream + 0.182 * tuft) * (1 - 0.58 * short)))
+    if (!brush) len *= face ? 1.057 + 0.324 * tuft : 1.007 + 0.191 * tuft
     // Shorten the coat toward the wrists, ankles and underside. Let
     // the breast stay full while keeping the lower leg silhouette clear.
-    const limb =
-      face || brush ? 0 : (1 - smooth(a.y, 0.36, 0.92 + age * 0.25)) * smooth(cheek, 0.295, 0.622)
+    const limb = face || brush ? 0 : (1 - smooth(a.y, 0.36, 0.92)) * smooth(cheek, 0.295, 0.622)
     if (!face && !brush) {
       const tucked = smooth(-n.y, 0.23, 0.86) * (1 - smooth(a.y, 0.63, 1.16))
-      if (feather) len *= 1 - 0.44 * age * smooth(cheek, 0.321, 0.772) * (1 - smooth(a.y, 1.73, 2.54))
+
       len *= (1 - 0.43 * limb) * (1 - 0.49 * tucked)
     }
     const fan = face ? 1 - smooth(a.x, -0.65, 0.24) : 0
@@ -143,7 +125,7 @@ export function coat(
       face ? (a.y - 0.105) * (1.26 + 2.56 * fan) + wave * 0.63 : -1.35 + 0.67 * n.y + wave,
       (fan * 0.524 + wave) * Math.sign(a.z),
     )
-    if (baby && face) {
+    if (face) {
       // Lie flat along the nose, then sweep back across the temples.
       flow.y = flow.y * 0.64 + 0.265 * tuft + 0.24 * stream
       flow.z += Math.sign(a.z) * (0.49 * fan + 0.16 * tuft)
@@ -156,20 +138,8 @@ export function coat(
       len *= 1 + nape * (feather ? 0.18 : 0.11)
       if (feather) col.multiplyScalar(1 - 0.27 * nape * smooth(-a.y, 0.06, 0.51))
     }
-    if (feather && !face && age) {
-      // Comb the upper collar short where a turning head sweeps over it.
-      if (neck) {
-        const front = 1 - smooth((a.x - neck.hx) / neck.headSize, 0.12, 0.89)
-        const height = smooth((a.y - neck.hy) / neck.headSize, -1.15, -0.46)
-        len *= 1 - 0.94 * jawGrowth(d) * front * height
-      }
-      // Follow the sternum, exposing the haunch scales beneath the coverts.
-      const breast = smooth(-a.x, 0.66, 1.51) * smooth(a.y, 0.77, 1.61)
-      flow.x *= 1 - 0.91 * breast * age
-      len *= 1 + age * (0.24 * breast - 0.46 * smooth(cheek, 0.49, 0.93))
-      col.multiplyScalar(1 + age * (0.184 * tuft + 0.177 * stream - 0.063))
-    }
-    if (baby && !face) flow.x *= 0.59
+
+    if (!face) flow.x *= 0.59
     flow.x *= 1 - 0.74 * limb
     if (brush) flow.set(0.38 + 0.2 * wave, 1, 0.21 * stream)
     flow.addScaledVector(n, -flow.dot(n)).normalize()
@@ -189,7 +159,7 @@ export function coat(
       k = pos.length / 3
     const shade = (0.75 + rng() * 0.36) * (0.94 + 0.06 * ruff) * (1 + 0.246 * wavelet)
     const lift =
-      (baby ? 1.073 + 0.289 * tuft : 1) *
+      (1.073 + 0.289 * tuft) *
       (1 - short * 0.45) *
       (0.235 + (lock ? 0.201 : 0.27) * rng() + 0.072 * wavelet) *
       (0.69 + 0.31 * ruff)
@@ -199,10 +169,7 @@ export function coat(
         .copy(a)
         .addScaledVector(side, (x + offset * t + bend * t * t) * w + pinch * t * t)
         .addScaledVector(flow, t * len)
-        .addScaledVector(
-          n,
-          z * len * (lock ? 1 + 0.29 * sin(PI * t) : baby ? 1 + 0.135 * sin(PI * t) : 1),
-        )
+        .addScaledVector(n, z * len * (lock ? 1 + 0.29 * sin(PI * t) : 1 + 0.135 * sin(PI * t)))
       pos.push(tmp.x, tmp.y, tmp.z)
       tmp
         .copy(n)
@@ -269,7 +236,7 @@ export function coat(
     if (preview) continue
     // The loose fibers have their own swept midpoints and tapered ends.
     // Offset their UVs outside the vane range to skip the card cutout shader.
-    const count = feather ? (baby ? 2 : 1) : baby ? (ruff > 0.4 ? 5 : 2) : ruff > 0.41 ? 3 : 2
+    const count = feather ? 2 : ruff > 0.4 ? 5 : 2
     for (let j = 0; j < count; j++) {
       const start = pos.length / 3
       const x = strandRng() * 1.94 - 0.97
@@ -317,15 +284,14 @@ export function coat(
 export function headTraits(p: Part, d: DNA, c: Style) {
   const { ink, skin, dark, belly, light, white, gold, accent } = c
   if (d.body === 3) {
-    const lance = maturity(d)
     p.tube(
       [
         [-1.04, 0, 0],
         [-1.12, 0.27, 0],
         [-1.2, 0.64, 0],
-        [-1.35 - 0.54 * lance, 0.91 + 0.21 * lance, 0],
+        [-1.35, 0.91, 0],
       ],
-      [0.245 + 0.116 * lance, 0.183, 0.092, 0],
+      [0.245, 0.183, 0.092, 0],
       [ink, gold, belly],
       1,
       [0, 0, 1],
@@ -369,36 +335,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
       p.oval([-0.98, -0.723, 0], [1.018, 0.203, 0.808], [dark, light, belly], [0, 0, 0.13])
     }
   }
-  if (d.body === 12 && level(d) === 1) crown(p, c)
-  else if (d.body === 12 && jawGrowth(d) < 0.45) {
-    for (const y of [0.78, 0.924])
-      p.add(
-        new T.TorusGeometry(0.422, 0.038, 7, 40).rotateX(PI / 2).translate(-0.17, y, 0),
-        gold,
-        'gold',
-      )
-    p.add(
-      new T.CylinderGeometry(0.426, 0.398, 0.14, 32).translate(-0.17, 0.85, 0),
-      [dark, gold],
-      'gold',
-    )
-    for (let j = 0; j < 10; j++) {
-      const a = (j * PI) / 5
-      const tip: V = [-0.17 - 0.47 * cos(a), j % 2 ? 1.108 : 1.28, 0.47 * sin(a)]
-      p.blade(
-        [-0.17 - 0.39 * cos(a), 0.82, 0.39 * sin(a)],
-        tip,
-        0.147,
-        [gold, belly, gold],
-        [cos(a), 0, -sin(a)],
-        zero,
-        0.28,
-        'gold',
-      )
-      p.oval(tip, [0.046, 0.049, 0.046], gold, zero, 'gold', 8)
-    }
-    p.oval([-0.626, 0.972, 0], [0.058, 0.103, 0.071], color(0xff3152), zero, 'gloss')
-  }
+  if (d.body === 12) crown(p, c)
   for (const s of sides) {
     const Q = (x: number, y: number, z: number): V => [x, y, s * z]
     if (d.body === 4)
@@ -435,13 +372,13 @@ export function headTraits(p: Part, d: DNA, c: Style) {
           [
             root,
             plus(root, [0.012, 0.186, 0.019 * s]),
-            plus(root, [0.095, 0.145 + 0.102 * maturity(d) + (j % 2 ? 0.082 : 0.193), 0]),
+            plus(root, [0.095, 0.145 + (j % 2 ? 0.082 : 0.193), 0]),
           ],
           [0.071, 0.044, 0],
           [light, white],
         )
       }
-    if (d.body === 11 && level(d) === 1 && s === 1) {
+    if (d.body === 11 && s === 1) {
       for (let j = 0; j < 7; j++) {
         const a = j * 0.312 + 0.032
         const start: V = [0.804 * sin(a), 0.758 * cos(a), 0]
@@ -449,7 +386,7 @@ export function headTraits(p: Part, d: DNA, c: Style) {
         p.blade(start, end, 0.047, [skin, light, belly], [0, 0, 1], [0, 0.006, 0], 0.764)
       }
     }
-    if (d.body === 10 && level(d) === 1) {
+    if (d.body === 10) {
       // Dark inner ear, folded rim, and tufts on either side of the horn.
       const tip = Q(0.941, 0.518, 1.324)
       p.tube(
@@ -492,45 +429,8 @@ export function headTraits(p: Part, d: DNA, c: Style) {
         )
       }
     }
-    if (d.body === 12 && level(d) === 1) plumage(p, d, c, s)
-    if (d.body === 11 && level(d) === 1) gills(p, c, s, d.crown === 4 ? d.horns / 92 : 0.72)
-    else if (d.body === 11 && jawGrowth(d) < 0.25) {
-      const pole = Q(0.08, 0.025, 0.699)
-      for (let j = 0; j < 3; j++) {
-        const tip = Q(1.1 - 0.119 * j, 0.54 - 0.489 * j, 1.164)
-        p.blade(pole, tip, 0.23, [dark, skin, light], Q(-0.6, 0, 1), Q(0.05, 0.02, 0.114), 0.37)
-      }
-    }
-    if (level(d) >= 4 && (d.body === 2 || d.body === 7)) {
-      for (let j = 0; j < Math.min(6, level(d) - 2); j++) {
-        const o = Q(-0.06, 0.06 - j * 0.073, 0.73)
-        const end = Q(1.125 - 0.106 * j, -0.28 - j * 0.213, 1.41 - j * 0.051)
-        p.blade(
-          o,
-          end,
-          0.181,
-          [ink, dark, accent, light, gold],
-          Q(-0.29, 0, 1),
-          Q(-0.14, -0.082, 0.18),
-          0.54,
-          'gold',
-        )
-      }
-    }
-    // Each early level adds a pair of swept crown branches; later tiers
-    // lengthen them, cap the tips and grow matching dorsal scales.
-    if (d.crown !== 5 && d.crown !== 2) continue
-    for (let j = 0; j < Math.min(3, level(d) - 1); j++) {
-      const end = Q(0.98 + 0.19 * j, 0.55 + 0.16 * j + 0.29 * Math.log(level(d)), 1.3 - j * 0.156)
-      p.tube(
-        [Q(0.14, 0.38, 0.66), Q(0.53, 0.57, 0.91 - j * 0.057), end],
-        [0.154, 0.115, 0],
-        [ink, skin, gold, white],
-        0.77,
-        [0, 1, 0],
-        'gold',
-      )
-    }
+    if (d.body === 12) plumage(p, d, c, s)
+    if (d.body === 11) gills(p, c, s, d.crown === 4 ? d.horns / 92 : 0.72)
   }
 }
 
@@ -590,7 +490,7 @@ export function lacewings(p: Part, c: Style, s: number) {
 type Frame = ReturnType<typeof anatomy>
 export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Materials, root: T.Group) {
   const { spine, radii, h, bulk, claws } = f
-  const age = maturity(d)
+
   const { skin, dark, light, belly, accent, ink, gold, white } = c
   const floating = new Part(),
     hammer = new Part(),
@@ -626,13 +526,13 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
   if (d.body === 3 || d.body === 8) {
     const lava = d.body === 8
     for (let i = 0; i < 6; i++) {
-      const x = -1.063 - 0.33 * age + (0.469 + 0.149 * age) * i,
+      const x = -1.063 + 0.469 * i,
         y = h + (0.55 - 0.084 * i) * bulk
       for (const s of sides) {
         const a: V = [x, y, s * bulk * 0.451]
         body.oval(
           a,
-          [0.569 + 0.097 * age, 0.489 * bulk, 0.471 * bulk],
+          [0.569, 0.489 * bulk, 0.471 * bulk],
           lava ? [ink, color(0x2b2039), color(0x675070)] : [ink, dark, light],
           [0, -s * 0.15, -0.41],
           'armor',
@@ -640,7 +540,7 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
         )
         body.blade(
           a,
-          plus(a, [0.545 + 0.24 * age, 0.68 + age * 0.29 - i * 0.052, s * 0.2]),
+          plus(a, [0.545, 0.68 - i * 0.052, s * 0.2]),
           0.252,
           [ink, dark, lava ? accent : belly],
           [0, 0, 1],
@@ -648,25 +548,7 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
           0.82,
           'horn',
         )
-        if (age > 0)
-          for (let j = 0; j < 3; j++) {
-            const start = plus(a, [-0.26, (0.31 - 0.19 * j) * bulk, s * (0.234 + 0.055 * j) * bulk])
-            const end = plus(a, [
-              0.39 + 0.31 * age,
-              (0.29 - 0.23 * j) * bulk,
-              s * (0.497 + 0.054 * j) * bulk,
-            ])
-            body.blade(
-              start,
-              end,
-              0.166,
-              [ink, dark, lava ? color(0x65313d) : skin, light],
-              [0, 0.35, s],
-              [0, 0.074, s * 0.124],
-              0.38,
-              'armor',
-            )
-          }
+
         if (lava)
           body.tube(
             [
@@ -732,11 +614,7 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
     for (const s of sides) {
       for (let j = 0; j < 9; j++) {
         const a: V = plus(lerp(spine[2], spine[3], j / 8), [0, -0.097, s * 0.48]),
-          b: V = [
-            0.21 + j * (0.33 + 0.131 * age),
-            0.42 + 0.225 * j + age * 0.21,
-            s * (2.86 + age * 1.23 - 0.168 * j),
-          ]
+          b: V = [0.21 + j * 0.33, 0.42 + 0.225 * j, s * (2.86 - 0.168 * j)]
         body.blade(
           a,
           b,
@@ -763,8 +641,8 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
     }
     for (let j = 0; j < 8; j++)
       body.blade(
-        [-0.89 + 0.26 * j, 1.77 + age * 0.28, 0],
-        [0.06 + (0.36 + 0.092 * age) * j, 3.46 + age * 0.88 - 0.188 * j, 0],
+        [-0.89 + 0.26 * j, 1.77, 0],
+        [0.06 + 0.36 * j, 3.46 - 0.188 * j, 0],
         0.36,
         [dark, skin, light],
         [0, 0, 1],
@@ -793,7 +671,7 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
       [1.19, 0.35, 0.81],
       [-0.12, 0.54, 0.64],
     ]) {
-      const k = size * (0.78 + age * 0.39)
+      const k = size * 0.78
       const base: V = [x, y + 0.17, z]
       const Q = (x: number, y: number, z: number) => plus(base, [x * k, y * k, z * k])
       body.tube(
@@ -916,47 +794,15 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
           )
         }
       }
-  // The gryphon carries graduated coverts along the entire tail curve.
-  if (d.body === 12 && d.tail === 0 && age) {
-    for (let j = 5; j < spine.length - 1; j++) {
-      for (let row = 0; row < 5; row++) {
-        const t = row / 5
-        const o = lerp(spine[j], spine[j + 1], t)
-        const tangent = new T.Vector3(...spine[j + 1]).sub(new T.Vector3(...spine[j])).normalize()
-        const length = (0.56 + 0.54 * rng()) * age
-        const width = radii[j] * (1 - t) + radii[j + 1] * t
-        for (let k = -3; k <= 3; k++) {
-          const a = (k + 0.21 * rng()) * 0.55
-          const normal: V = [-sin(a) * tangent.z, cos(a), sin(a) * tangent.x]
-          const start = plus(o, normal.map((v) => v * width * 0.58) as V)
-          const tip = plus(start, [
-            tangent.x * length + normal[0] * 0.24,
-            0.083 + 0.239 * normal[1],
-            tangent.z * length + normal[2] * 0.24,
-          ])
-          tip[1] = Math.max(0.135, tip[1])
-          body.blade(
-            start,
-            tip,
-            0.124,
-            [dark, skin, k % 2 ? skin : light, light],
-            normal,
-            normal.map((v) => v * 0.105) as V,
-            0.3,
-            'plume',
-          )
-        }
-      }
-    }
-  }
-  for (let i = 1; i < Math.min(spine.length - 1, level(d)); i++)
+
+  for (let i = 1; i < Math.min(spine.length - 1, 1); i++)
     for (const s of sides) {
       if (d.body >= 10 && i >= 5) continue
       const r = radii[i],
         a = plus(spine[i], [0, r * 0.7, s * r * 0.5])
       body.blade(
         a,
-        plus(a, [0.39, 0.14 + 0.068 * Math.log(level(d)), s * 0.28]),
+        plus(a, [0.39, 0.14, s * 0.28]),
         0.191,
         [ink, skin, light],
         [0, 1, s],
@@ -965,21 +811,7 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
         'armor',
       )
     }
-  if (level(d) >= 5 && d.body < 10 && d.tail !== 6) {
-    const n = Math.min(level(d) - 3, 6)
-    for (let j = 0; j < n; j++) {
-      const a = plus(tail, [0.026, 0.09, j * 0.018])
-      const tip = plus(a, [0.81 + 0.32 * sin(j * 1.44), 0.42 + j * 0.244, (j % 2 ? 1 : -1) * 0.47])
-      body.tube(
-        [a, plus(a, [0.536, 0.32, 0.062 * j]), plus(tip, [-0.24, -0.28, -0.08]), tip],
-        [0.047, 0.089, 0.049, 0],
-        [gold, skin, accent, belly],
-        0.61,
-        [0, 0, 1],
-        'gold',
-      )
-    }
-  }
+
   const bob = floating.finish(materials),
     mallet = hammer.finish(materials),
     disk = halo.finish(materials),
