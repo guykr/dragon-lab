@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import { generate, hatchlings, mutations, traits, valid } from '../src/dna.ts'
 import { dragon } from '../src/dragon.ts'
 import { finishes, dispose } from '../src/mesh.ts'
+import { heads, plans } from '../src/adult/index.ts'
+import { lynx } from '../src/adult/heads/lynx.ts'
+import { wolf } from '../src/adult/heads/wolf.ts'
 import { bodies, grown, meshes, sound } from './adults.js'
 
 test('every body carries every face, crown, wing, tail and mutation', () => {
@@ -72,6 +75,23 @@ test('Wolfkin keep a fur ruff and tail on every face, and scales in between', ()
       sound(root, 160000)
       dispose(root)
     }
+})
+
+test('the Lynx face is a wolf on Wolfkin and a dragon on every other body', () => {
+  assert.equal(traits.face[2], 'Lynx')
+  assert.equal(heads[2], lynx)
+  const materials = finishes()
+  plans.forEach((plan, body) => {
+    const own = plan.heads?.[2]
+    assert.equal(own ?? heads[2], traits.body[body] === 'Wolfkin' ? wolf : lynx, traits.body[body])
+  })
+  const wolfkin = { ...hatchlings[0], face: 2, generation: 7 }
+  for (const body of [wolfkin.body, 0, 3]) {
+    const { root } = dragon({ ...wolfkin, body }, materials, true)
+    assert.ok(root.getObjectByName('Jaw') && root.getObjectByName('Bite'))
+    sound(root, 160000)
+    dispose(root)
+  }
 })
 
 test('Ironback keep their golden nose horn on every face', () => {
