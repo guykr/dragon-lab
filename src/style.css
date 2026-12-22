@@ -1585,3 +1585,14 @@ dialog.comparing {
     visibility: hidden;
   }
 }
+#import,
+#backup {
+  white-space: nowrap;
+}
+@media (max-width: 500px) {
+  #import,
+  #backup {
+    gap: 5px;
+    padding-inline: 7px;
+  }
+}
