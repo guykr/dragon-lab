@@ -28,6 +28,8 @@ import {
   Upload,
   Pencil,
   Network,
+  Egg,
+  Volume2,
   createIcons,
 } from 'lucide'
 import {
@@ -68,6 +70,7 @@ import {
   type Notes,
 } from './ledger.ts'
 import { link, linked, open, pack, unpack } from './share.ts'
+import { chime, knock, sound, sounding } from './sound.ts'
 import { studio, type Focus } from './stage.ts'
 
 const el = (id: string) => document.getElementById(id)!
@@ -195,6 +198,8 @@ function icons() {
       Upload,
       Pencil,
       Network,
+      Egg,
+      Volume2,
     },
   })
 }
@@ -334,7 +339,7 @@ ages.oninput = () => update(true, true)
 ages.onchange = () => {
   if (pendingAge) update()
 }
-function update(reset = true, scrubbing = false) {
+function update(reset = true, scrubbing = false, hatched?: () => void) {
   const n = ages.valueAsNumber
   const model = project(n)
   const stage = stageNames[n - 1] ?? 'Adult'
@@ -382,7 +387,11 @@ function update(reset = true, scrubbing = false) {
   clearTimeout(pendingAge)
   const render = () => {
     pendingAge = 0
-    draw = requestAnimationFrame(() => view.show(model, reset))
+    draw = requestAnimationFrame(async () => {
+      if (!hatched) return view.show(model, reset)
+      knock()
+      if (await view.hatch(model, () => chime(model.element, !!model.mutation, true))) hatched()
+    })
   }
   if (scrubbing) pendingAge = window.setTimeout(render, 110)
   else render()
@@ -423,7 +432,12 @@ for (const k of ranges) {
 }
 const cache = new Map<string, string>()
 const dialog = document.querySelector('dialog')!
-function gallery(id: string, list: DNA[], onSelect?: (v: DNA, i: number) => void) {
+function gallery(
+  id: string,
+  list: DNA[],
+  onSelect?: (v: DNA, i: number) => void,
+  unhatched = (_: number) => false,
+) {
   const section = el(id)
   section.replaceChildren()
   list.forEach((v, i) => {
@@ -432,9 +446,11 @@ function gallery(id: string, list: DNA[], onSelect?: (v: DNA, i: number) => void
       k = key(v)
     section.append(b)
     b.dataset.key = k
-    b.title = called(v)
-    b.setAttribute('aria-label', label(v))
-    if (v.mutation) {
+    const whole = unhatched(i)
+    b.classList.toggle('egg', whole)
+    b.title = whole ? 'Tap to hatch' : called(v)
+    b.setAttribute('aria-label', whole ? 'Hatch egg ' + (i + 1) : label(v))
+    if (v.mutation && !whole) {
       b.classList.add('mutant')
       b.title += ' · ' + v.mutation
       const mark = document.createElement('small')
@@ -461,7 +477,7 @@ function gallery(id: string, list: DNA[], onSelect?: (v: DNA, i: number) => void
       }
       dialog.close()
     }
-    img.alt = called(v)
+    img.alt = whole ? '' : called(v)
     b.append(img)
     if (id === 'collection') {
       b.append(dialog.classList.contains('atlas') ? name(v) : label(v))
@@ -473,12 +489,12 @@ function gallery(id: string, list: DNA[], onSelect?: (v: DNA, i: number) => void
     }
     const render = async () => {
       if (!b.isConnected || (id === 'collection' && !dialog.open)) return
-      img.src = await picture(v)
+      img.src = whole ? view.eggThumb(v) : await picture(v)
       img.hidden = false
     }
     // Leave the frame empty until its portrait is ready.
-    img.hidden = !cache.has(k)
-    if (cache.has(k)) img.src = cache.get(k)!
+    img.hidden = whole || !cache.has(k)
+    if (cache.has(k) && !whole) img.src = cache.get(k)!
     else queue.push(render)
   })
   if (!list.length)
@@ -892,7 +908,10 @@ el('save').onclick = () => {
   // Saved at another level, it is still the same dragon.
   if (shown !== d && notes[key(d)]) notes[key(shown)] ??= { ...notes[key(d)] }
   if (store(next)) {
-    if (el('save').classList.contains('active')) void view.celebrate()
+    if (el('save').classList.contains('active')) {
+      void view.celebrate()
+      chime(shown.element, !!shown.mutation)
+    }
     if (shown !== d)
       notify(
         (el('save').classList.contains('active') ? 'Saved ' : 'Removed ') +
@@ -968,6 +987,8 @@ function loadInStudio(v: DNA) {
   gallery('lineup', batch)
 }
 function mode(on: boolean) {
+  slide(false)
+  document.body.classList.remove('hatching')
   crossing = on
   if (location.protocol !== 'file:')
     history.replaceState(null, '', location.pathname + location.search + (on ? '#combine' : ''))
@@ -1013,13 +1034,67 @@ function pickParent(side: Source) {
     },
   )
 }
-function selectChild(i: number) {
+// A new clutch arrives as eggs. Its first sibling hatches at once and the others
+// wait for a tap. Changing the element or a donor keeps what has hatched.
+let nest = '',
+  hatched = new Set<number>()
+const still = matchMedia('(prefers-reduced-motion: reduce)')
+function brood() {
+  el('hatch-all').hidden = hatched.size === family.length
+  gallery(
+    'siblings',
+    family.map((x) => x.child),
+    (_, i) => {
+      if (hatched.has(i)) selectChild(i)
+      else hatchChild(i)
+    },
+    (i) => !hatched.has(i),
+  )
+  for (const [j, b] of [...el('siblings').querySelectorAll('button')].entries())
+    b.setAttribute('aria-pressed', String(j === selected))
+}
+function hatchChild(i: number) {
+  const clutchNow = nest
+  document.body.classList.add('hatching')
+  // Have the portrait ready by the time the shell opens.
+  void picture(family[i].child)
+  selectChild(i, () => {
+    document.body.classList.remove('hatching')
+    if (nest !== clutchNow) return
+    hatched.add(i)
+    const news = discover(family[i].child)
+    if (news) notify('New discovery: ' + traits.element[d.element] + ' ' + traits.body[d.body] + (d.mutation && news.includes(d.mutation) ? ', ' + d.mutation : '') + '.')
+    brood()
+  })
+}
+function hatchAll() {
+  hatched = new Set(family.keys())
+  for (const { child } of family) discover(child)
+}
+// On phones the inherited traits slide up from the bar of parents and actions.
+function slide(open: boolean) {
+  document.body.classList.toggle('sheet-open', open)
+  el('sheet').setAttribute('aria-expanded', String(open))
+}
+el('sheet').onclick = () => slide(!document.body.classList.contains('sheet-open'))
+el('hatch-all').onclick = () => {
+  hatchAll()
+  brood()
+}
+el('sound').onclick = () => {
+  sound(!sounding())
+  el('sound').setAttribute('aria-pressed', String(sounding()))
+  chime(element)
+}
+el('sound').setAttribute('aria-pressed', String(sounding()))
+function selectChild(i: number, onHatch?: () => void) {
+  if (!onHatch) document.body.classList.remove('hatching')
   selected = i
   const { child, from, echoFrom, mutationFrom } = family[i]
   d = child
-  discover(child)
+  if (!onHatch) discover(child)
   resetAge()
-  update()
+  update(true, false, onHatch)
   const mutant = parents.A.mutation || parents.B.mutation
   el('odds').textContent =
     level(d) < mutationLevel
@@ -1112,12 +1187,20 @@ function clutch(which = 0) {
   )
   const pair: [string, string] = [key(parents.A), key(parents.B)]
   for (const { child } of family) notes[key(child)] ??= { parents: pair }
-  gallery(
-    'siblings',
-    family.map((x) => x.child),
-    (_, i) => selectChild(i),
-  )
-  selectChild(which)
+  const eggs = key(parents.A) + key(parents.B) + round
+  if (eggs === nest) {
+    brood()
+    // An element or donor can change before the chosen egg has opened.
+    if (hatched.has(which)) selectChild(which)
+    else hatchChild(which)
+    return
+  }
+  nest = eggs
+  hatched = new Set()
+  if (still.matches) hatchAll()
+  brood()
+  if (still.matches) selectChild(which)
+  else hatchChild(which)
 }
 el('combine').onclick = () => {
   if (crossing) return

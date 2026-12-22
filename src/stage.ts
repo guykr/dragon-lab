@@ -7,6 +7,7 @@ import { auras, bursts } from './sparks.ts'
 import { random, maturity, type DNA } from './dna.ts'
 import { Part, dispose, finishes, type V } from './mesh.ts'
 import { builder } from './builder.ts'
+import { egg } from './egg.ts'
 import { replay } from './tape.ts'
 
 export function lighting(scene: T.Scene) {
@@ -413,7 +414,7 @@ export function studio(
     burst.breath(shown.element, shown.seed, mouth, ahead, Math.max(0.5, length), 0.72)
   }
   // The dragon that was saved may still be on its way to the screen.
-  async function celebrate() {
+  async function celebrate(size = 1) {
     await waiting
     if (!current) return
     if (resting()) return glow(1)
@@ -421,7 +422,7 @@ export function studio(
     const crown = current.head.getWorldPosition(new T.Vector3())
     // Center it over the shoulders, or on the face when the camera is close.
     if (!closeup) crown.x *= 0.6
-    burst.celebrate(shown.element, shown.seed, crown, Math.min(1.35, (0.36 * cam.top) / cam.zoom))
+    burst.celebrate(shown.element, shown.seed, crown, size * Math.min(1.35, (0.36 * cam.top) / cam.zoom))
   }
   taps(canvas, (x, y, touch) => {
     if (!current || quality || mono) return
@@ -441,14 +442,52 @@ export function studio(
   let request = 0,
     waiting: Promise<void> | undefined,
     refit = false
-  function show(d: DNA, reset = true) {
+  // An egg takes the stage while its dragon is built. It opens when both the
+  // dragon and the knocking are done.
+  let shell:
+    | { egg: ReturnType<typeof egg>; age: number; open?: number; due: Promise<void>; ready: () => void }
+    | undefined
+  const closed = () => !!shell && shell.open === undefined
+  function discard() {
+    if (!shell) return
+    const old = shell
+    shell = undefined
+    stage.remove(old.egg.group)
+    old.egg.dispose()
+    if (current) current.root.visible = true
+    old.ready()
+  }
+  // Resolves once the dragon is on screen. Close-ups and still modes skip the egg.
+  async function hatch(d: DNA, crack: () => void) {
+    discard()
+    if (current && !resting() && !closeup && !document.hidden) {
+      let ready = () => {}
+      const due = new Promise<void>((done) => (ready = done))
+      burst.clear()
+      shell = { egg: egg(d), age: 0, due, ready }
+      shell.egg.group.position.x = 0.13
+      stage.add(shell.egg.group)
+      current.root.visible = false
+    }
+    show(d, true, true)
+    const mine = request
+    while (waiting) await waiting
+    if (mine !== request) return false
+    if (shell) shell.open = 0
+    crack()
+    void celebrate(d.mutation ? 1.35 : 1)
+    return true
+  }
+  function show(d: DNA, reset = true, hatching = false) {
+    if (!hatching) discard()
     const id = ++request,
       dna = { ...d }
     refit ||= reset
     sculptor.clear()
     invalidate()
     host.setAttribute('aria-busy', 'true')
-    waiting = sculptor.build(dna).then((tape) => {
+    waiting = sculptor.build(dna).then(async (tape) => {
+      if (hatching && id === request) await shell?.due
       if (id !== request) return waiting
       waiting = undefined
       host.setAttribute('aria-busy', 'false')
@@ -486,7 +525,8 @@ export function studio(
     }
     current.sparkles.visible = !mono
     for (const spark of [...current.accents, ...current.glows]) spark.visible = !mono
-    contact.mesh.visible = floor.visible = day && !mono
+    floor.visible = day && !mono
+    contact.mesh.visible = floor.visible && !closed()
     particles.visible = base.visible = !mono && !day
     stage.overrideMaterial = mono ? flat : null
     // Hold a neutral, open-eyed pose during a photograph. Never blend
@@ -516,6 +556,13 @@ export function studio(
     if (dt < 0.016) return
     last = now
     if (!quality && !motion.matches) t += dt
+    if (shell) {
+      shell.age += dt
+      if (shell.open !== undefined) shell.open += dt
+      if (shell.age > 1.3) shell.ready()
+      shell.egg.update(shell.age, shell.open)
+      if (resting() || (shell.open ?? 0) > 1) discard()
+    }
     if (!resting()) {
       burst.advance(dt)
       if (act.advance(dt, hovering) === 'roar') breathe()
@@ -546,6 +593,17 @@ export function studio(
     small.render(scene, lens)
     const url = small.domElement.toDataURL('image/webp', 0.93)
     dispose(model.root)
+    return url
+  }
+  function eggThumb(d: DNA) {
+    const one = egg(d)
+    one.update(0)
+    scene.add(one.group)
+    frame(lens, one.group, 320 / 232, false)
+    small.render(scene, lens)
+    const url = small.domElement.toDataURL('image/webp', 0.93)
+    scene.remove(one.group)
+    one.dispose()
     return url
   }
   const studyShadow = contactShadow()
@@ -615,8 +673,10 @@ export function studio(
     invalidate,
     fit,
     show,
+    hatch,
     celebrate,
     thumb,
+    eggThumb,
     portrait(on: boolean) {
       closeup = on
       fit()

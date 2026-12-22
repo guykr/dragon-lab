@@ -1871,3 +1871,222 @@ dialog.comparing {
     padding: 5px;
   }
 }
+
+/* The shell keeps its secret until it opens. */
+.hatching :is(.identity, #growth, #source strong, #source .pick, #odds) {
+  visibility: hidden;
+}
+#siblings .egg:hover img {
+  animation: rock 0.5s;
+}
+@keyframes rock {
+  25% {
+    transform: rotate(-5deg);
+  }
+  60% {
+    transform: rotate(4deg);
+  }
+}
+#brood .bar {
+  gap: 4px;
+}
+#brood #odds {
+  margin-inline: auto;
+}
+#sound {
+  color: #75768a;
+  padding: 9px;
+}
+#sound[aria-pressed='true'] {
+  color: var(--lav);
+}
+#hatch-all {
+  color: var(--lav);
+}
+.breeding #status:not(:empty) {
+  top: 88px;
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  box-shadow: 0 6px 24px #0007;
+}
+#edit {
+  gap: 0;
+  white-space: pre;
+}
+#sheet {
+  display: none;
+}
+/* Combine on phones: the parents, elements and actions stay in reach below the
+   dragon and its siblings. */
+@media (max-width: 850px) {
+  .breeding main {
+    padding-bottom: 172px;
+  }
+  .breeding #status:not(:empty) {
+    top: 112px;
+    width: max-content;
+    max-width: 90vw;
+  }
+  #brood {
+    padding-bottom: 8px;
+  }
+  #brood #siblings button {
+    height: 64px;
+  }
+  #brood .bar button {
+    white-space: nowrap;
+    padding: 9px 5px;
+    gap: 5px;
+  }
+  #brood #sound {
+    margin-left: auto;
+  }
+  #brood #odds {
+    margin-inline: 4px 0;
+  }
+  #breeding {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px 4px;
+    padding: 9px 12px calc(9px + env(safe-area-inset-bottom));
+    background: #1c1d29;
+    border-top: 1px solid #ffffff24;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 30px #0006;
+  }
+  #breeding > .bar {
+    display: contents;
+  }
+  #breeding > .bar h2,
+  .spark h3,
+  .parents small,
+  .parents button span svg {
+    display: none;
+  }
+  #pair-shuffle {
+    grid-area: 1 / 2;
+    padding: 9px;
+  }
+  .parents {
+    grid-area: 1 / 1;
+    grid-template-columns: minmax(0, 1fr) 12px minmax(0, 1fr);
+  }
+  .parents button {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 5px;
+    height: 46px;
+    padding: 3px 8px;
+  }
+  .parents button span {
+    width: auto;
+    font-size: 0;
+    gap: 0;
+  }
+  .parents button .donor {
+    font-size: 11px;
+  }
+  .parents img {
+    width: 46px;
+    height: 38px;
+    margin: 0;
+  }
+  .parents strong {
+    font-size: 11px;
+    line-height: 1.25;
+    text-align: left;
+    text-wrap: balance;
+  }
+  .spark,
+  .legacy,
+  .cross-actions {
+    grid-column: 1 / -1;
+  }
+  .spark .opts {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    margin: 0;
+    gap: 5px;
+  }
+  .spark .opts button {
+    flex-direction: row;
+    height: 36px;
+    min-height: 0;
+    padding: 0;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .spark .opts svg {
+    width: 14px;
+    height: 14px;
+  }
+  .cross-actions {
+    grid-template-columns: auto 1fr auto;
+    gap: 6px;
+    margin: 0;
+  }
+  .cross-actions button {
+    height: 42px;
+    padding: 0 14px;
+  }
+  .cross-actions #edit,
+  #sheet {
+    display: flex;
+    gap: 5px;
+    border: 1px solid var(--border);
+    color: var(--lav);
+  }
+  .cross-actions #edit span {
+    display: none;
+  }
+  #sheet svg {
+    transform: rotate(180deg);
+    transition: transform 0.2s;
+  }
+  #sheet[aria-expanded='true'] svg {
+    transform: none;
+  }
+  .legacy {
+    display: none;
+    padding-top: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    max-height: calc(54svh - 125px);
+  }
+  .sheet-open .legacy {
+    display: block;
+    animation: rise 0.22s ease-out;
+  }
+  .sheet-open .spark {
+    display: none;
+  }
+  /* The dragon refits above the open sheet. */
+  .sheet-open #viewer {
+    height: calc(46svh - 62px);
+    min-height: 0;
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+  }
+}
+@media (max-width: 850px) and (prefers-reduced-motion: reduce) {
+  .sheet-open .legacy {
+    animation: none;
+  }
+}
+@media (max-width: 350px) {
+  header .actions button {
+    padding-inline: 5px;
+  }
+  header nav button {
+    padding-inline: 4px;
+  }
+}

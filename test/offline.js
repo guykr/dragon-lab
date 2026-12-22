@@ -2,7 +2,7 @@
 import { pathToFileURL } from 'node:url'
 
 process.env.LAB_URL = pathToFileURL('dist/index.html').href
-for (const suite of ['browse', 'combine', 'evolution', 'maturity', 'growth-gallery', 'fidelity', 'life']) {
+for (const suite of ['browse', 'combine', 'evolution', 'maturity', 'growth-gallery', 'fidelity', 'life', 'collection', 'hatch']) {
   console.log('Running offline', suite)
   await import('./' + suite + '.js')
 }

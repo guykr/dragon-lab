@@ -119,7 +119,10 @@
           <div class="bar">
             <h2>Siblings</h2>
             <span id="odds"></span>
-            <button id="reroll"><i data-lucide="dices"></i>New clutch</button>
+            <button id="sound" title="Hatching sounds" aria-label="Hatching sounds" aria-pressed="false">
+              <i data-lucide="volume-2"></i></button
+            ><button id="hatch-all" hidden><i data-lucide="egg"></i>Hatch all</button
+            ><button id="reroll"><i data-lucide="dices"></i>New clutch</button>
           </div>
           <div id="siblings"></div>
         </section>
@@ -153,11 +156,11 @@
           <span>+</span>
           <button id="parentB" aria-label="Choose parent B"></button>
         </div>
-        <div>
+        <div class="spark">
           <h3>Elemental</h3>
           <div id="catalysts" class="opts element"></div>
         </div>
-        <div class="legacy">
+        <div class="legacy" id="legacy">
           <div class="bar">
             <h3>Inherited traits</h3>
             <small id="gen"></small>
@@ -170,8 +173,9 @@
           <div id="source"></div>
         </div>
         <div class="cross-actions">
+          <button id="sheet" aria-expanded="false" aria-controls="legacy">Traits<i data-lucide="chevron-down"></i></button>
           <button id="next-gen"><i data-lucide="git-branch"></i>Use as parent A</button>
-          <button id="edit">Edit offspring in Studio</button>
+          <button id="edit" aria-label="Edit offspring in Studio">Edit<span> offspring in Studio</span></button>
         </div>
       </aside>
     </main>
