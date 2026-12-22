@@ -1,5 +1,6 @@
 import { cornea } from './eyes.ts'
 import { membrane, fibers, scaledHide, keratin } from './hide.ts'
+import { plated, sail, water } from './scales.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -39,6 +40,11 @@ export function finishes() {
     bill: scaledHide(false, 'bill'),
     horn: keratin(),
     nap: scaledHide(true),
+    crust: plated('crust'),
+    slick: plated('slick'),
+    claw: plated('claw'),
+    sail: sail(),
+    water: water(),
     satin: make(0.59),
     gloss: make(0.22),
     gold: make(0.34, 0.34),
@@ -218,6 +224,7 @@ export class Part {
 export function dispose(group: T.Object3D) {
   group.traverse((o) => {
     if (o instanceof T.Mesh) o.geometry.dispose()
+    if (o instanceof T.SkinnedMesh) o.skeleton.dispose()
     if (o instanceof T.Points) {
       o.geometry.dispose()
       o.material.dispose()

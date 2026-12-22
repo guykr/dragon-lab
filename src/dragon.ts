@@ -10,6 +10,7 @@ import { anatomy, skull } from './anatomy.ts'
 import { accents } from './sparks.ts'
 import { scutes } from './scutes.ts'
 import { adultPlan } from './development.ts'
+import { sculptAdult, sculpted } from './adult.ts'
 import * as T from 'three'
 import { Part, grad, plus, times, lerp, type V, type Materials, type Tint } from './mesh.ts'
 import { growth, level, maturity, random, swatches, type DNA } from './dna.ts'
@@ -974,6 +975,12 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
 
 export function dragon(d: DNA, materials: Materials, preview = false) {
   const c = style(d)
+  if (sculpted(d)) {
+    const { torso, wings, ...model } = sculptAdult(d, c, materials, preview)
+    void torso
+    void wings
+    return { ...model, sparkles: new T.Points(), accents: [] as T.Points[] }
+  }
   const age = maturity(d)
   const plan = adultPlan(d)
   const wyvern = d.body === 1
