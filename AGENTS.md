@@ -25,7 +25,7 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 | Tracking, expressions, breathing, effects | `stage.ts` → `dragon.ts` pose → `eyes.ts`, plus `gestures.ts` (idle, tap, celebration), `elements.ts`, `sparks.ts` | `dragon.test.js`, `gestures.test.js`, `expression.js`, `life.js`, live `#portrait` |
 | Names, families, discoveries | `ledger.ts`, then `main.ts` (`shelve`, `openBook`, `openFamily`) | `ledger.test.js`, `collection.js` |
 | Eggs, hatching, sounds | `egg.ts`, `stage.ts` (`hatch`), `sound.ts`, `main.ts` (`brood`, `hatchChild`) | `hatch.js` |
-| Rare coats | `coats.ts`, called from `dragon.ts` and `adult/tones.ts` | `breeding.test.js` |
+| Rare coats | `coats.ts`, called from `dragon.ts`, `adult/tones.ts` and `adult.ts` (white fur) | `breeding.test.js` |
 | Background building, share links, collection backup | `builder.ts`, `worker.ts`, `tape.ts`, `share.ts` | `tape.test.js`, `share.test.js` |
 | Materials, lighting, cameras, PNG, comparison | `mesh.ts`, `occlusion.ts`, `stage.ts`, `fidelity.ts`, `comparison.ts` | `fidelity.test.js`, `fidelity.js`, `growth-gallery.js` |
 

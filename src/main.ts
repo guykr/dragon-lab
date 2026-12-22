@@ -900,6 +900,18 @@ function welcome() {
   loadInStudio(guest)
 }
 window.addEventListener('hashchange', welcome)
+// Links to a screen work on load and in an open tab.
+function visit() {
+  const to = ['combine', 'atlas', 'growth-gallery'].find((id) => location.hash === '#' + id)
+  if (!to) return
+  const enter = () => {
+    if (to !== 'combine' || !crossing) el(to).click()
+  }
+  if (!dialog.open) return enter()
+  dialog.addEventListener('close', enter, { once: true })
+  dialog.close()
+}
+window.addEventListener('hashchange', visit)
 el('save').onclick = () => {
   const shown = project(ages.valueAsNumber)
   const next = saved.some((v) => key(v) === key(shown))
@@ -992,6 +1004,8 @@ function mode(on: boolean) {
   crossing = on
   if (location.protocol !== 'file:')
     history.replaceState(null, '', location.pathname + location.search + (on ? '#combine' : ''))
+  // A file can only change its fragment. Leaving one behind would deaden the link.
+  else if (on || location.hash) location.replace(on ? '#combine' : '#')
   el('tab').classList.toggle('chosen', !on)
   el('combine').classList.toggle('chosen', on)
   el('brood').hidden = el('breeding').hidden = !on
@@ -1281,9 +1295,7 @@ choose(original)
 gallery('lineup', batch)
 welcome()
 
-if (location.hash === '#combine') el('combine').click()
-if (location.hash === '#atlas') el('atlas').click()
-if (location.hash === '#growth-gallery') el('growth-gallery').click()
+visit()
 
 if (location.hash === '#hatchlings' || location.hash === '#fidelity') el('light').click()
 if (location.hash === '#fidelity') el('fidelity').click()

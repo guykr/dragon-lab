@@ -968,14 +968,15 @@ dialog {
 }
 #rare,
 .bright,
+#lineup .mutant small,
 #siblings .mutant small,
 #collection .mutant small {
   color: #ffcf76;
 }
-:is(#siblings, #collection) .mutant {
+:is(#lineup, #siblings, #collection) .mutant {
   border-color: #ffcc65;
 }
-:is(#siblings, #collection) .mutant small {
+:is(#lineup, #siblings, #collection) .mutant small {
   position: absolute;
   left: 4px;
   top: 4px;
