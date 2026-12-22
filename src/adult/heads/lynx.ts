@@ -4,6 +4,8 @@ import { add, dim, mixC, step, thorn, unit, type Hide, type Rgb } from '../../pl
 import { hex } from '../tones.ts'
 import { PART, type Coating, type Head, type HeadPlan, type Kit } from '../types.ts'
 
+const eye: V = [532.5, 526, 23.5]
+
 // Lynx: a broad, spiked wedge with an open, toothy jaw.
 // Landmarks come from docs/references/adult-ember-turnaround.png.
 function build(kit: Kit): Head {
@@ -113,7 +115,7 @@ function build(kit: Kit): Head {
         const base = [578, 494, 30]
         return h(
           base[0] + (x - base[0]) * horns,
-          base[1] + (y - base[1]) * horns,
+          base[1] + (y - base[1]) * horns + 14 * kit.youth,
           s * (base[2] + (z - base[2]) * horns),
         )
       }
@@ -263,8 +265,8 @@ function build(kit: Kit): Head {
     jaw,
     hinge: [586, 545],
     bite: 0.2,
-    shut: 0.3,
-    eye: { at: [532.5, 526, 23.5], r: 6.8, tilt: 0.4, open: [0.5, 0.6], glow: fire ? 2.1 : 1.5, age: fire ? 1.2 : 1 },
+    shut: 0.4,
+    eye: { at: eye, r: 6.8, tilt: 0.4, open: [0.5, 0.6], glow: fire ? 2.1 : 1.5, age: fire ? 1.2 : 1 },
     paint,
     base,
     jawCoat,
@@ -279,6 +281,7 @@ export const lynx: HeadPlan = {
   k: 0.01,
   nape: [588, 530],
   girth: 0.31,
+  eye,
   box: [458, 648, 440, 640, 75],
   portrait: [562, 508, 112],
   build,

@@ -5,6 +5,8 @@ import { circlet } from '../crowns.ts'
 import { hex } from '../tones.ts'
 import { PART, type Coating, type Head, type HeadPlan, type Kit } from '../types.ts'
 
+const eye: V = [567.5, 443.5, 24.5]
+
 // Griffin: a narrow raptor's face with a smooth hooked beak and plumed cheeks.
 // Landmarks come from docs/references/adult-storm-turnaround.png.
 function build(kit: Kit): Head {
@@ -57,7 +59,8 @@ function build(kit: Kit): Head {
   }
 
   const inside = hex('5a2a35')
-  const bill = mixC(P.horn, hex('8a4a2c'), 0.7)
+  // A pale yellow bill darkens with age.
+  const bill = mixC(mixC(P.horn, hex('8a4a2c'), 0.7), hex('e0a24c'), 0.85 * kit.youth)
   const beak = (q: V) => 1 - step(q[0] + 0.55 * Math.abs(q[2]) - 0.25 * (q[1] - 470), 527, 547)
   const horny = (q: V, open: number): Rgb => {
     // Ridge and tip wear pale, the sides stay warm.
@@ -207,7 +210,7 @@ function build(kit: Kit): Head {
       dim(mixC(dim(P.horn, 0.5), mixC(P.horn, hex('d9a45c'), 0.45), (0.5 + 0.5 * Math.cos(a + 0.8)) ** 1.3), 0.95 - 0.35 * step(t, 0.6, 1))
     for (const s of [1, -1]) {
       const H = (x: number, y: number, z: number) =>
-        h(602 + (x - 602) * horns, 415 + (y - 415) * horns, s * (28 + (z - 28) * horns))
+        h(602 + (x - 602) * horns, 415 + (y - 415) * horns + 14 * kit.youth, s * (28 + (z - 28) * horns))
       const hr = hk * (0.55 + 0.45 * horns)
       thorn(
         out,
@@ -224,7 +227,7 @@ function build(kit: Kit): Head {
     hinge: [612, 458],
     bite: 0.14,
     shut: 0,
-    eye: { at: [567.5, 443.5, 24.5], r: 8.8, tilt: 0.36, open: [0.5, 0.58], glow: 2, age: 0.9 + 0.1 * age },
+    eye: { at: eye, r: 8.8, tilt: 0.36, open: [0.5, 0.58], glow: 2, age: 0.9 + 0.1 * age },
     paint,
     base,
     jawCoat,
@@ -239,6 +242,7 @@ export const griffin: HeadPlan = {
   k: 0.0075,
   nape: [650, 466],
   girth: 0.29,
+  eye,
   box: [490, 735, 370, 560, 62],
   portrait: [602, 408, 118],
   build,

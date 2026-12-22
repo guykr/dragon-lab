@@ -19,9 +19,13 @@ export function gazers(
   hs: number,
 ) {
   const center = kit.h(...eye.at)
-  const R = (eye.r * kit.hk * (1 + 0.2 * kit.youth)) / hs
+  const R = (eye.r * kit.hk * kit.eyes) / hs
   const O: V = [(center[0] - seat.x) / hs, (center[1] - seat.y) / hs, center[2] / hs]
-  const pigment = new T.Color(...kit.eye).multiplyScalar(eye.glow)
+  const pigment = new T.Color(...kit.eye).multiplyScalar(eye.glow + (1 - eye.glow) * kit.youth)
+  // Cubs look out of round, wide-open eyes with large pupils.
+  const ripe = (eye.age ?? 1) * kit.age,
+    tilt = eye.tilt * kit.age,
+    open = eye.open.map((x) => x + (0.98 - x) * kit.youth)
   const cols = 14,
     rows = 12
   const pos: number[] = [],
@@ -46,7 +50,7 @@ export function gazers(
         const at = pos.length / 3
         pos.push(...surface(s, a, b, R))
         uv.push(Math.sin(a) * 1.02, Math.cos(a) * Math.sin(b) * 1.02)
-        look.push(0, 0, eye.age ?? 1)
+        look.push(0, 0, ripe)
         col.push(pigment.r, pigment.g, pigment.b)
         if (i && j) idx.push(at - rows - 2, at - rows - 1, at, at - rows - 2, at, at - 1)
       }
@@ -102,12 +106,12 @@ export function gazers(
       const s = q < 2 ? -1 : 1,
         upper = q % 2 === 0
       const mood = upper ? raise * 0.5 + s * asym * 0.4 - squint * 0.8 : -squint * 0.5
-      const rest = (upper ? eye.open[0] : eye.open[1]) * (1 + mood)
+      const rest = open[upper ? 0 : 1] * (1 + mood)
       const edge = upper ? rest + (-0.12 - rest) * closed : -rest + (rest - 0.14) * closed
       for (let i = 0; i <= C; i++)
         for (let j = 0; j <= B; j++) {
           const a = ((i / C) * 2 - 1) * 1.45
-          const slant = eye.tilt * Math.sin(a) * (upper ? 1 : 0.35)
+          const slant = tilt * Math.sin(a) * (upper ? 1 : 0.35)
           const start = edge + slant * (upper ? 1 - closed * 0.6 : 1)
           const end = upper ? 1.75 : -1.75
           const f = (j / B) ** 1.5

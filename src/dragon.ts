@@ -976,7 +976,13 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
 export function dragon(d: DNA, materials: Materials, preview = false) {
   const c = style(d)
   if (sculpted(d)) {
-    const { torso, wings, ...model } = sculptAdult(d, c, materials, preview)
+    const { torso, wings, ...model } = sculptAdult(
+      d,
+      c,
+      style({ ...d, generation: 0, echo: undefined }),
+      materials,
+      preview,
+    )
     const sparks = accents(d, materials, torso, model.head, wings, 0.3)
     const pose = (t: number, gaze?: GazeInput) => {
       model.pose(t, gaze)

@@ -5,6 +5,8 @@ import { hex } from '../tones.ts'
 import { fan } from '../webs.ts'
 import { PART, type Coating, type Head, type HeadPlan, type Kit } from '../types.ts'
 
+const eye: V = [589, 358.5, 26.5]
+
 // Classic: a long, clean dragon's head with a closed smirk.
 // Landmarks come from docs/references/adult-tide-turnaround.png.
 function build(kit: Kit): Head {
@@ -104,7 +106,7 @@ function build(kit: Kit): Head {
     const horns = kit.crown
     for (const s of [1, -1]) {
       const H = (x: number, y: number, z: number) =>
-        h(646 + (x - 646) * horns, 316 + (y - 316) * horns, s * (30 + (z - 30) * horns))
+        h(646 + (x - 646) * horns, 316 + (y - 316) * horns + 14 * kit.youth, s * (30 + (z - 30) * horns))
       const hr = hk * (0.55 + 0.45 * horns)
       thorn(
         out,
@@ -270,7 +272,7 @@ function build(kit: Kit): Head {
     hinge: [640, 374],
     bite: 0.15,
     shut: 0,
-    eye: { at: [589, 358.5, 26.5], r: 8.8, tilt: 0.3, open: [0.36, 0.56], glow: 1.5 },
+    eye: { at: eye, r: 8.8, tilt: 0.3, open: [0.36, 0.56], glow: 1.5 },
     paint,
     base,
     jawCoat,
@@ -285,6 +287,7 @@ export const classic: HeadPlan = {
   k: 0.0074,
   nape: [676, 352],
   girth: 0.25,
+  eye,
   box: [505, 745, 260, 450, 62],
   portrait: [618, 344, 112],
   build,

@@ -1,0 +1,167 @@
+import type { Field, Joint } from '../field.ts'
+import type { V } from '../mesh.ts'
+import { mixC, step, type Rgb } from '../plating.ts'
+import type { Style } from '../dragon.ts'
+import { rgb } from './tones.ts'
+import { PART, type HeadPlan, type Kit, type Palette, type Plan } from './types.ts'
+
+// Level two still has to read as the hatchling that was there a level ago.
+// Everything childlike fades out with `youth`: one at hatching, zero for a
+// grown dragon, whose drawing is then used exactly as it stands.
+
+const BIG = 1.15 // how much larger the eyes open at hatching
+const REACH = 27 // and how far around them the face makes room, in head pixels
+
+// Bend the landmarks of a grown body and head toward a cub's.
+export function proportions(plan: Plan, face: HeadPlan, youth: number, stout: number) {
+  const { k } = plan
+  const [ax, ay] = plan.chest,
+    [bx, by] = plan.nape
+  const nx0 = bx - ax,
+    ny0 = by - ay,
+    run = Math.hypot(nx0, ny0)
+  // How far up the neck a body landmark sits, fading away from its axis.
+  const along = (x: number, y: number) => {
+    const t = ((x - ax) * nx0 + (y - ay) * ny0) / run ** 2
+    const off = ((x - ax) * ny0 - (y - ay) * nx0) / run
+    return Math.min(1.25, Math.max(0, t)) * Math.exp(-((off / 85) ** 2))
+  }
+  const at = (x: number, y: number, z = 0): V => {
+    // Short neck, short legs and a compact trunk.
+    const pull = youth ? 0.52 * youth * along(x, y) : 0
+    return [
+      (x - pull * nx0 - plan.x0) * k * (1 - 0.32 * youth),
+      (plan.ground - y + pull * ny0) * k * (1 - 0.38 * youth),
+      z * k * (1 - 0.04 * youth),
+    ]
+  }
+  const j = (x: number, y: number, z: number, r: number): Joint => {
+    const p = at(x, y, z)
+    const R = r * k * stout * (1 + 0.2 * youth)
+    if (youth) {
+      // Chubby feet still stand on the ground instead of sinking into it.
+      const rest = Math.min(0, (plan.ground - y) * k - r * k * stout)
+      if (p[1] - R < rest) p[1] = rest + R
+    }
+    return [...p, R]
+  }
+
+  // A borrowed head meets the neck it lands on halfway.
+  const fit = (plan.head ?? 1) * (plan.girth / face.girth) ** 0.6 * (1 + 0.78 * youth)
+  const hk = face.k * fit
+  const nape = at(...plan.nape)
+  const [nx, ny] = face.nape,
+    [ex, ey, ez] = face.eye
+  const lift = 0.1 * youth
+  const snout = 1 - 0.4 * youth,
+    skull = 1 - 0.12 * youth,
+    dome = 1 + 0.3 * youth,
+    broad = 1 + 0.12 * youth
+  // The face opens up around each eye.
+  const swell = (x: number, y: number, z: number) => {
+    if (!youth) return 0
+    const d = (x - ex) ** 2 + (y - ey) ** 2 + (Math.abs(z) - ez) ** 2
+    return BIG * youth * Math.exp(-d / REACH ** 2)
+  }
+  const h = (x: number, y: number, z = 0): V => {
+    const m = swell(x, y, z)
+    const u = x + (x - ex) * m,
+      v = y + (y - ey) * m
+    // Short muzzle, high forehead.
+    const px = u < ex ? (ex - nx) * skull + (u - ex) * snout : u < nx ? (u - nx) * skull : u - nx
+    const py = v < ey ? ny - ey + (ey - v) * dome : ny - v
+    return [nape[0] + px * hk, nape[1] + py * hk + lift, z * hk * broad]
+  }
+  const hj = (x: number, y: number, z: number, r: number): Joint => [
+    ...h(x, y, z),
+    r * hk * (1 + 0.6 * swell(x, y, z)) * (1 + 0.08 * youth),
+  ]
+  const unhead = (p: V): V => {
+    const px = (p[0] - nape[0]) / hk,
+      py = (p[1] - nape[1] - lift) / hk,
+      z = p[2] / hk / broad
+    if (!youth) return [nx + px, ny - py, z]
+    const bridge = (ex - nx) * skull
+    const u = px < bridge ? ex + (px - bridge) / snout : px < 0 ? nx + px / skull : nx + px
+    const v = py > ny - ey ? ey - (py - ny + ey) / dome : ny - py
+    // The swelling only pushes away from the eye, so undo it along that line.
+    const far = (u - ex) ** 2 + (v - ey) ** 2,
+      side = Math.exp(-((Math.abs(z) - ez) ** 2) / REACH ** 2) * BIG * youth
+    let t = 1
+    if (far < (3 * REACH) ** 2)
+      for (let i = 0; i < 6; i++) {
+        const q = side * Math.exp((-far * t * t) / REACH ** 2)
+        t -= (t * (1 + q) - 1) / (1 + q * (1 - (2 * far * t * t) / REACH ** 2))
+      }
+    return [ex + (u - ex) * t, ey + (v - ey) * t, z]
+  }
+  const near = (dx: number, dy: number, dz = 0): V => {
+    const u = k * (1 + 0.6 * youth)
+    return [nape[0] + (dx < 0 ? dx * skull : dx) * u, nape[1] - dy * u + lift, dz * u]
+  }
+  return { at, j, h, hj, hk, nape, unhead, near, eyes: 1 + BIG * 0.8 * youth }
+}
+
+// Melt the bones of a grown skull into a round forehead and full cheeks. Brows,
+// ridges and folds are thin masses that harden with age.
+export function babyFace(f: Field, kit: Kit, [ex, ey, ez]: V, skull: (f: Field) => void) {
+  const { youth, hj, hk } = kit
+  if (!youth) return skull(f)
+  const soft = { part: PART.head, scale: 0.035, flow: [1, -0.2, 0] as V }
+  const r = 0.35 + 0.65 * youth
+  f.cone(hj(ex + 27, ey - 9, 0, 29 * r), hj(ex + 50, ey - 3, 0, 32 * r), {
+    ...soft,
+    blend: 0.16,
+    squash: [[0, 0, 1], 1.2],
+  })
+  const first = f.count
+  skull(f)
+  const eye = hj(ex, ey, ez, 1)
+  f.soften(first, (a, b, blend, cut) => {
+    const size = Math.max(a[3], b[3]) / hk
+    const middle = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(a[2] + b[2]) / 2]
+    const off = Math.hypot(middle[0] - eye[0], middle[1] - eye[1], middle[2] - eye[2]) / hk
+    if (cut) {
+      // Large eyes fill their sockets. A shallower mouth spares the short neck.
+      const fade = (off < 14 ? 0.75 : size > 9 ? 0.5 : 0.6) * youth
+      return { fade, depth: 0, blend: blend * (1 + youth) }
+    }
+    // Ridges are the last to rise, over a brow that already carries them.
+    const brow = middle[1] > eye[1] && middle[2] > 7 * hk && middle[0] > eye[0] - 45 * hk
+    const thin = 1 - step(size, brow ? 18 : 6, brow ? 40 : 13)
+    return { fade: (brow ? step(youth, size < 9 ? 0 : 0.15, size < 9 ? 0.32 : 0.8) : 0.8 * youth) * thin, depth: 9 * hk, blend: blend * (1 + 2.2 * youth) }
+  })
+}
+
+// Colors of the hatchling, settling into the lineage's own.
+export function nursery(own: Palette & { eye: Rgb }, c: Style, plan: Plan, youth: number) {
+  if (!youth) return
+  const skin = rgb(c.skin),
+    light = rgb(c.light),
+    dark = rgb(c.dark),
+    belly = rgb(c.belly)
+  const first: Partial<Record<keyof Palette | 'eye', Rgb>> = {
+    skin,
+    deep: mixC(dark, skin, 0.3),
+    warm: mixC(skin, light, 0.6),
+    belly,
+    shade: mixC(belly, skin, 0.4),
+    tip: light,
+    web: mixC(skin, light, 0.35),
+    bone: dark,
+    eye: rgb(c.iris),
+  }
+  if (plan.down || plan.fins) first.horn = mixC(dark, rgb(c.ink), plan.down ? 0.5 : 0)
+  for (const [key, color] of Object.entries(first) as [keyof Palette | 'eye', Rgb][])
+    own[key] = mixC(own[key], color, youth ** 0.8)
+}
+
+// Scales come through in patches, first along the back and the legs.
+export function unscaled(p: V, n: V, youth: number) {
+  if (!youth) return false
+  const patch =
+    0.5 +
+    0.24 * Math.sin(p[0] * 7.1 + 2.3 * Math.sin(p[1] * 4.3)) * Math.cos(p[1] * 6.3 + 1.7 * Math.sin(p[2] * 5.1)) +
+    0.16 * Math.sin(p[2] * 9.7 + p[0] * 5.9)
+  return patch + 0.22 * n[1] < step(youth, 0.1, 1) * 1.08
+}

@@ -4,6 +4,8 @@ import { add, cross, dim, mixC, step, thorn, unit, vane, type Hide, type Rgb } f
 import { hex } from '../tones.ts'
 import { PART, type Coating, type Head, type HeadPlan, type Kit } from '../types.ts'
 
+const eye: V = [570.5, 388, 24.5]
+
 // Eastern: a river dragon's long face, with a proud nose, flaming brows,
 // trailing whiskers and a beard. Drawn at 100 pixels to the unit.
 function build(kit: Kit): Head {
@@ -191,7 +193,7 @@ function build(kit: Kit): Head {
     const horns = kit.crown
     for (const s of [1, -1]) {
       const H = (x: number, y: number, z: number) =>
-        h(604 + (x - 604) * horns, 366 + (y - 366) * horns, s * (22 + (z - 22) * horns))
+        h(604 + (x - 604) * horns, 366 + (y - 366) * horns + 14 * kit.youth, s * (22 + (z - 22) * horns))
       const hr = hk * (0.55 + 0.45 * horns)
       thorn(
         out,
@@ -208,7 +210,7 @@ function build(kit: Kit): Head {
     hinge: [616, 412],
     bite: 0.18,
     shut: 0.14,
-    eye: { at: [570.5, 388, 24.5], r: 7.8, tilt: 0.26, open: [0.46, 0.58], glow: 1.7 },
+    eye: { at: eye, r: 7.8, tilt: 0.26, open: [0.46, 0.58], glow: 1.7 },
     paint,
     base,
     jawCoat,
@@ -223,6 +225,7 @@ export const eastern: HeadPlan = {
   k: 0.0088,
   nape: [640, 400],
   girth: 0.28,
+  eye,
   box: [482, 720, 330, 480, 62],
   portrait: [592, 384, 104],
   build,

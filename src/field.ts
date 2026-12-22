@@ -53,6 +53,18 @@ export class Field {
     for (let i = 1; i < points.length; i++) this.cone(points[i - 1], points[i], s)
     return this
   }
+  // Rework the masses added since `from`: sink them below the skin and widen their
+  // creases. A mass with a negative radius no longer shows.
+  soften(from: number, edit: (a: Joint, b: Joint, blend: number, cut: boolean) => { fade: number; depth: number; blend: number }) {
+    for (let i = from; i < this.count; i++) {
+      const o = i * STRIDE,
+        r = this.rows
+      const { fade, depth, blend } = edit(r.slice(o, o + 4) as Joint, r.slice(o + 4, o + 8) as Joint, r[o + 8], r[o + 17] < 0)
+      r[o + 3] -= fade * (r[o + 3] + depth)
+      r[o + 7] -= fade * (r[o + 7] + depth)
+      r[o + 8] = blend
+    }
+  }
   // Repeat the masses of one part on the other side of the body.
   mirror(part: number) {
     for (let i = 0, n = this.count; i < n; i++) {

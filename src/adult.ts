@@ -14,6 +14,7 @@ import { tailField, tailTip, type TailEnd } from './adult/tails.ts'
 import { dye } from './adult/tones.ts'
 import { PART, type Body, type Coating, type Kit } from './adult/types.ts'
 import { wingShape } from './adult/wings.ts'
+import { babyFace, proportions, unscaled } from './adult/youth.ts'
 import {
   Hide,
   add,
@@ -41,31 +42,18 @@ export { sculpted } from './adult/index.ts'
 
 // Compose one adult from a body plan, a head and the parts it inherited, then
 // skin, plate and rig it. The shapes themselves live in src/adult/.
-export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boolean) {
+// `infant` holds the colors it hatched with.
+export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Materials, preview: boolean) {
   const age = maturity(d),
     youth = 1 - age
   const plan = plans[d.body],
     face = heads[d.face]
   const { k } = plan
   const stout = 1 + (d.size - 100) / 420 + [0.045, -0.035, 0][d.build]
-  const at = (x: number, y: number, z = 0): V => [
-    (x - plan.x0) * k * (1 - 0.16 * youth),
-    (plan.ground - y) * k * (1 - 0.26 * youth),
-    z * k * (1 - 0.04 * youth),
-  ]
-  // Cubs carry a larger head on a shorter neck. A borrowed head meets the
-  // neck it lands on halfway.
-  const fit = (plan.head ?? 1) * (plan.girth / face.girth) ** 0.6 * (1 + 0.5 * youth)
-  const hk = face.k * fit
-  const nape = mixV(at(...plan.nape), at(...plan.chest), 0.16 * youth)
-  const shorten = (x: number) => (x < 0 ? x * (1 - 0.2 * youth) : x)
-  const [nx, ny] = face.nape
-  const h = (x: number, y: number, z = 0): V => [
-    nape[0] + shorten(x - nx) * hk,
-    nape[1] + (ny - y) * hk + 0.1 * youth,
-    z * hk,
-  ]
-  const { palette, trim, eye } = dye(d, plan, age)
+  const { at, j, h, hj, hk, nape, unhead, near, eyes } = proportions(plan, face, youth, stout)
+  const nx = face.nape[0],
+    ny = face.nape[1]
+  const { palette, trim, eye } = dye(d, plan, age, infant)
   const rng = random(Math.imul(d.seed + 311, 2654435761) >>> 0)
   const bone = (t: number): Rgb => mixC(mixC(palette.deep, palette.skin, 0.5), palette.tip, t ** 0.8)
   const spike = spiker(rng, bone)
@@ -93,23 +81,18 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
     palette,
     trim,
     eye,
-    spikes: 0.35 + 0.65 * age,
-    crown: (d.horns / plan.horns) ** 0.6 * (0.45 + 0.55 * age),
+    eyes,
+    spikes: 0.12 + 0.88 * age,
+    crown: (d.horns / plan.horns) ** 0.6 * (0.14 + 0.86 * age),
     plan,
     k,
     at,
-    j: (x, y, z, r) => [...at(x, y, z), r * k * stout * (1 + 0.04 * youth)],
+    j,
     h,
-    hj: (x, y, z, r) => [...h(x, y, z), r * hk],
+    hj,
     hk,
-    unhead: (p) => {
-      const x = (p[0] - nape[0]) / hk
-      return [nx + (x < 0 ? x / (1 - 0.2 * youth) : x), ny - (p[1] - nape[1] - 0.1 * youth) / hk, p[2] / hk]
-    },
-    near: (dx, dy, dz = 0) => {
-      const u = k * (1 + 0.5 * youth)
-      return [nape[0] + shorten(dx) * u, nape[1] - dy * u + 0.1 * youth, dz * u]
-    },
+    unhead,
+    near,
     bone,
     spike: plan.soft ? tuft : spike,
   }
@@ -173,7 +156,7 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
   const dressed = !body.bareTail?.includes(d.tail)
   if (dressed) tailField(field, kit, end)
   if (twin) field.mirror(PART.tail)
-  skull.skull(field)
+  babyFace(field, kit, face.eye, skull.skull)
   skull.jaw(jawField)
   const bind = (p: V, part = field.sample(...p).part): number[] => {
     if (part === PART.head) return [2, 0, 0, 0, 1, 0, 0, 0]
@@ -219,6 +202,9 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
   const boxed = (x: number, y: number, z: number, m = 0) =>
     x > corner[0] + m && x < opposite[0] - m && y > corner[1] + m && y < opposite[1] - m && Math.abs(z) < opposite[2] - m
 
+  // Lineages that hatch in fur or feathers molt instead of going bare.
+  const downy = !!body.plate.shape || (!!plan.down && youth > 0)
+  const up: V = [0, 0.3, 0]
   function skin(out: Hide, f: Field, coat: Coating, mesh: { pos: number[]; idx: number[] }) {
     const nor: number[] = [],
       uv: number[] = [],
@@ -234,7 +220,7 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
       const bare = coat.base?.(p, n, s, q)
       const open = f.open(p, n)
       const { top, groove } = coat.paint(p, n, s, q, open)
-      const plated = coat.size(p, n, s, q) > 0
+      const plated = (downy || !unscaled(p, n, youth)) && coat.size(p, n, s, q) > 0
       // Ridges thinner than this probe are worn pale.
       const worn = clamp((f.at(...add(p, n, -0.075)) + 0.075) / 0.05)
       const tone = bare ?? (plated ? groove : mixC(top, palette.tip, (s.part === PART.head ? 0.42 : 0.12) * worn))
@@ -252,10 +238,16 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
     plate: Body['plate'] = body.plate,
   ) {
     const grow = preview ? 1.75 : 1
+    // Young scales are thin and lie flat.
+    const thin = 1 - 0.6 * youth
     return plates(out, finish, f, mesh.pos, {
       rng,
       ...plate,
-      size: (p, n, s) => coat.size(p, n, s, kit.unhead(p)) * grow * scale,
+      thick: plate.thick * thin,
+      lift: plate.lift * thin,
+      size: (p, n, s) =>
+        !downy && unscaled(p, n, youth) ? 0 : coat.size(p, n, s, kit.unhead(p)) * grow * scale,
+      shape: downy && !plate.shape ? (p, s) => (s.part === PART.head || unscaled(p, up, youth) ? 'fur' : 'plate') : plate.shape,
       paint: (p, n, s, open) => coat.paint(p, n, s, kit.unhead(p), open),
     })
   }
@@ -326,10 +318,13 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
         : undefined),
     paint: (p, n, s, q, open) => {
       const coat = s.part === PART.head ? skull.paint(p, n, s, q, open) : body.coat.paint(p, n, s, q, open)
-      return { ...coat, top: marked(coat.top, p, n, s.part) }
+      const top = marked(coat.top, p, n, s.part)
+      // A pale bib on cubs without belly shields.
+      const bib = belly || s.part === PART.limb || s.part === PART.paw ? 0 : youth * step(-n[0] * 0.8 - n[1] * 0.6, 0.35, 0.85)
+      return { ...coat, top: bib ? mixC(top, palette.belly, 0.8 * bib) : top }
     },
     size: (p, n, s, q) => {
-      if (s.part === PART.head) return 0
+      if (s.part === PART.head) return downy && youth && q[0] > face.eye[0] + 14 + 60 * age ? 0.075 : 0
       if (belly && s.part !== PART.limb && s.part !== PART.paw && underside(p) < 0.93) return 0
       return body.coat.size(p, n, s, q)
     },
@@ -360,7 +355,8 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
       [1.02, 0.046],
       [1.05, -0.012],
     ]
-    for (let i = 0; i < bands; i++) {
+    // A cub's chin hides the first few.
+    for (let i = Math.round(0.24 * youth * bands); i < bands; i++) {
       const pos: number[] = [],
         idx: number[] = [],
         col: Rgb[] = []
@@ -380,7 +376,7 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
           const edge = s > 0.97 ? 0.2 : 1
           // A low central keel and a slight cup in each half.
           const keel = 0.028 * Math.exp(-((s / 0.1) ** 2)) - 0.012 * Math.exp(-(((s - 0.45) / 0.3) ** 2))
-          pos.push(...add(q, n, (lift + keel * (lift > 0 ? 1 : 0)) * edge * k * 100 * height))
+          pos.push(...add(q, n, (lift + keel * (lift > 0 ? 1 : 0)) * edge * k * 100 * height * (lift > 0 ? 1 - 0.75 * youth : 1)))
           const shade = field.open(q, n)
           const pale = mixC(palette.shade, palette.belly, clamp([-0.1, 0.3, 0.78, 1.2, 0.6, -0.1][r]))
           col.push(dim(mixC(pale, palette.warm, 0.55 * step(s, 0.62, 1)), shade * tint))
@@ -463,7 +459,7 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
   if (shape) {
     const flat = 1 - 0.3 * youth
     const { size, yaw = 0, pitch = 0, roll = 0 } = plan.wing
-    const wk = shape.k * size * (d.span / plan.span) ** 0.7 * (0.72 + 0.28 * age)
+    const wk = shape.k * size * (d.span / plan.span) ** 0.7 * (0.5 + 0.5 * age)
     const [sx, sy, sz] = shape.socket
     const turn = new T.Matrix4().makeRotationFromEuler(new T.Euler(roll, yaw, pitch))
     const v = new T.Vector3()
@@ -512,7 +508,7 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
     ring.scale.divideScalar(hs)
     head.add(ring)
   }
-  root.scale.setScalar(0.86 * growth(d) * (plan.scale ?? 1))
+  root.scale.setScalar(0.86 * growth(d) * (plan.scale ?? 1) * (1 + 0.2 * youth))
 
   const emotion = expression(d),
     follow = cursorGaze(head, d)

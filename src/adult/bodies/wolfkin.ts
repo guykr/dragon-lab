@@ -194,6 +194,7 @@ function build(kit: Kit): Body {
 }
 
 export const wolfkin: Plan = {
+  down: true,
   k: 0.01,
   x0: 760,
   ground: 805,

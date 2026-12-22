@@ -32,6 +32,7 @@ export interface Kit {
   palette: Palette
   trim: Palette // wings and tail tip, which may carry a second element
   eye: Rgb
+  eyes: number // size of the eyes, one when grown
   spikes: number // spikes and spines grow in with age
   crown: number // inherited horn size, one at the lineage's usual size
   plan: Plan
@@ -71,6 +72,7 @@ export interface Plan {
   skin?: Skin
   soft?: boolean // feathers or fur instead of small spikes
   fins?: boolean // webbed frill
+  down?: boolean // cubs are furry and molt into scales
   tones?: Partial<Record<number, Partial<Tones>>>
   wing: { at: V; size: number; yaw?: number; pitch?: number; roll?: number }
   build: (kit: Kit) => Body
@@ -110,6 +112,7 @@ export interface HeadPlan {
   girth: number
   box: [number, number, number, number, number] // left, right, top, bottom, half depth
   portrait: [number, number, number]
+  eye: V
   build: (kit: Kit) => Head
 }
 export interface Head {

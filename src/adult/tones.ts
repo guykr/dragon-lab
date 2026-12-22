@@ -1,7 +1,9 @@
 import * as T from 'three'
 import type { DNA } from '../dna.ts'
 import { mixC, type Rgb } from '../plating.ts'
+import type { Style } from '../dragon.ts'
 import type { Palette, Plan, Tones } from './types.ts'
+import { nursery } from './youth.ts'
 
 export const rgb = (color: T.Color): Rgb => [color.r, color.g, color.b]
 export const hex = (s: string) => rgb(new T.Color('#' + s))
@@ -89,12 +91,11 @@ function pigments(tones: Tones, hue: number) {
     out[key] = rgb(new T.Color('#' + tones[key]).offsetHSL(keratin.has(key) ? 0 : hue / 360, 0, 0))
   return out
 }
-// Cubs are softer and paler, and settle into full color with age. An echo
+// Cubs keep the hatchling's colors and settle into their own with age. An echo
 // from the wing donor colors the wings, tail tip and eyes.
-export function dye(d: DNA, plan: Plan, age: number) {
+export function dye(d: DNA, plan: Plan, age: number, infant: Style) {
   const own = pigments({ ...elements[d.element], ...plan.tones?.[d.element] }, d.hue - (plan.hue ?? 0))
-  for (const key of ['skin', 'deep', 'belly', 'shade'] as const)
-    own[key] = mixC(own[key], own.warm, 0.22 * (1 - age))
+  nursery(own, infant, plan, 1 - age)
   const trim = { ...own }
   if (d.echo !== undefined && d.echo !== d.element) {
     const other = pigments(elements[d.echo], d.hue)
