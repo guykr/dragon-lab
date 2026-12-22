@@ -1159,6 +1159,15 @@ dialog {
   color: #343042 !important;
   text-shadow: none;
 }
+/* Where the title sits above the stage, its strip follows the light backdrop. */
+@media (max-width: 1120px) {
+  #stage.day:before {
+    background: linear-gradient(#f7f6f5 70%, transparent);
+  }
+  #viewer:has(#stage.day) {
+    background: #f7f6f5;
+  }
+}
 @media (max-width: 850px) {
   #stage {
     bottom: 42px;
@@ -1170,12 +1179,6 @@ dialog {
     width: 142px;
     font-size: 11px;
     padding-inline: 7px;
-  }
-  #stage.day:before {
-    background: linear-gradient(#f7f6f5 70%, transparent);
-  }
-  #viewer:has(#stage.day) {
-    background: #f7f6f5;
   }
   .tools {
     gap: 0;
