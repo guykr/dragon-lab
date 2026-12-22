@@ -29,6 +29,7 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 | Eggs, hatching, sounds | `egg.ts`, `stage.ts` (`hatch`), `sound.ts`, `main.ts` (`brood`, `hatchChild`) | `hatch.js` |
 | Jointed legs, walking, the moving path | `legs.ts` (weights, foot solver, tail draping), `tails.ts` (sway, hatchling tail bones), `limbs` in `anatomy.ts` and `adult/bodies/`, `gait.ts`, `trail.ts`, `stage.ts` (`walk`) | `legs.test.js`, `tails.test.js`, `walk.js`, `poses.js --walk` (contact sheet) |
 | Photo mode: poses, frame, backgrounds, large export | `poses.ts`, `backdrop.ts`, `stage.ts` (`photo`, `reframe`, `photograph`), `main.ts` (`startPhoto`, `shoot`) | `poses.test.js`, `photo.js`, `poses.js` (contact sheet) |
+| Skin patterns | `markings.ts` (Patches to Panda, shared by every age), painted in `anatomy.ts` (body, `skull`) and `marked` in `adult.ts`, on manes through `worn` in `adult/mane.ts`. Spots, Stripes, Stars and Plain are painted in those two files | `markings.test.js` |
 | Rare coats | `coats.ts`, called from `dragon.ts`, `adult/tones.ts` and `adult.ts` (white fur) | `breeding.test.js` |
 | Background building, share links, collection backup | `builder.ts`, `worker.ts`, `tape.ts`, `share.ts` | `tape.test.js`, `share.test.js` |
 | Materials, lighting, cameras, PNG, comparison | `mesh.ts`, `occlusion.ts`, `stage.ts`, `fidelity.ts`, `comparison.ts` | `fidelity.test.js`, `fidelity.js`, `growth-gallery.js` |
@@ -36,6 +37,7 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 ## Preserve these behaviors
 
 - The saved format is full DNA in `dragon-lab:1`. Numeric trait indices are persistent. Keep existing IDs stable and update validation, defaults, generation, inheritance, controls and tests together when extending traits. A seed alone cannot recreate edits. `retired` hides an option from menus and generation while its ID keeps loading. `knobs` are optional fields: a dragon without one must look exactly as it does at the resting value, at every level.
+- A new skin pattern is appended to `traits.pattern` and changes the pattern a fresh seed rolls, never its other traits. It must read at thumbnail size on every body, including fur and feathers, and give tail ends and manes the same marks as the skin. Fade melts into `flare` in `style`.
 - A clutch has six siblings. The catalyst changes elemental expression while seed, anatomy and mutation stay fixed for a given parent pair and sibling. Keep visual randomness deterministic and independent of breeding rolls. Assigning a trait to a parent must not shift the rolls of the others.
 - Names, parents and discoveries live beside the collection in `dragon-lab:1:notes` and `dragon-lab:1:found`, keyed by the dragon's DNA. The current pair and the lucky clutches live in `dragon-lab:1:line`. Never add any of these to the DNA. Losing them must leave every dragon intact.
 - A lucky clutch only skips to a later `round` of the same pair. It must not change what `combine` rolls.

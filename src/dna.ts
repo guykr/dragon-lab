@@ -20,7 +20,7 @@ export const traits = {
   crown: ['Antlers', 'Ram', 'Diadem', 'Axolotl', 'Scimitar', 'Bunny', 'None'],
   wings: ['Feather', 'Bat', 'Moth', 'Koi', 'Leaf', 'None', 'Lacewing'],
   tail: ['Plume', 'Flame', 'Fluke', 'Crystal', 'Thorns', 'Ribbon', 'Hammer', 'None'],
-  pattern: ['Spots', 'Stripes', 'Stars', 'Plain'],
+  pattern: ['Spots', 'Stripes', 'Stars', 'Plain', 'Patches', 'Leopard', 'Giraffe', 'Zigzag', 'Fade', 'Panda'],
 } as const
 // Shapes that looked too much like a neighbor. Saved dragons keep them, but they
 // are no longer offered or rolled.

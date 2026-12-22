@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Style } from './dragon.ts'
 import { scatter } from './coats.ts'
+import { bold, FADE, marks, PANDA } from './markings.ts'
 import { lights } from './elements.ts'
 import { growth, knob, maturity, random, type DNA } from './dna.ts'
 import { cursorGaze, expression, type GazeInput } from './eyes.ts'
@@ -58,6 +59,10 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const nx = face.nape[0],
     ny = face.nape[1]
   const { palette, trim, eye } = dye(d, plan, age, infant)
+  // The color a fading coat melts into, which its tail ends in.
+  const flare: Rgb = [infant.flare.r, infant.flare.g, infant.flare.b]
+  const melt = (a: Rgb, light: number, much: number) => mixC(a, dim(flare, light), much)
+  const faded = { ...trim, deep: melt(trim.deep, 0.3, 0.8), skin: melt(trim.skin, 0.8, 0.8), warm: melt(trim.warm, 0.9, 0.8), web: melt(trim.web, 0.9, 0.7), tip: melt(trim.tip, 1, 0.4) }
   const rng = random(Math.imul(d.seed + 311, 2654435761) >>> 0)
   const bone = (t: number): Rgb => mixC(mixC(palette.deep, palette.skin, 0.5), palette.tip, t ** 0.8)
   const spike = spiker(rng, bone)
@@ -113,6 +118,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     wool: () => -1,
   }
   kit.wool = coverage(kit)
+  if (bold(d.pattern)) kit.worn = (root, color) => mixC(color, marked(color, root, [0, 1, 0], PART.neck), 0.78)
   const body = plan.build(kit),
     skull = face.build(kit)
   const finish: Finish = plan.skin ?? 'crust'
@@ -383,6 +389,15 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       const wave = sin(6.4 * x - 2.1 * y + 0.8 * sin(3.4 * y) + 0.5 * sin(5 * z))
       return mixC(top, dim(palette.deep, 0.3), 0.97 * flank * step(wave + 0.3 * n[1], 0, 0.2))
     }
+    if (bold(d.pattern)) {
+      const legs = limbs.length > 0,
+        band = part === PART.head || part === PART.tail ? 0 : 1 - step(Math.abs(x - chestAt[0]), 0.3, 0.42)
+      // Scales are coarse, so the marks grow with them.
+      const wide = d.pattern === FADE || d.pattern === PANDA ? 1 : 1 / (1 + 0.5 * age)
+      const m = marks(d.pattern, x * wide, y * wide, z * wide, { limb: part === PART.limb || part === PART.paw ? 1 : 0, band, legs })
+      const tinted = mixC(mixC(top, palette.deep, m.heart), dim(flare, 0.8 - 0.1 * age), (0.8 - 0.12 * age) * m.tint)
+      return mixC(mixC(tinted, mixC(palette.tip, [1, 1, 1], 0.15), 0.93 * m.pale), dim(palette.deep, 0.3), 0.95 * m.ink)
+    }
     if (d.pattern === 2) {
       const star = sin(11.3 * x + 3 * sin(4.1 * y)) * cos(12.7 * y + 3 * sin(3.7 * z)) * cos(9.1 * z + 2 * x)
       return mixC(mixC(top, palette.deep, 0.62 * flank), palette.tip, flank * step(star, 0.6, 0.78))
@@ -436,9 +451,19 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         coat.groove = mixC(coat.groove, coat.top, 0.7 * cub)
       }
       let top = marked(coat.top, p, n, s.part)
+      if (bold(d.pattern) && s.part !== PART.head) {
+        // Feathers and fur show mostly their tips, so those wear the marks as well.
+        if (coat.edge) coat.edge = mixC(coat.edge, top, 0.75)
+        coat.groove = mixC(coat.groove, dim(top, 0.6), 0.6)
+      }
       // Faces carry the markings at their own size, the same on both sides, and
       // hand over to the pattern of the neck behind the cheeks.
-      if (s.part === PART.head && d.pattern < 2) {
+      if (s.part === PART.head && d.pattern === PANDA) {
+        const [ex, ey, ez] = face.eye
+        const lid = Math.hypot(q[0] - ex, (q[1] - ey) * 1.1, Math.abs(q[2]) - ez) / skull.eye.r
+        const pied = mixC(mixC(coat.top, mixC(palette.tip, [1, 1, 1], 0.15), 0.9), dim(palette.deep, 0.35), 0.95 * (1 - step(lid, 1.9, 2.5)))
+        top = mixC(pied, top, step(q[0], ex + 45, ex + 85))
+      } else if (s.part === PART.head && (d.pattern < 2 || (bold(d.pattern) && d.pattern !== FADE))) {
         const [ex, ey] = face.eye,
           u = 34 * face.k * 100
         const close = marked(coat.top, [(q[0] - ex) / u, (ey - q[1]) / u, Math.abs(q[2]) / u], n, s.part)
@@ -693,7 +718,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     // Scutes harden from the second level on.
     if (belly && cub < 1) bands(belly, flip)
     if (body.spine) dorsal(body.spine, flip)
-    if (dressed) tailTip(torso, field, kit, flip > 0 ? end : { ...end, p: flipZ(end.p), tip: flipZ(end.tip), dir: flipZ(end.dir) })
+    if (dressed) tailTip(torso, field, d.pattern === FADE ? { ...kit, trim: faded } : kit, flip > 0 ? end : { ...end, p: flipZ(end.p), tip: flipZ(end.tip), dir: flipZ(end.dir) })
   }
   body.ornaments(torso, field, skull)
   if (d.body < 10 && body.spine) flourish(torso, field, kit, body.spine.path)

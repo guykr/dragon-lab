@@ -44,7 +44,7 @@ export function mane(out: Hide, f: Field, kit: Kit, g: Growth) {
     // Nothing on the body grows out of a cub's big head.
     if (kit.cub && f.sample(...p).part === PART.head) continue
     if (Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]) > (g.reach ?? Infinity)) continue
-    vane(out, add(p, n, -0.03), dir, add(cross(n, dir), n, (rng() - 0.5) * (g.even ? 0.6 : 1.7)), L, L * width * (preview ? 1.4 : 1), (q, x) => ink(q, x, tone), {
+    vane(out, add(p, n, -0.03), dir, add(cross(n, dir), n, (rng() - 0.5) * (g.even ? 0.6 : 1.7)), L, L * width * (preview ? 1.4 : 1), (q, x) => (kit.worn ? kit.worn(p, ink(q, x, tone)) : ink(q, x, tone)), {
       kind: kind === 'feather' ? 0 : kind === 'leaf' ? 1 : 2,
       seed: Math.floor(rng() * 16),
       rows: preview ? 5 : kind === 'fur' ? 7 : 8,

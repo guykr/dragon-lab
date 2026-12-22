@@ -6,7 +6,7 @@ import type { Motion } from './gestures.ts'
 import { turn } from './shape.ts'
 import type { Materials } from './mesh.ts'
 import { tintInfant } from './coats.ts'
-import { knob, maturity, swatches, type DNA } from './dna.ts'
+import { coats, knob, maturity, swatches, type DNA } from './dna.ts'
 
 const hex = (s: string) => new T.Color('#' + s)
 export function style(d: DNA) {
@@ -54,9 +54,12 @@ export function style(d: DNA) {
     accent.lerp(hex(echo[4]), 0.57)
     dark.lerp(hex(echo[0]), 0.44)
   }
+  // What a coat fades into: a color its element does not wear already.
+  const flare = turn(hex(['ff6f9c', 'c23a9a', 'b27cf4', 'ff7fc4', 'ff7a5c'][d.element]), d.hue)
   tintInfant(d, { dark, skin, light, belly, accent, iris, ink })
+  if (coats.includes(d.mutation as (typeof coats)[number])) flare.lerp(accent, 0.6)
   iris.offsetHSL(knob(d, 'iris') / 360, 0, 0)
-  return { dark, skin, light, belly, accent, iris, ink, gold, white, black }
+  return { dark, skin, light, belly, accent, iris, ink, flare, gold, white, black }
 }
 export type Style = ReturnType<typeof style>
 
