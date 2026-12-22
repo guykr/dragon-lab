@@ -31,6 +31,8 @@ export interface Look {
   tuft: (out: Hide, f: Field, at: V, dir: V, length: number, width: number, opts?: { curl?: V; root?: Rgb; tip?: Rgb; kind?: number }) => void
 }
 export const seat: Head['seat'] = { horn: [586, 502, 15], ear: [582, 508, 30], brow: [556, 494, 0], back: [592, 502, 0], u: 0.98 }
+// The nose of a wolf without pigment.
+export const pink = hex('dca3a3')
 const F = 530 // the muzzle starts ahead of this line
 
 // The wolf's landmarks, bent to the muzzle of a breed, and back again for its colors.
@@ -213,7 +215,8 @@ function build(kit: Kit, breed?: Breed): Head {
     const top = dim(mask(q, n), 0.72 + 0.28 * step(open, 0.35, 0.9))
     return { top, groove: mixC(dim(P.deep, 0.7), top, 0.7 + 0.3 * nap(q)), edge: mixC(top, P.tip, 0.2) }
   }
-  const wet = (n: V) => mixC(black, hex('4a4448'), 0.7 * step(n[1], 0.3, 0.95))
+  const [leathery, sheen] = d.mutation === 'Albino' ? [pink, hex('f8dcd8')] : [black, hex('4a4448')]
+  const wet = (n: V) => mixC(leathery, sheen, 0.7 * step(n[1], 0.3, 0.95))
   // Walls that face the middle belong to the mouth.
   const inward = (n: V, q: V) => n[2] * Math.sign(q[2]) < -0.12
   const gum = (q: V) => mixC(hex('6b343a'), hex('351619'), step(q[0], 515, 575))

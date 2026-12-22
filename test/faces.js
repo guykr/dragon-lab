@@ -45,7 +45,7 @@ try {
     const T = await import('/node_modules/three/build/three.module.js')
     const { lighting, contactShadow } = await import('/src/stage.ts')
     const { dragon } = await import('/src/dragon.ts')
-    const { starters, specimens, hatchlings, traits } = await import('/src/dna.ts')
+    const { starters, specimens, hatchlings, traits, coats } = await import('/src/dna.ts')
     const { expression } = await import('/src/eyes.ts')
     const { finishes, dispose } = await import('/src/mesh.ts')
     const { createRefiner, samples } = await import('/src/fidelity.ts')
@@ -79,7 +79,7 @@ try {
         const face = faces[Math.floor(col / levels.length)],
           level = levels[col % levels.length]
         const d = { ...natives[body], ...edit, body, face, generation: level - 1 }
-        if (level < 4) delete d.mutation
+        if (level < 4 && !coats.includes(d.mutation)) delete d.mutation
         const start = performance.now()
         const { root, head, pose, portrait } = dragon(d, materials)
         built += performance.now() - start
@@ -121,7 +121,7 @@ try {
         if (refiner) for (let i = 0; i < samples; i++) refiner.sample(scene, camera, root, key, i)
         else renderer.render(scene, camera)
         ctx.drawImage(renderer.domElement, col * S, row * (S + M) + M, S, S)
-        ctx.fillText(`${traits.body[body]}, ${traits.face[face]}, level ${level}${blink ? ', blink' : ''}`, col * S + 8, row * (S + M) + 18)
+        ctx.fillText(`${coats.includes(d.mutation) ? d.mutation + ' ' : ''}${traits.body[body]}, ${traits.face[face]}, level ${level}${blink ? ', blink' : ''}`, col * S + 8, row * (S + M) + 18)
         scene.remove(root)
         dispose(root)
       }

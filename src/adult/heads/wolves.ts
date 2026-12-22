@@ -4,7 +4,7 @@ import { add, dim, mixC, step, thorn, type Hide, type Rgb } from '../../plating.
 import { circlet } from '../crowns.ts'
 import { hex } from '../tones.ts'
 import { hooked } from './griffin.ts'
-import { seat, wolfish } from './wolf.ts'
+import { pink, seat, wolfish } from './wolf.ts'
 
 // How Wolfkin wear the other faces. Each keeps the marks of its own face on a
 // wolf's skull, which stays an animal all the way through.
@@ -55,7 +55,7 @@ export const gryphwolf = wolfish({
   dress: (kit, look) => {
     const { h, hk, palette: P, youth, preview } = kit
     const { dark, mid, pale, tuft } = look
-    const bill = (out: Hide, lower: boolean) => hooked(out, kit, look.skull!, h(548, 532), (0.95 - 0.2 * kit.youth) * hk, lower)
+    const bill = (out: Hide, lower: boolean) => hooked(out, kit, look.skull!, h(548, 532), (0.95 - 0.2 * kit.youth) * hk, lower, kit.d.mutation === 'Albino' ? pink : undefined)
     const plume = { kind: 0, root: mixC(P.deep, P.skin, 0.5), tip: mixC(mid, pale, 0.55) }
     return {
       ornaments(out: Hide, f: Field) {

@@ -10,16 +10,16 @@ import { PART, type Coating, type Head, type HeadPlan, type Kit } from '../types
 const eye: V = [567.5, 443.5, 24.5]
 
 // The hooked bill. A chick's is gold, short and deep. It lengthens, hooks and turns
-// to bronze with age, but it is always there.
-export function hooked(out: Hide, kit: Kit, face: Field, inner: V, unit: number, lower: boolean) {
+// to bronze with age, but it is always there. A `flesh` color replaces both.
+export function hooked(out: Hide, kit: Kit, face: Field, inner: V, unit: number, lower: boolean, flesh?: Rgb) {
   const { youth, preview, palette: P } = kit
   const gold = hex('eda63a'),
     bronze = mixC(P.horn, hex('b8752c'), 0.72)
-  const horn = mixC(bronze, gold, 0.95 * youth ** 0.7)
+  const horn = flesh ?? mixC(bronze, gold, 0.95 * youth ** 0.7)
   const tone = {
     horn,
     pale: mixC(horn, hex('f6dba0'), 0.5),
-    dark: mixC(dim(horn, 0.35), hex('24140f'), 0.5),
+    dark: flesh ? dim(flesh, 0.45) : mixC(dim(horn, 0.35), hex('24140f'), 0.5),
   }
   // Plant the root behind the skin, wherever this face ends.
   const front = face.cast(inner, [-1, 0, 0])
