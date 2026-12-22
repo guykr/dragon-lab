@@ -423,29 +423,31 @@ function gallery(id: string, list: DNA[], onSelect?: (v: DNA, i: number) => void
         b.append(desc)
       }
     }
-    const render = () => {
+    const render = async () => {
       if (!b.isConnected || (id === 'collection' && !dialog.open)) return
-      if (!cache.has(k)) {
-        if (cache.size > 80) cache.delete(cache.keys().next().value!)
-        cache.set(k, view.thumb(v))
-      }
-      img.src = cache.get(k)!
+      img.src = await picture(v)
+      img.hidden = false
     }
-    if (cache.has(k)) render()
+    // Leave the frame empty until its portrait is ready.
+    img.hidden = !cache.has(k)
+    if (cache.has(k)) img.src = cache.get(k)!
     else queue.push(render)
   })
   if (!list.length) section.textContent = 'Save a dragon in the studio to keep its traits here.'
   pump()
 }
-const queue: (() => void)[] = []
+const queue: (() => Promise<void>)[] = []
 let busy = false
 function pump() {
   if (!busy && queue.length) {
     busy = true
-    requestAnimationFrame(() => {
-      queue.shift()?.()
-      busy = false
-      pump()
+    requestAnimationFrame(async () => {
+      try {
+        await queue.shift()?.()
+      } finally {
+        busy = false
+        pump()
+      }
     })
   }
 }
@@ -479,8 +481,7 @@ el('growth').onclick = () => {
   const rows = stages.map(project)
   el('portraits').replaceChildren()
   dialog.showModal()
-  const urls = view.portraits(rows)
-  rows.forEach((row, i) => {
+  const cards = rows.map((row) => {
     const card = document.createElement('button')
     card.onclick = () => {
       ages.value = String(level(row))
@@ -489,13 +490,20 @@ el('growth').onclick = () => {
     }
     card.classList.toggle('actual', level(row) === now)
     const img = new Image()
-    img.src = urls[i]
+    img.style.visibility = 'hidden'
     img.alt = traits.body[d.body] + ' at level ' + level(row)
     const caption = document.createElement('span')
     caption.textContent = 'Level ' + level(row) + ' · ' + (stageNames[level(row) - 1] ?? 'Adult')
     card.append(img, caption)
     el('portraits').append(card)
+    return img
   })
+  void view.portraits(rows).then((urls) =>
+    cards.forEach((img, i) => {
+      img.src = urls[i]
+      img.style.visibility = ''
+    }),
+  )
 }
 const comparisons = comparison(el('comparison'), view.study, (v, age, face) => {
   dialog.close()
@@ -639,7 +647,7 @@ el('save').onclick = () => {
 }
 el('reset').onclick = () => choose(original)
 el('fit').onclick = () => view.portrait(false)
-el('download').onclick = () => view.exportPNG(name(d) + '-' + d.seed)
+el('download').onclick = () => void view.exportPNG(name(d) + '-' + d.seed)
 el('portrait').onclick = () => view.portrait(el('portrait').getAttribute('aria-pressed') !== 'true')
 for (const k of ['rotate', 'silhouette', 'light', 'fidelity'] as const)
   el(k).onclick = () => {
@@ -686,9 +694,14 @@ let family: Cross[] = []
 let picks: Picks = {}
 const previous: DNA[] = []
 const label = (v: DNA) => name(v) + ' · Lv ' + level(v) + (v.mutation ? ' · ' + v.mutation : '')
-const picture = (v: DNA) => {
+async function picture(v: DNA) {
   const k = key(v)
-  if (!cache.has(k)) cache.set(k, view.thumb(v))
+  if (!cache.has(k)) {
+    const url = await view.thumb(v)
+    if (cache.size > 80) cache.delete(cache.keys().next().value!)
+    cache.set(k, url)
+    return url
+  }
   return cache.get(k)!
 }
 function loadInStudio(v: DNA) {
@@ -813,15 +826,21 @@ function clutch(which = 0) {
       side +
       '</b> Parent ' +
       icon('chevron-down') +
-      '</span><img alt="" src="' +
-      picture(v) +
-      '"><strong>' +
+      '</span><img alt="" hidden><strong>' +
       label(v) +
       '</strong><small>' +
       traits.element[v.element] +
       ' · ' +
       traits.body[v.body] +
       '</small>'
+    const img = el('parent' + side).querySelector('img')!
+    const face = cache.get(key(v))
+    const fill = (url: string) => {
+      img.src = url
+      img.hidden = false
+    }
+    if (face) fill(face)
+    else void picture(v).then(fill)
   }
   for (const [i, b] of [...el('catalysts').querySelectorAll('button')].entries())
     b.setAttribute('aria-pressed', String(i === element))

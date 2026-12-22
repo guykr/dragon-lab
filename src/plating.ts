@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Field, Sample } from './field.ts'
 import type { Materials, V } from './mesh.ts'
+import { counted, keep, keepGeometry, next, nextGeometry, replaying, skip } from './tape.ts'
 
 export type Rgb = [number, number, number]
 export type Finish = 'crust' | 'slick' | 'claw' | 'sail' | 'water' | 'light' | 'vane' | 'gem' | 'flame' | 'gauze'
@@ -89,6 +90,7 @@ export class Hide {
     if (!this.batches.has(finish))
       this.batches.set(finish, { pos: [], nor: [], col: [], uv: [], idx: [], bone: [], weight: [] })
     const b = this.batches.get(finish)!
+    if (replaying()) return
     const at = b.pos.length / 3,
       n = pos.length / 3
     const nor = extra.nor ?? smoothNormals(pos, idx)
@@ -108,6 +110,14 @@ export class Hide {
   }
   finish(materials: Materials, skeleton?: T.Skeleton, mirror = false) {
     const group = new T.Group()
+    if (replaying()) {
+      for (let n = next<number>(); n > 0; n--) {
+        const finish = next<Finish>()
+        group.add(this.mesh(finish, nextGeometry(T), materials, skeleton))
+      }
+      return group
+    }
+    keep(this.batches.size)
     for (const [finish, b] of this.batches) {
       const g = new T.BufferGeometry()
       const flip = (list: number[]) => (mirror ? list.map((x, i) => (i % 3 === 2 ? -x : x)) : list)
@@ -118,21 +128,28 @@ export class Hide {
       const idx = mirror ? b.idx.slice() : b.idx
       if (mirror) for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]]
       g.setIndex(idx)
-      let mesh: T.Mesh
       if (skeleton) {
         g.setAttribute('skinIndex', new T.Uint16BufferAttribute(b.bone, 4))
         g.setAttribute('skinWeight', new T.Float32BufferAttribute(b.weight, 4))
-        const skinned = new T.SkinnedMesh(g, materials[finish])
-        skinned.bind(skeleton, new T.Matrix4())
-        skinned.frustumCulled = false
-        mesh = skinned
-      } else mesh = new T.Mesh(g, materials[finish])
-      const airy = finish === 'light' || finish === 'water' || finish === 'flame'
-      mesh.castShadow = !airy && finish !== 'gauze'
-      mesh.receiveShadow = !airy
-      group.add(mesh)
+      }
+      keep(finish)
+      keepGeometry(g)
+      group.add(this.mesh(finish, g, materials, skeleton))
     }
     return group
+  }
+  private mesh(finish: Finish, g: T.BufferGeometry, materials: Materials, skeleton?: T.Skeleton) {
+    let mesh: T.Mesh
+    if (skeleton) {
+      const skinned = new T.SkinnedMesh(g, materials[finish])
+      skinned.bind(skeleton, new T.Matrix4())
+      skinned.frustumCulled = false
+      mesh = skinned
+    } else mesh = new T.Mesh(g, materials[finish])
+    const airy = finish === 'light' || finish === 'water' || finish === 'flame'
+    mesh.castShadow = !airy && finish !== 'gauze'
+    mesh.receiveShadow = !airy
+    return mesh
   }
 }
 
@@ -173,7 +190,8 @@ export interface Coat {
 // Pack scales over the skin, relax them, then cut each one to its Voronoi cell.
 // Neighbors share their borders exactly, so the plates tile like real hide.
 export function plates(out: Hide, finish: Finish, field: Field, skin: number[], coat: Coat) {
-  const { rng } = coat
+  if (replaying()) return skip(coat.rng)
+  const { rng, keep } = counted(coat.rng)
   const order = Uint32Array.from({ length: skin.length / 3 }, (_, i) => i)
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1))
@@ -365,7 +383,7 @@ export function plates(out: Hide, finish: Finish, field: Field, skin: number[], 
     }
     out.put(finish, pos, idx, (k) => col[k], { anchor: c.p })
   }
-  return seeds.length
+  keep()
 }
 
 // One feather, leaf or lock of hair: a cambered strip, broad below the middle

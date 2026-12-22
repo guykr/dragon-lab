@@ -5,14 +5,15 @@ const roster = [...portraitStudies, ...starters.slice(0, 3), ...specimens]
 const levels = [1, 4, 8]
 export function comparison(
   panel: HTMLElement,
-  render: (d: DNA, face: boolean) => Study,
+  render: (d: DNA, face: boolean) => Promise<Study>,
   inspect: (d: DNA, level: number, face: boolean) => void,
 ) {
   const scroller = panel.querySelector<HTMLElement>('.study-scroll')!
   const jump = panel.querySelector('select')!
   const buttons = panel.querySelectorAll('button')
   let face = false,
-    frame = 0
+    frame = 0,
+    busy = false
   const cache = new Map<string, Study>()
   const visible = new Set<HTMLImageElement>()
   const cells = new Map<HTMLImageElement, { dna: DNA; age: number }>()
@@ -39,15 +40,23 @@ export function comparison(
   // One full mesh per frame. Cancel pending work on close or when scrolling
   // past a row. Encoded portraits also serve the silhouette view.
   function schedule() {
-    if (frame || panel.hidden) return
-    frame = requestAnimationFrame(() => {
+    if (frame || busy || panel.hidden) return
+    frame = requestAnimationFrame(async () => {
       frame = 0
       const next = Array.from(visible).find((img) => !img.hasAttribute('src'))
       if (!next) return
       const { dna, age } = cells.get(next)!
-      cache.set(key(next), render({ ...dna, generation: age - 1 }, face))
-      fill(next)
-      if (!face) align(next.closest('section')!)
+      const slot = key(next),
+        close = face
+      busy = true
+      try {
+        cache.set(slot, await render({ ...dna, generation: age - 1 }, close))
+      } finally {
+        busy = false
+      }
+      // The view may have switched between faces and bodies meanwhile.
+      if (slot === key(next)) fill(next)
+      if (!close) align(next.closest('section')!)
       schedule()
     })
   }

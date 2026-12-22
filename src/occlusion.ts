@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { keep, next, replaying } from './tape.ts'
 
 // Bake a soft, local approximation of ambient occlusion in the rest pose.
 // A capped density volume keeps the result independent of strand count.
@@ -24,6 +25,10 @@ export function shadeCreases(root: T.Group) {
     box.union(g.boundingBox.clone().applyMatrix4(o.matrixWorld))
   })
   if (!meshes.length) return
+  if (replaying()) {
+    for (const m of meshes) m.geometry.setAttribute('color', new T.BufferAttribute(next<Float32Array>(), 3))
+    return
+  }
   const extent = box.getSize(new T.Vector3())
   const scale = Math.min(19 / root.scale.x, 102 / Math.max(extent.x, extent.y, extent.z))
   const offset = box.min.clone().multiplyScalar(-scale).addScalar(8)
@@ -98,5 +103,6 @@ export function shadeCreases(root: T.Group) {
         color.getZ(i) * (1 - 0.98 * amount),
       )
     }
+    keep(color.array)
   }
 }

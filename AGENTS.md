@@ -23,6 +23,7 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 | Sculpted adults, level 2 and up | `adult.ts` (assembly, rig, pose), `adult/bodies/`, `adult/heads/`, `adult/crowns.ts`, `wings.ts`, `tails.ts`, `mane.ts`, then `field.ts`, `plating.ts`, `scales.ts` | `adult.test.js`, `adult-breeds.test.js`, `adult-motion.test.js`, `turnaround.js` |
 | Faces, beaks, fur, scales | `face.ts`, `hatchling.ts`, `hide.ts`, `groom.ts`, then `adult/beak.ts`, `adult/gaze.ts` and `adult/youth.ts` from level 2 | `beaks.test.js`, `eyes.test.js`, `dragon.test.js`, `hatchlings.js`, `expression.js` |
 | Tracking, expressions, breathing, effects | `stage.ts` → `dragon.ts` pose → `eyes.ts`, plus `elements.ts`, `sparks.ts` | `dragon.test.js`, `expression.js`, live `#portrait` |
+| Background building, share links, collection backup | `builder.ts`, `worker.ts`, `tape.ts`, `share.ts` | `tape.test.js`, `share.test.js` |
 | Materials, lighting, cameras, PNG, comparison | `mesh.ts`, `occlusion.ts`, `stage.ts`, `fidelity.ts`, `comparison.ts` | `fidelity.test.js`, `fidelity.js`, `growth-gallery.js` |
 
 ## Preserve these behaviors
@@ -34,6 +35,7 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 - Body and face can be inherited independently. Check crossed traits and special jaws. The head faces local −X. Apply gaze to a fresh resting pose each frame. `pose(0)` without input must produce a repeatable still. Keep seeded brow bias and pigmentation stable through animation.
 - Every adult uses the sculpted model, whatever it inherited. Hatchlings use the modular one. Bodies, heads, crowns, wings and tails combine freely, so place body parts with `at` and head parts with `h`, and check any change on a crossed face and with twin tails. Every slider, marking, element and echo must keep changing the result.
 - High fidelity must stay visibly richer than the live view at every age. A new finish needs a still version in `stillFinishes` (`fidelity.ts`), which leaves the live look alone.
+- The page replays each dragon from a worker's tape (`tape.ts`), so building must be deterministic from DNA. A step skipped during replay has to restore everything later steps read, including random draws. `test/tape.test.js` compares both routes.
 - Keep the live renderer responsive. The `preview` argument to `dragon()` selects cheaper geometry for thumbnails, unrelated to level previews. Keep full-detail meshes for the main view. Dispose replaced geometry and reuse shared materials. Consult the scoped mesh and triangle assertions in `test/dragon.test.js` and `test/adults.js` before raising budgets.
 - Preserve the offline single-file build. Keep generated `dist/`, `previews/`, local dependencies and test reports out of commits. The supplied images in `docs/references/` are design inputs only.
 

@@ -1,3 +1,4 @@
+import { replaying } from './tape.ts'
 import type { V } from './mesh.ts'
 
 // A creature is a list of tapered capsules, blended in order into one distance
@@ -231,6 +232,8 @@ export class Field {
     box?: [V, V],
   ): { pos: number[]; idx: number[] } {
     this.prepare(cell, box)
+    // Only skin and plates read the mesh, and a tape already holds both.
+    if (replaying()) return { pos: [], idx: [] }
     const B = 8,
       N = B + 1
     const { origin, size, dims } = this

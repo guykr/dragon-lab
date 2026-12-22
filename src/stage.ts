@@ -4,6 +4,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { dragon } from './dragon.ts'
 import { random, maturity, type DNA } from './dna.ts'
 import { Part, dispose, finishes, type V } from './mesh.ts'
+import { builder } from './builder.ts'
+import { replay } from './tape.ts'
 
 export function lighting(scene: T.Scene) {
   scene.add(new T.HemisphereLight(0xfff8ee, 0xe6c5a3, 0.674))
@@ -374,12 +376,34 @@ export function studio(
   }
   resize()
   new ResizeObserver(resize).observe(host)
+  // The dragon on screen stays until its successor is ready. Only the latest
+  // request counts, and a new framing it asked for carries over.
+  const sculptor = builder()
+  let request = 0,
+    waiting: Promise<void> | undefined,
+    refit = false
   function show(d: DNA, reset = true) {
+    const id = ++request,
+      dna = { ...d }
+    refit ||= reset
+    sculptor.clear()
+    invalidate()
+    host.setAttribute('aria-busy', 'true')
+    waiting = sculptor.build(dna).then((tape) => {
+      if (id !== request) return waiting
+      waiting = undefined
+      host.setAttribute('aria-busy', 'false')
+      const fresh = refit
+      refit = false
+      present(dna, replay(tape, () => dragon(dna, mat)), fresh)
+    })
+  }
+  function present(d: DNA, next: ReturnType<typeof dragon>, reset: boolean) {
     if (current) {
       dispose(current.root)
       dispose(base)
     }
-    current = dragon(d, mat)
+    current = next
     base = dais(mat, current.c)
     base.scale.setScalar(1 + 0.176 * maturity(d))
     contact.update(current.root)
@@ -394,7 +418,10 @@ export function studio(
     }
   }
   function render(dt = 0) {
-    if (!current) return
+    if (!current) {
+      if (quality) progress(0, samples)
+      return
+    }
     current.sparkles.visible = !mono
     for (const spark of [...current.accents, ...current.glows]) spark.visible = !mono
     contact.mesh.visible = floor.visible = day && !mono
@@ -422,20 +449,22 @@ export function studio(
     if (!quality && !motion.matches) t += dt
     const moving = controls.update(dt)
     if (moving || dirty || (!quality && !motion.matches)) render(dt)
-    else if (quality && completed < samples && now >= settleAt) {
+    else if (quality && !waiting && completed < samples && now >= settleAt) {
       refiner ??= createRefiner(renderer, mat)
       refiner.sample(stage, cam, current.root, key, completed)
       progress(++completed, samples)
     }
   })
   // Draw thumbnails with the same lighting. One offscreen context serves the entire gallery.
+  const assistant = builder()
   const small = new T.WebGLRenderer({ alpha: true, antialias: true })
   const scene = new T.Scene(),
     lens = cam.clone()
   lighting(scene)
   small.setSize(320, 232)
-  function thumb(d: DNA) {
-    const model = dragon(d, mat, true)
+  async function thumb(d: DNA) {
+    const tape = await assistant.build(d, true)
+    const model = replay(tape, () => dragon(d, mat, true))
     scene.add(model.root)
     frame(lens, model.root, 320 / 232, false)
     small.render(scene, lens)
@@ -445,8 +474,9 @@ export function studio(
   }
   const studyShadow = contactShadow()
   // Reuse one context and keep only the encoded image between cells.
-  function study(d: DNA, face: boolean) {
-    const { root, head } = dragon(d, mat)
+  async function study(d: DNA, face: boolean) {
+    const tape = await assistant.build(d)
+    const { root, head } = replay(tape, () => dragon(d, mat))
     // Use the same three-quarter angle at each age of a given lineage.
     root.rotation.y = d.body === 10 ? 0.334 : d.body === 11 ? 0.211 : d.body === 12 ? 0.014 : 0.15
     const aspect = 800 / 616
@@ -484,9 +514,10 @@ export function studio(
   }
   // Fit the union once so all growth portraits use the very same lens
   // and floor line, including long tails and unusual wing spans.
-  function portraits(rows: DNA[]) {
+  async function portraits(rows: DNA[]) {
+    const tapes = await Promise.all(rows.map((row) => assistant.build(row, true)))
     const family = new T.Group()
-    const roots = rows.map((row) => dragon(row, mat, true).root)
+    const roots = rows.map((row, i) => replay(tapes[i], () => dragon(row, mat, true)).root)
     family.add(...roots)
     frame(lens, family, 1, false)
     small.setSize(512, 512)
@@ -536,7 +567,8 @@ export function studio(
       }
       render()
     },
-    exportPNG(name: string) {
+    async exportPNG(name: string) {
+      await waiting
       if (!quality) render()
       else if (completed < samples || dirty) return
       const link = document.createElement('a')
