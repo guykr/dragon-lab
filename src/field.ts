@@ -264,17 +264,19 @@ export class Field {
     let best = 1e3,
       part = 0
     const ds: number[] = []
+    // Masses that another shape has fully replaced have no say.
+    const m = this.morph,
+      gone = m && m.share(x, y, z) > 0.9 ? m : undefined
     for (let i = 0; i < list.length; i++) {
       const o = list[i] * STRIDE
-      const d = D[o + 16] < 0 ? 1e3 : this.prim(o, x, y, z)
+      const d = D[o + 16] < 0 || (gone && list[i] >= gone.from && list[i] < gone.to) ? 1e3 : this.prim(o, x, y, z)
       ds.push(d)
       if (d < best) {
         best = d
         part = D[o + 16]
       }
     }
-    const m = this.morph,
-      own = m ? this.other(m, x, y, z) : 1e3
+    const own = m ? this.other(m, x, y, z) : 1e3
     if (own < best) {
       best = own
       part = m!.part
@@ -328,6 +330,8 @@ export class Field {
     const grid = new Float64Array(N * N * N)
     const half = size / 2,
       R = half * Math.sqrt(3)
+    // Averaged shapes may change faster than the distance does.
+    const steep = this.morph ? 2 : 1.25
     const id = (i: number, j: number, k: number) => i + nx * (j + ny * k)
     for (let bk = 0; bk < dims[2]; bk++)
       for (let bj = 0; bj < dims[1]; bj++)
@@ -337,7 +341,7 @@ export class Field {
           const x0 = origin[0] + bi * size,
             y0 = origin[1] + bj * size,
             z0 = origin[2] + bk * size
-          if (Math.abs(this.fold(list, x0 + half, y0 + half, z0 + half)) > R * 1.25) continue
+          if (Math.abs(this.fold(list, x0 + half, y0 + half, z0 + half)) > R * steep) continue
           for (let k = 0, q = 0; k < N; k++)
             for (let j = 0; j < N; j++)
               for (let i = 0; i < N; i++, q++)
@@ -452,6 +456,11 @@ export class Field {
     this.blocks.clear()
     const R = (size / 2) * Math.sqrt(3)
     const ds = new Float64Array(this.count)
+    // A mass matters as far out as its neighbors blend, not only itself. Under a cub's
+    // round skull that leaves pinholes where one block sees a mass and the next does not.
+    // The grown skull it is averaged with also counts away from its own surface.
+    let around = 0
+    if (m) for (let n = 0; n < this.count; n++) around = Math.max(around, this.data[n * STRIDE + 8] + 0.12)
     for (let k = 0; k < this.dims[2]; k++)
       for (let j = 0; j < this.dims[1]; j++)
         for (let i = 0; i < this.dims[0]; i++) {
@@ -463,11 +472,13 @@ export class Field {
             ds[n] = this.prim(n * STRIDE, x, y, z)
             if (this.data[n * STRIDE + 16] >= 0 && ds[n] < best) best = ds[n]
           }
-          if ((m ? Math.min(best, this.other(m, x, y, z)) : best) > R * 1.5 + 0.06) continue
+          const other = m ? this.other(m, x, y, z) : 1e3
+          if (Math.min(best, other) > R * 1.5 + 0.06) continue
+          const widest = other < 0.5 ? around : 0
           const list: number[] = []
           for (let n = 0; n < this.count; n++) {
             const cut = this.data[n * STRIDE + 16] < 0
-            const reach = this.data[n * STRIDE + 8] + 2 * R + 0.02
+            const reach = Math.max(widest, this.data[n * STRIDE + 8]) + 2 * R + 0.02
             if (ds[n] < (cut ? reach : best + reach)) list.push(n)
           }
           this.blocks.set(i + this.dims[0] * (j + this.dims[1] * k), Uint16Array.from(list))

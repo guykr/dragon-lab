@@ -23,8 +23,8 @@ export function hooked(out: Hide, kit: Kit, face: Field, inner: V, unit: number,
   }
   // Plant the root behind the skin, wherever this face ends.
   // A chick's is a small one.
-  const front = face.cast(mixV(inner, kit.face(-0.3, -0.24), kit.cub), [-1, 0, 0])
-  const g = unit * (0.86 + 0.1 * youth) * (1 - kit.cub) + 0.0105 * kit.hs * kit.cub,
+  const front = face.cast(mixV(inner, kit.face(-0.3, -0.2), kit.cub), [-1, 0, 0])
+  const g = unit * (0.86 + 0.1 * youth) * (1 - kit.cub) + 0.0125 * kit.hs * kit.cub,
     long = (1 - 0.22 * youth) * (1 + 0.8 * (knob(kit.d, 'muzzle') / 100 - 1))
   const place = (x: number, y: number, z: number): V => [
     front[0] + (x + 7) * g * (x < 0 ? long : 1),
@@ -207,7 +207,8 @@ function build(kit: Kit): Head {
     }
   }
   function jawOrnaments(out: Hide, f: Field) {
-    for (const s of [1, -1])
+    // The beard of a chick is its down.
+    for (const s of kit.cub ? [] : [1, -1])
       for (let i = 0; i < 8; i++) {
         const t = i / 7
         const o = f.settle(h(566 + 52 * t, 494 - 12 * t, (11 + 17 * t) * s)),

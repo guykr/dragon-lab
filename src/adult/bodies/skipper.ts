@@ -17,7 +17,13 @@ function build(kit: Kit): Body {
   // A hatchling holds its short tail up behind it.
   const drawn: [number, number, number][] = [[785, 724, 0], [850, 775, 0], [918, 834, 6], [968, 876, 38], [985, 893, 92], [905, 899, 146], [824, 905, 178], [764, 911, 192]]
   const held: [number, number, number][] = [[785, 730, 0], [845, 782, 0], [905, 812, 4], [955, 808, 10], [995, 780, 16], [1024, 742, 20], [1044, 706, 22], [1058, 676, 22]]
-  const swing = (points: V[], up = 0) => points.map((p, i) => mixV(p, [held[i][0], held[i][1] + up, held[i][2]], cub) as [number, number, number])
+  // On the way down it trails straight behind, since halfway between the two it
+  // would fold against the thigh.
+  const trailing: V[] = [[785, 727, 0], [850, 779, 0], [918, 824, 4], [976, 850, 10], [1030, 862, 16], [1078, 862, 22], [1116, 852, 27], [1144, 838, 30]]
+  const raised = Math.max(0, 2 * cub - 1),
+    behind = Math.min(1, 2.2 * cub)
+  const swing = (points: V[], up = 0) =>
+    points.map((p, i) => mixV(mixV(p, add(trailing[i], [0, up, 0]), behind), add(held[i], [0, up, 0]), raised) as [number, number, number])
   const line = swing(drawn)
   function field(f: Field) {
     const neck = { part: PART.neck, blend: 0.14, scale: 0.08 }

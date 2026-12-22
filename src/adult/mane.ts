@@ -39,10 +39,13 @@ export function mane(out: Hide, f: Field, kit: Kit, g: Growth) {
     const p = f.cast(o, ray(a)),
       n = f.normal(...p)
     const tone = rng()
-    const L = g.length(t) * (0.85 + 0.3 * rng()) * (young + (1 - young) * kit.age) * (preview && kind === 'fur' ? 1.1 : 1)
+    // On a cub's belly and elbows long locks would sweep the ground.
+    const part = kit.cub ? f.sample(...p).part : -1
+    const hang = kit.cub ? 1 - 0.6 * kit.cub * Math.max(step(-n[1], 0.35, 0.9), part === PART.limb ? step(o[1] - p[1], 0.2, 0.45) : 0) : 1
+    const L = hang * g.length(t) * (0.85 + 0.3 * rng()) * (young + (1 - young) * kit.age) * (preview && kind === 'fur' ? 1.1 : 1)
     const dir = unit(add(add(flow, n, lift), cross(n, flow), (rng() - 0.5) * 0.3))
-    // Nothing on the body grows out of a cub's big head.
-    if (kit.cub && f.sample(...p).part === PART.head) continue
+    // Nothing on the body grows out of a cub's big head or its feet.
+    if (part === PART.head || part === PART.paw) continue
     if (Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]) > (g.reach ?? Infinity)) continue
     vane(out, add(p, n, -0.03), dir, add(cross(n, dir), n, (rng() - 0.5) * (g.even ? 0.6 : 1.7)), L, L * width * (preview ? 1.4 : 1), (q, x) => (kit.worn ? kit.worn(p, ink(q, x, tone)) : ink(q, x, tone)), {
       kind: kind === 'feather' ? 0 : kind === 'leaf' ? 1 : 2,

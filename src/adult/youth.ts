@@ -222,12 +222,12 @@ export function nursery(own: Palette & { eye: Rgb }, c: Style, plan: Plan, youth
     own[key] = mixC(own[key], color, youth ** 0.8)
 }
 
-// Scales come through in patches, first along the back and the legs.
+// Scales come through in patches, first along the back and the legs. A hatchling has none.
 export function unscaled(p: V, n: V, youth: number) {
   if (!youth) return false
   const patch =
     0.5 +
     0.24 * Math.sin(p[0] * 7.1 + 2.3 * Math.sin(p[1] * 4.3)) * Math.cos(p[1] * 6.3 + 1.7 * Math.sin(p[2] * 5.1)) +
     0.16 * Math.sin(p[2] * 9.7 + p[0] * 5.9)
-  return patch + 0.22 * n[1] < step(youth, 0.1, 1) * 1.08
+  return patch + 0.22 * n[1] < step(youth, 0.1, 1) * 1.08 + 0.1 * step(youth, 0.9, 1)
 }

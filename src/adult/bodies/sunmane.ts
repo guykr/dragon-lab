@@ -113,6 +113,7 @@ export const sunmane: Plan = {
   span: 95,
   horns: 74,
   soft: true,
+  cub: { ruff: 1 },
   tones: {
     1: { skin: 'b0692a', deep: '5a2a12', warm: 'd6974a', belly: 'e9cb94', shade: '8a5a30', tip: 'f6c463', web: 'c4501a', bone: '7a3c1a', claw: '3f2f26', eye: 'ffb21f' },
   },
