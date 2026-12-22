@@ -6,11 +6,12 @@ const levels = [1, 4, 8]
 export function comparison(
   panel: HTMLElement,
   render: (d: DNA, face: boolean) => Promise<Study>,
+  picture: (d: DNA) => Promise<string>,
   inspect: (d: DNA, level: number, face: boolean) => void,
 ) {
   const scroller = panel.querySelector<HTMLElement>('.study-scroll')!
-  const jump = panel.querySelector('select')!
-  const buttons = panel.querySelectorAll('button')
+  const jump = panel.querySelector<HTMLElement>('.study-jump')!
+  const buttons = panel.querySelectorAll<HTMLButtonElement>('.study-tools button')
   let face = false,
     frame = 0,
     busy = false
@@ -88,10 +89,16 @@ export function comparison(
         }
       }),
   )
-  const rows = roster.map((dna, i) => {
+  roster.forEach((dna, i) => {
     const label = traits.body[dna.body]
-    jump.add(new Option(label, String(i)))
-    const row = document.createElement('section')
+    const row = document.createElement('section'),
+      go = document.createElement('button'),
+      small = new Image()
+    small.alt = ''
+    go.dataset.value = String(i)
+    go.append(small, label)
+    go.onclick = () => row.scrollIntoView({ block: 'start' })
+    jump.append(go)
     const title = document.createElement('h3')
     title.textContent = label
     const element = document.createElement('span')
@@ -109,18 +116,23 @@ export function comparison(
       cells.set(img, { dna, age })
     })
     scroller.append(row)
-    return row
   })
-  jump.onchange = () => {
-    if (jump.value === '') return
-    rows[Number(jump.value)].scrollIntoView({ block: 'start' })
-    jump.value = ''
+  // Pictures for the row of types, drawn the first time it opens.
+  let drawn = false
+  async function sketch() {
+    if (drawn) return
+    drawn = true
+    for (const [i, img] of jump.querySelectorAll('img').entries()) {
+      if (panel.hidden) return void (drawn = false)
+      if (!img.src) img.src = await picture(roster[i])
+    }
   }
   return {
     open() {
       panel.hidden = false
       scroller.scrollTop = 0
       cells.forEach((_, img) => observer.observe(img))
+      void sketch()
     },
     close() {
       panel.hidden = true

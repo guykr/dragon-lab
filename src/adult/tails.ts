@@ -32,6 +32,7 @@ export function tailField(f: Field, kit: Kit, { tip, dir, r }: TailEnd) {
 
 export function tailTip(out: Hide, f: Field, kit: Kit, end: TailEnd) {
   const { d, age, rng, preview } = kit
+  if (d.tail === 7) return
   const P = kit.trim
   const element = d.echo ?? d.element
   const { p, dir, r } = end

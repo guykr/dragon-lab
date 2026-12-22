@@ -214,6 +214,8 @@ export function contactShadow() {
   return { mesh, update }
 }
 export type Focus = 'body' | 'face'
+// The part of a dragon that a preview shows.
+export type Detail = 'whole' | 'head' | 'tail'
 export type Shot = { pose: PoseName; scene: Scene; shape: Shape }
 export function studio(
   host: HTMLElement,
@@ -362,21 +364,22 @@ export function studio(
     focus: Focus | undefined,
     fitting = false
   function locate() {
-    const { head, portrait, age } = current,
-      inner = crop(),
-      aspect = inner.w / inner.h
+    const inner = crop()
+    // The camera covers the whole viewer, and its subject fits the frame.
+    tight = (spot(current, inner.w / inner.h, visage) * host.clientHeight) / inner.h
+  }
+  // Point `at` the face, and return half the height that frames it.
+  function spot({ head, portrait, age }: ReturnType<typeof dragon>, aspect: number, at: T.Vector3) {
     head.updateWorldMatrix(true, false)
-    visage
+    at
       .set(...(portrait?.at ?? ([-0.28, 0.012 + 0.507 * age, 0] as const)))
       .applyMatrix4(head.matrixWorld)
     const scale = head.getWorldScale(new T.Vector3())
     // Account for a high vault and horns even when the cheeks are narrow.
     const extent = Math.max(scale.z, scale.y * (1 + 0.12 * age))
-    tight = portrait
+    return portrait
       ? portrait.half * scale.y * Math.max(1, 1.02 / aspect)
       : Math.max((1.35 + 0.65 * age) * extent, ((1.55 + 0.43 * age) * scale.x) / aspect)
-    // The camera covers the whole viewer, and its subject fits the frame.
-    tight *= host.clientHeight / inner.h
   }
   const shift = new T.Vector3()
   function follow() {
@@ -715,6 +718,32 @@ export function studio(
     dispose(model.root)
     return url
   }
+  // A close look at one part, for choosing it.
+  async function peek(d: DNA, detail: Detail) {
+    const tape = await assistant.build(d, true)
+    const model = replay(tape, () => dragon(d, mat, true)),
+      aspect = 320 / 232
+    scene.add(model.root)
+    frame(lens, model.root, aspect, false)
+    lens.zoom = 1.12
+    if (detail !== 'whole') {
+      const at = new T.Vector3(),
+        whole = lens.top
+      let half = 0.5 * whole
+      if (detail === 'head') half = Math.min(whole, 1.3 * spot(model, aspect, at))
+      else model.torso.localToWorld(at.set(...model.tip))
+      // Leave room above for horns, and for plumes that rise from the tip.
+      if (detail === 'head') at.y += 0.16 * half
+      else at.y += 0.12 * half
+      lens.position.copy(direction).multiplyScalar(18).add(at)
+      lens.zoom = whole / half
+    }
+    lens.updateProjectionMatrix()
+    small.render(scene, lens)
+    const url = small.domElement.toDataURL('image/webp', 0.9)
+    dispose(model.root)
+    return url
+  }
   // One picture per pose of the same dragon, handed over as each is drawn.
   // The reader answers false once it has lost interest.
   async function stances(d: DNA, names: PoseName[], ready: (name: PoseName, url: string) => boolean) {
@@ -872,6 +901,7 @@ export function studio(
     hatch,
     celebrate,
     thumb,
+    peek,
     eggThumb,
     stances,
     photograph,

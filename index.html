@@ -140,7 +140,7 @@
       </div>
       <aside id="studio-controls">
         <div class="bar">
-          <h2><i data-lucide="sliders-horizontal"></i>Traits</h2>
+          <h2><i data-lucide="sliders-horizontal"></i>Make your dragon</h2>
           <button id="reset" aria-label="Reset traits" title="Reset traits">
             <i data-lucide="rotate-ccw"></i>
           </button>
@@ -149,11 +149,11 @@
           <button id="growth-gallery" title="Compare levels 1, 4 and 8">
             <i data-lucide="layout-grid"></i>Growth gallery
           </button>
-          <button id="atlas"><i data-lucide="layout-grid"></i>Dragon atlas</button>
+          <button id="atlas"><i data-lucide="book-open"></i>Dragon atlas</button>
         </div>
         <div id="fields"></div>
         <div class="studio-actions">
-          <button id="generate" title="Generate a random dragon"><i data-lucide="dices"></i>Generate</button>
+          <button id="generate" title="Generate a random dragon"><i data-lucide="dices"></i>Surprise me</button>
           <button id="breed" title="Choose a mate and start a bloodline with this dragon">
             <i data-lucide="egg"></i>Breed
           </button>
@@ -236,18 +236,15 @@
           ><button id="show-book" aria-pressed="false">Discoveries <span id="progress"></span></button>
         </div>
         <div class="sift">
-          <input id="search" type="search" placeholder="Name or body" aria-label="Search by name or body" />
+          <input id="search" type="search" placeholder="Name or type" aria-label="Search by name or type" />
           <div id="sift-element" role="group" aria-label="Filter by element"></div>
           <button id="sift-rare" aria-pressed="false">✦ Rare</button>
-          <label
-            >Sort<span
-              ><select id="sort">
-                <option value="new">Newest</option>
-                <option value="level">Level</option>
-                <option value="name">Name</option>
-                <option value="body">Body</option></select
-              ><i data-lucide="chevron-down"></i></span
-          ></label>
+          <div id="sort" role="group" aria-label="Sort by">
+            <button data-value="new" aria-pressed="true"><i data-lucide="clock"></i>Newest</button
+            ><button data-value="level" aria-pressed="false"><i data-lucide="trending-up"></i>Level</button
+            ><button data-value="name" aria-pressed="false"><i data-lucide="arrow-down-a-z"></i>Name</button
+            ><button data-value="body" aria-pressed="false"><i data-lucide="paw-print"></i>Type</button>
+          </div>
         </div>
       </div>
       <div id="mates" hidden>
@@ -255,7 +252,7 @@
         <div class="mates-bar">
           <div class="tabs" role="group" aria-label="Choose from"></div>
           <div class="sift">
-            <input id="mate-search" type="search" placeholder="Name or body" aria-label="Search saved dragons" />
+            <input id="mate-search" type="search" placeholder="Name or type" aria-label="Search saved dragons" />
             <div id="mate-element" class="chips" role="group"></div>
             <button id="surprise" title="Any base breed in any element" aria-label="Surprise me"><i data-lucide="dices"></i><span>Surprise me</span></button>
           </div>
@@ -278,7 +275,6 @@
       </section>
       <section id="comparison" hidden>
         <div class="study-tools">
-          <select aria-label="Jump to body type"><option value="">Jump to type</option></select>
           <div role="group" aria-label="Gallery view">
             <button aria-pressed="true">Full body</button>
             <button aria-pressed="false">Faces</button>
@@ -286,6 +282,7 @@
             <button aria-pressed="false">Shared scale</button>
           </div>
         </div>
+        <div class="study-jump" role="group" aria-label="Jump to a type"></div>
         <div class="study-levels">
           <div>Level 1 <span>Hatchling</span></div>
           <div>Level 4 <span>Adolescent</span></div>

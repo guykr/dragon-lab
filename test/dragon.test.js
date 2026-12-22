@@ -34,7 +34,11 @@ test('seeded generation is stable and covers every trait family', () => {
   assert.deepEqual(generate(0), generate(0))
   assert.deepEqual(generate(162666), rows[126])
   for (const k of Object.keys(traits))
-    assert.equal(new Set(rows.map((d) => d[k])).size, offered(k).length)
+    // A bare crown or tail is only ever chosen.
+    assert.equal(
+      new Set(rows.map((d) => d[k])).size,
+      offered(k).length - Number(k === 'crown' || k === 'tail'),
+    )
   assert.ok(!valid({ ...rows[0], face: 4 }))
 })
 test('starter and extreme forms stay finite and within the stage budget', () => {

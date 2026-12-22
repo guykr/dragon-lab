@@ -17,10 +17,10 @@ export const traits = {
   ],
   element: ['Bloom', 'Ember', 'Frost', 'Storm', 'Tide'],
   face: ['Classic', 'Griffin', 'Lynx', 'Eastern'],
-  crown: ['Antlers', 'Ram', 'Diadem', 'Axolotl', 'Scimitar', 'Bunny'],
+  crown: ['Antlers', 'Ram', 'Diadem', 'Axolotl', 'Scimitar', 'Bunny', 'None'],
   wings: ['Feather', 'Bat', 'Moth', 'Koi', 'Leaf', 'None', 'Lacewing'],
-  tail: ['Plume', 'Flame', 'Fluke', 'Crystal', 'Thorns', 'Ribbon', 'Hammer'],
-  pattern: ['Dapple', 'Tiger', 'Constellation', 'Pearl'],
+  tail: ['Plume', 'Flame', 'Fluke', 'Crystal', 'Thorns', 'Ribbon', 'Hammer', 'None'],
+  pattern: ['Spots', 'Stripes', 'Stars', 'Plain'],
 } as const
 // Shapes that looked too much like a neighbor. Saved dragons keep them, but they
 // are no longer offered or rolled.
@@ -33,13 +33,13 @@ export const offered = (k: keyof typeof traits) =>
   traits[k].map((_, i) => i).filter((i) => !retired[k]?.includes(i))
 // Optional proportions. A dragon without one has the value it rests at.
 export const knobs = {
-  muzzle: { title: 'Muzzle length', min: 60, max: 140, rest: 100 },
+  muzzle: { title: 'Nose length', min: 60, max: 140, rest: 100 },
   eyes: { title: 'Eye size', min: 60, max: 140, rest: 100 },
   iris: { title: 'Eye color', min: -180, max: 180, rest: 0 },
   skull: { title: 'Head size', min: 60, max: 140, rest: 100 },
   arms: { title: 'Arm length', min: 60, max: 140, rest: 100 },
   legs: { title: 'Leg length', min: 60, max: 140, rest: 100 },
-  sweep: { title: 'Wing rotation', min: -45, max: 45, rest: 0 },
+  sweep: { title: 'Wing tilt', min: -45, max: 45, rest: 0 },
 } as const
 export type Knob = keyof typeof knobs
 export const knob = (d: DNA, k: Knob): number => d[k] ?? knobs[k].rest
@@ -94,9 +94,10 @@ export function generate(seed: number): DNA {
     seed,
     body,
     element: pick(5),
+    // Going without a crown or a tail tip is a choice, so neither is rolled.
     crown: pick(6),
     wings: roll('wings', body === 1 ? 5 : undefined),
-    tail: roll('tail'),
+    tail: roll('tail', 7),
     pattern: roll('pattern'),
     span: 80 + pick(46),
     horns: 74 + pick(60),

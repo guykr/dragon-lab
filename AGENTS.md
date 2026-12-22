@@ -17,7 +17,8 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 | Area | Start in `src/` | Focused checks in `test/` |
 | --- | --- | --- |
 | Trait IDs, seeds, levels, inheritance, mutations | `dna.ts`, `breeding.ts` | `breeding.test.js`, `combine.js`, `evolution.js` |
-| Studio, saved DNA, level projections, Combine | `main.ts` (`choose`, `project`, `update`, `attend`, `clutch`), `style.css`, root `index.html` | `browse.js`, `maturity.js` |
+| Studio, saved DNA, level projections, Combine | `main.ts` (`choose`, `project`, `update`, `clutch`), `style.css`, root `index.html` | `browse.js`, `maturity.js` |
+| Part tabs, picture options, sliders | `main.ts` (`parts`, `openPart`, `attend`, `options`, `stock`), `stage.ts` (`peek`), `style.css` | `controls.js`, `bare.test.js` |
 | Hatchling body plans, paws, wings | `anatomy.ts`, `sculpt.ts`, `limbs.ts`, `species.ts`, `breeds.ts`, `dragon.ts` | `dragon.test.js`, `breeds.test.js`, `growth-gallery.js` |
 | Build, mass, muzzle, limb and other proportion knobs | `knobs` in `dna.ts`, `shape.ts`, `adult/youth.ts` | `shape.test.js`, `growth.test.js` |
 | Sculpted adults, level 2 and up | `adult.ts` (assembly, rig, pose), `adult/bodies/`, `adult/heads/`, `adult/crowns.ts`, `adult/wings.ts`, `adult/tails.ts`, `adult/mane.ts`, then `field.ts`, `plating.ts`, `scales.ts` | `adult.test.js`, `adult-breeds.test.js`, `adult-motion.test.js`, `turnaround.js` |
@@ -38,7 +39,9 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 - Names, parents and discoveries live beside the collection in `dragon-lab:1:notes` and `dragon-lab:1:found`, keyed by the dragon's DNA. The current pair and the lucky clutches live in `dragon-lab:1:line`. Never add any of these to the DNA. Losing them must leave every dragon intact.
 - A lucky clutch only skips to a later `round` of the same pair. It must not change what `combine` rolls.
 - Actual level is generation + 1. A merge advances the higher parent by one level. Shape mutations unlock at level 4, coats are possible at any level and roll from a stream of their own. Skeletal maturity peaks at 8, scale can keep growing. The level slider previews a copy. Save and PNG use the displayed dragon with its level, breeding uses actual DNA.
-- The camera reports a body or face framing and the panel follows it. Keep both panels the same height beside the viewer, because resizing the canvas refits the camera.
+- Controls are for children too: use pictures or icons with a plain word, never a `<select>`, and keep targets large. Option pictures show the dragon itself, drawn only for the open tab and after the main view.
+- `None` for crown and tail is chosen or inherited but never rolled by `generate`, so existing seeds keep their dragons. A bare tail loses its ornament, not the tail.
+- The camera reports a body or face framing and the open tab follows it. Keep every panel the same height beside the viewer, because resizing the canvas refits the camera.
 - Body and face can be inherited independently. Check crossed traits and special jaws. The head faces local −X. Apply gaze to a fresh resting pose each frame. `pose(0)` without input must produce a repeatable still. Keep seeded brow bias and pigmentation stable through animation.
 - Every adult uses the sculpted model, whatever it inherited. Hatchlings use the modular one. Bodies, heads, crowns, wings and tails combine freely, so place body parts with `at` and head parts with `h`, and check any change on a crossed face and with twin tails. Every slider, marking, element and echo must keep changing the result.
 - A body can wear a face its own way through `heads` in its plan. Wolfkin turns the Lynx face into a wolf (`heads/wolf.ts`) and the other three into wolves that keep that face's marks (`heads/wolves.ts`). Every other body keeps the plain faces, with the dragon head in `heads/lynx.ts`.

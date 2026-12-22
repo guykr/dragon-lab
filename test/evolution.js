@@ -34,7 +34,7 @@ try {
   for (let i = 0; i < 10; i++) {
     if (i) await click('#atlas')
     await page.locator('#collection button').nth(i).click()
-    assert.equal(await page.locator('#body').inputValue(), String(i < 3 ? i + 10 : i))
+    assert.equal(await page.locator('#body').getAttribute('data-value'), String(i < 3 ? i + 10 : i))
     assert.equal(await page.locator('#level').innerText(), 'Level 1')
     await capture('species-' + i, '#viewer')
     if (i === 0) {

@@ -34,7 +34,7 @@ try {
   await portraits('#lineup', 6)
   await click('#saved')
   await portraits('#collection', 2)
-  await page.selectOption('#sort', 'level')
+  await page.click('#sort [data-value=level]')
   assert.match(await page.locator('#collection button').first().innerText(), /Old Smoke · Lv 4/)
   await page.fill('#search', 'smoke')
   assert.equal(await page.locator('#collection button').count(), 1)

@@ -771,5 +771,5 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     at: [(middle[0] - seat.x) / hs, (middle[1] - seat.y) / hs, 0] as V,
     half: (half * hk) / hs,
   }
-  return { root, head, age, pose, c, torso: flesh, wings, portrait, glows: glows.map((g) => g.points) }
+  return { root, head, age, pose, c, torso: flesh, tip: end.tip, wings, portrait, glows: glows.map((g) => g.points) }
 }
