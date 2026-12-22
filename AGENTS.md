@@ -32,7 +32,7 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 | Skin patterns | `markings.ts` (Patches to Panda, shared by every age), painted by `marked` in `adult.ts`, on manes through `worn` in `adult/mane.ts`. Spots, Stripes, Stars and Plain are painted there too | `markings.test.js` |
 | Rare coats | `coats.ts`, called from `dragon.ts`, `adult/tones.ts` and `adult.ts` (white fur) | `breeding.test.js` |
 | Background building, share links, collection backup | `builder.ts`, `worker.ts`, `tape.ts`, `share.ts` | `tape.test.js`, `share.test.js` |
-| Materials, lighting, cameras, PNG, comparison | `mesh.ts`, `occlusion.ts`, `stage.ts`, `fidelity.ts`, `comparison.ts` | `fidelity.test.js`, `fidelity.js`, `growth-gallery.js` |
+| Materials, lighting, cameras, PNG, comparison | `mesh.ts`, `stage.ts`, `fidelity.ts`, `comparison.ts` | `fidelity.test.js`, `fidelity.js`, `growth-gallery.js` |
 
 ## Preserve these behaviors
 
