@@ -4,6 +4,7 @@ import { lights } from './elements.ts'
 import { growth, knob, maturity, random, type DNA } from './dna.ts'
 import { cursorGaze, expression, type GazeInput } from './eyes.ts'
 import { Field } from './field.ts'
+import { moveBody, moveHead, type Motion } from './gestures.ts'
 import type { Materials, V } from './mesh.ts'
 import { crown } from './adult/crowns.ts'
 import { flourish } from './adult/flourish.ts'
@@ -548,6 +549,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         }
         g.rotation.z -= (knob(d, 'sweep') * Math.PI) / 180
         g.userData.rest = g.rotation.clone()
+        g.userData.size = g.scale.x
         wings.push(g)
       }
   }
@@ -592,9 +594,21 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const emotion = expression(d),
     follow = cursorGaze(head, d)
   const still = body.still
-  function pose(t: number, gaze?: GazeInput) {
+  // Tails lie in any direction, so find the one that lifts each joint's tip.
+  const tailEnd = tailLine.getPoint(1)
+  const rises = tailJoints.map(([x, , z]) => {
+    const dx = tailEnd.x - x,
+      dz = tailEnd.z - z,
+      reach = Math.hypot(dx, dz) || 1
+    return [dx / reach, dz / reach]
+  })
+  // The widest a jaw opens before its corners tear.
+  const gape = 0.42
+  function pose(t: number, gaze?: GazeInput, motion?: Motion) {
     const breath = Math.sin(t * 1.83)
     const mood = emotion(t)
+    // The gaze aims from the resting pose, so a gesture never feeds into it.
+    moveBody(rig)
     materials.flame.userData.clock.value = t
     chest.scale.set(1 + 0.014 * breath, 1 + 0.018 * breath, 1 + 0.026 * breath)
     head.position.copy(seat)
@@ -605,22 +619,35 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       still.pitch + mood.pitch * 0.7 + 0.014 * breath,
     )
     follow(mood, gaze)
+    moveBody(rig, motion)
+    moveHead(head, mood, motion)
     look(mood)
     glows.forEach((g) => g.tick(t))
     jaw.rotation.z = skull.bite * (mood.bite - 0.12) - skull.shut * youth
+    if (motion) jaw.rotation.z += (gape - jaw.rotation.z) * Math.min(1, motion.gape)
     for (const [q, chain] of [tails, twins].entries())
       chain.forEach((b, i) => {
         const lag = i * 0.8 + q * 1.1
         const wave = Math.sin(t * 0.9 - lag) - Math.sin(-lag)
         b.rotation.y = wave * (0.035 + 0.03 * i)
+        b.rotation.x = b.rotation.z = 0
+        if (!motion) return
+        // Twins swing the same way, so they never cross.
+        b.rotation.y += [motion.tail0, motion.tail1, motion.tail2][i] * (q ? 0.85 : 1)
+        const lift = motion.curl * (0.5 + 0.5 * i)
+        b.rotation.x = -rises[i][1] * (q ? -1 : 1) * lift
+        b.rotation.z = rises[i][0] * lift
       })
     if (ring) ring.rotation.x = 0.12 * t
     wings.forEach((g, i) => {
       const s = i % 2 ? 1 : -1,
         late = 0.6 + (i > 1 ? 0.5 : 0)
-      const { x, z } = g.userData.rest as T.Euler
-      g.rotation.x = x - s * 0.022 * breath
+      const { x, y, z } = g.userData.rest as T.Euler
+      const raise = motion ? (i > 1 ? motion.late : motion.wing) : 0
+      g.rotation.x = x - s * (0.022 * breath + raise)
+      g.rotation.y = y + s * (motion?.spread ?? 0)
       g.rotation.z = z + 0.016 * Math.sin(t * 1.83 - late) + 0.016 * Math.sin(late)
+      g.scale.setScalar(g.userData.size * (1 + (motion?.unfurl ?? 0)))
     })
   }
   pose(0)
