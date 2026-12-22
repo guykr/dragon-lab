@@ -78,7 +78,7 @@ function build(kit: Kit): Head {
   }
   const base: Head['base'] = (p, n, s, q) => {
     if (nostril(q) < 3.6) return dim(P.deep, 0.22)
-    if (palate(n, q)) return gullet(q)
+    if (palate(n, q) && (kit.youth < 0.3 || q[0] < 572)) return gullet(q)
   }
   const jawCoat: Coating = {
     size: () => 0,
@@ -115,7 +115,7 @@ function build(kit: Kit): Head {
       const t = i / (n - 1)
       const fang = lower ? i === 1 : i === 1 || i === 3
       const x = (lower ? 519 : 508) + 66 * t
-      const L = (fang ? (lower ? 11 : 13) : 5 + Math.sin(i * 2.4)) * (1 - 0.3 * t) * hk
+      const L = (fang ? (lower ? 11 : 13) : 5 + Math.sin(i * 2.4)) * (1 - 0.3 * t) * hk * (0.2 + 0.8 * age)
       const o = h(x, lip(x) + (lower ? 9 : -4), s * ((lower ? 6 : 7) + 16 * t ** 0.7))
       const dir: V = [lower ? -0.1 : 0.06, lower ? 1 : -1, 0.08 * s]
       thorn(
@@ -209,7 +209,8 @@ function build(kit: Kit): Head {
     jaw,
     hinge: [616, 412],
     bite: 0.18,
-    shut: 0.14,
+    shut: 0.24,
+    cheek: [594, 418, 27, 14],
     eye: { at: eye, r: 7.8, tilt: 0.26, open: [0.46, 0.58], glow: 1.7 },
     paint,
     base,

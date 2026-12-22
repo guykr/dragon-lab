@@ -48,7 +48,9 @@ These bodies have no reference. Each keeps one strong idea that reads in silhoue
 
 - Keep hatchlings endearing. Use rounded cheeks, clear catchlights, natural lid closure and a muzzle that flows into the jaw. Preserve established eye size and facial proportions during surface refinements. Avoid exaggerated scowls.
 - Make adults imposing through stance, head-to-body ratio, chest, limb length, jaw shape and wing carriage. A scaled-up hatchling misses the change in anatomy. Check intermediate stages, especially the jaw transition beginning at level 3.
-- Keep inherited Griffin beaks smooth and scale-free on both mandibles through adulthood. Check the hooked tip and nostrils in profile. Inspect moving lips, eyes and the skull-to-muzzle join under side lighting.
+- Keep inherited Griffin beaks smooth and scale-free on both mandibles through adulthood. The bill has to read at every level, starting at 2. Check the hooked tip and nostrils in profile. Inspect moving lips, eyes and the skull-to-muzzle join under side lighting.
+- Seat large young eyes in the face. The lens is a shallow dome, flush with brow and cheek, and never breaks the outline of the head as a ball. Cubs keep their mouths nearly closed, with teeth growing in later.
+- Furry and feathered hatchlings keep their coat on the face at level 2 and lose it from the muzzle backward.
 - Grade short facial fur into longer locks, follow the cheek and mane flow, and overlap feather vanes naturally. Skin, feathers, fur and thin membranes should respond differently to light. Keep the silhouette legible under dramatic elemental effects.
 - Let the eyes lead small glances and let the neck catch up on longer ones. Classic is quick and curious, Griffin restrained, Lynx more inclined to tilt, Eastern slower. Age tempers the motion. Preserve blinks, planted paws and breathing. Check that effects stay attached as the body moves.
 

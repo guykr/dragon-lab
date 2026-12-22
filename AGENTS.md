@@ -21,7 +21,7 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 | Hatchling body plans, paws, wings | `anatomy.ts`, `sculpt.ts`, `limbs.ts`, `species.ts`, `dragon.ts` | `dragon.test.js`, `growth-gallery.js` |
 | Build, mass, muzzle, limb and other proportion knobs | `knobs` in `dna.ts`, `shape.ts`, `adult/youth.ts` | `shape.test.js`, `growth.test.js` |
 | Sculpted adults, level 2 and up | `adult.ts` (assembly, rig, pose), `adult/bodies/`, `adult/heads/`, `adult/crowns.ts`, `wings.ts`, `tails.ts`, `mane.ts`, then `field.ts`, `plating.ts`, `scales.ts` | `adult.test.js`, `adult-breeds.test.js`, `adult-motion.test.js`, `turnaround.js` |
-| Faces, beaks, fur, scales | `face.ts`, `hatchling.ts`, `hide.ts`, `groom.ts` | `dragon.test.js`, `hatchlings.js`, `expression.js` |
+| Faces, beaks, fur, scales | `face.ts`, `hatchling.ts`, `hide.ts`, `groom.ts`, then `adult/beak.ts`, `adult/gaze.ts` and `adult/youth.ts` from level 2 | `beaks.test.js`, `eyes.test.js`, `dragon.test.js`, `hatchlings.js`, `expression.js` |
 | Tracking, expressions, breathing, effects | `stage.ts` → `dragon.ts` pose → `eyes.ts`, plus `elements.ts`, `sparks.ts` | `dragon.test.js`, `expression.js`, live `#portrait` |
 | Materials, lighting, cameras, PNG, comparison | `mesh.ts`, `occlusion.ts`, `stage.ts`, `fidelity.ts`, `comparison.ts` | `fidelity.test.js`, `fidelity.js`, `growth-gallery.js` |
 

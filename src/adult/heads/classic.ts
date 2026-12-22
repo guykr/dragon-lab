@@ -84,7 +84,7 @@ function build(kit: Kit): Head {
   }
   const base: Head['base'] = (p, n, s, q) => {
     if (nostril(q) < 4.2) return dim(P.deep, 0.25)
-    if (palate(n, q)) return dim(inside, 0.5)
+    if (palate(n, q) && (kit.youth < 0.3 || q[0] < 590)) return dim(inside, 0.5)
   }
   const mouthSide = (n: V, q: V) =>
     n[1] > 0.2 && q[1] < lip(q[0]) + 14 && Math.abs(q[2]) < 38 - 0.36 * (620 - q[0])
@@ -230,7 +230,7 @@ function build(kit: Kit): Head {
       const t = i / (n - 1)
       const x = 530 + 72 * t,
         z = 4 + 27 * t ** 0.95
-      const L = (i === 1 || i === 4 ? 7.6 : 5 + 0.8 * Math.sin(i * 2.4)) * hk * (lower ? 0.8 : 1)
+      const L = (i === 1 || i === 4 ? 7.6 : 5 + 0.8 * Math.sin(i * 2.4)) * hk * (lower ? 0.8 : 1) * (0.12 + 0.88 * age ** 0.8)
       const o = h(x, lip(x) + (lower ? 3.5 : -2.5), s * (z + (lower ? 0.6 : 1.6)))
       const dir: V = [0.08, lower ? 1 : -1, 0.05 * s]
       thorn(out, [add(o, unit(dir), -1.5 * hk), add(o, dir, L * 0.5), add(o, dir, L)], [1.8 * hk, 1.4 * hk, 0], ivory, {
@@ -271,7 +271,8 @@ function build(kit: Kit): Head {
     jaw,
     hinge: [640, 374],
     bite: 0.15,
-    shut: 0,
+    shut: 0.05,
+    cheek: [612, 383, 29, 15],
     eye: { at: eye, r: 8.8, tilt: 0.3, open: [0.36, 0.56], glow: 1.5 },
     paint,
     base,

@@ -1,11 +1,12 @@
 import type { Field, Joint } from '../field.ts'
 import type { V } from '../mesh.ts'
-import { mixC, step, type Rgb } from '../plating.ts'
+import { add, mixC, step, type Rgb } from '../plating.ts'
+import { gazeAxis } from './gaze.ts'
 import type { Style } from '../dragon.ts'
 import { rgb } from './tones.ts'
 import { knob, type DNA } from '../dna.ts'
 import { physique, stance } from '../shape.ts'
-import { PART, type HeadPlan, type Kit, type Palette, type Plan } from './types.ts'
+import { PART, type Head, type HeadPlan, type Kit, type Palette, type Plan } from './types.ts'
 
 // Level two still has to read as the hatchling that was there a level ago.
 // Everything childlike fades out with `youth`: one at hatching, zero for a
@@ -60,10 +61,10 @@ export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
   const [nx, ny] = face.nape,
     [ex, ey, ez] = face.eye
   const lift = 0.1 * youth
-  const snout = 1 - 0.4 * youth,
+  const snout = 1 - 0.5 * youth,
     skull = 1 - 0.12 * youth,
-    dome = 1 + 0.3 * youth,
-    broad = 1 + 0.12 * youth
+    dome = 1 + 0.16 * youth,
+    broad = 1 + 0.2 * youth
   // The muzzle stretches ahead of the eyes, before anything else bends it.
   const muzzle = 1 + 1.4 * (knob(d, 'muzzle') / 100 - 1),
     front = ex - 16
@@ -86,7 +87,8 @@ export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
   }
   const hj = (x: number, y: number, z: number, r: number): Joint => [
     ...h(x, y, z),
-    r * hk * (1 + 0.6 * swell(x, y, z)) * (1 + 0.08 * youth),
+    // The muzzle slims as it shortens, or it would end in a bulb.
+    r * hk * (1 + 0.6 * swell(x, y, z)) * (1 + 0.08 * youth) * (1 - 0.26 * youth * step(ex - x, 8, 34)),
   ]
   const unhead = (p: V): V => {
     const px = (p[0] - nape[0]) / hk,
@@ -112,14 +114,14 @@ export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
     const u = k * (1 + 0.6 * youth) * head
     return [nape[0] + (dx < 0 ? dx * skull : dx) * u, nape[1] - dy * u + lift, dz * u]
   }
-  return { at, j, h, hj, hk, nape, unhead, near, stout, eyes: 1 + 0.8 * large }
+  return { at, j, h, hj, hk, nape, unhead, near, stout, eyes: 1 + 0.8 * large + 0.24 * youth }
 }
 
 // Melt the bones of a grown skull into a round forehead and full cheeks. Brows,
 // ridges and folds are thin masses that harden with age.
-export function babyFace(f: Field, kit: Kit, [ex, ey, ez]: V, skull: (f: Field) => void) {
-  const { youth, hj, hk } = kit
-  if (!youth) return skull(f)
+export function babyFace(f: Field, kit: Kit, [ex, ey, ez]: V, skull: Head) {
+  const { youth, h, hj, hk } = kit
+  if (!youth) return skull.skull(f)
   const soft = { part: PART.head, scale: 0.035, flow: [1, -0.2, 0] as V }
   const r = 0.35 + 0.65 * youth
   f.cone(hj(ex + 27, ey - 9, 0, 29 * r), hj(ex + 50, ey - 3, 0, 32 * r), {
@@ -128,7 +130,7 @@ export function babyFace(f: Field, kit: Kit, [ex, ey, ez]: V, skull: (f: Field) 
     squash: [[0, 0, 1], 1.2],
   })
   const first = f.count
-  skull(f)
+  skull.skull(f)
   const eye = hj(ex, ey, ez, 1)
   f.soften(first, (a, b, blend, cut) => {
     const size = Math.max(a[3], b[3]) / hk
@@ -143,6 +145,36 @@ export function babyFace(f: Field, kit: Kit, [ex, ey, ez]: V, skull: (f: Field) 
     const brow = middle[1] > eye[1] && middle[2] > 7 * hk && middle[0] > eye[0] - 45 * hk
     const thin = 1 - step(size, brow ? 18 : 6, brow ? 40 : 13)
     return { fade: (brow ? step(youth, size < 9 ? 0 : 0.15, size < 9 ? 0.32 : 0.8) : 0.8 * youth) * thin, depth: 9 * hk, blend: blend * (1 + 2.2 * youth) }
+  })
+  // Round cheeks swallow the back of the jaw and leave a short, soft smile.
+  if (skull.cheek) {
+    const [x, y, z, w] = skull.cheek,
+      c = 0.3 + 0.7 * youth
+    for (const s of [1, -1])
+      f.cone(hj(x, y, z * s, w * c), hj(x + 28, y - 8, (z + 1) * s, (w + 3) * c), { ...soft, blend: 0.13 })
+    f.cone(hj(x + 6, y + 4, 0, w * c), hj(x + 34, y - 4, 0, w * c), { ...soft, blend: 0.13, squash: [[0, 0, 1], 1.7] })
+  }
+  // Seat each large eye in a low, wide swelling of the face, facing the way the
+  // eye does, so the lids run into brow and cheek instead of ringing a ball.
+  const R = skull.eye.r * hk * kit.eyes,
+    full = step(youth, 0, 0.3)
+  for (const s of [1, -1]) {
+    const n: V = [gazeAxis[0], gazeAxis[1], s * gazeAxis[2]]
+    const wide = 1.72,
+      flat = 0.5
+    // Its surface meets the rim of the lens.
+    const rim = flat * Math.sqrt(wide ** 2 - 1)
+    const o = add(h(ex, ey, s * ez), n, -(rim + 0.1 + 0.5 * (1 - full)) * R)
+    f.ball([...o, wide * R], { ...soft, blend: 0.9 * R, squash: [n, flat] })
+  }
+}
+
+// A cub's chin is narrow and soft, tucked under the upper lip.
+export function babyJaw(f: Field, { youth, hk }: Kit) {
+  if (!youth) return
+  f.soften(0, (a, b, blend, cut) => {
+    const thin = 1 - step(Math.max(a[3], b[3]) / hk, 6, 12)
+    return { fade: cut ? 0 : (0.16 + 0.74 * thin) * youth, depth: 5 * thin * hk, blend: blend * (1 + 1.6 * youth) }
   })
 }
 

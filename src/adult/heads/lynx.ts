@@ -87,11 +87,14 @@ function build(kit: Kit): Head {
     top = mixC(top, P.deep, 0.35 * back)
     const socketGlow = fire ? 1 - step(socket(q), 3, 9) : 0
     top = mixC(top, dim([0.98, 0.2, 0.03], 1 / open), 0.85 * socketGlow * age)
+    // Cubs keep the dark nose leather they hatched with.
+    const nose = step(-q[0], -507, -500) * step(-q[1], -551, -545) * (1 - step(Math.abs(q[2]), 11, 17))
+    top = mixC(top, hex('17120f'), 0.92 * nose * step(kit.youth, 0.2, 0.6))
     return { top, groove: dim(P.deep, 0.6), edge: mixC(top, P.tip, 0.34) }
   }
   const base: Head['base'] = (p, n, s, q) => {
     if (nostril(q) < 3.2) return hex('120605')
-    if (palate(n, q)) return gullet(q)
+    if (palate(n, q) && (kit.youth < 0.3 || q[0] < 536)) return gullet(q)
   }
   const mouthSide = (n: V, q: V) => n[1] - n[0] * 0.3 > 0.25 && Math.abs(q[2]) < 33 - 0.36 * (575 - q[0])
   const jawCoat: Coating = {
@@ -206,11 +209,12 @@ function build(kit: Kit): Head {
     }
   }
   function teeth(out: Hide, s: number, lower: boolean) {
-    const n = 13
+    const n = 13,
+      milk = 0.05 + 0.95 * step(age, 0.1, 0.9)
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1)
       const canine = lower ? i === 1 : i === 1 || i === 4
-      const L = (canine ? (lower ? 10 : 12) : 5 + 1.8 * Math.sin(i * 2.4)) * (1 - 0.35 * t) * hk
+      const L = (canine ? (lower ? 10 : 12) : 5 + 1.8 * Math.sin(i * 2.4)) * (1 - 0.35 * t) * hk * milk
       const o = lower
         ? h(510 + 54 * t, 584 - 31 * t, s * (6 + 24 * t ** 0.7))
         : h(495 + 60 * t, 562 - 14 * t, s * (5 + 24 * t ** 0.75))
@@ -218,7 +222,7 @@ function build(kit: Kit): Head {
       thorn(
         out,
         [add(o, unit(dir), -2.5 * hk), add(o, dir, L * 0.5), add(add(o, dir, L), [1, 0, 0], 0.18 * L)],
-        [(canine ? 2.4 : 1.8) * hk, (canine ? 1.8 : 1.3) * hk, 0],
+        [(canine ? 2.4 : 1.8) * hk * milk, (canine ? 1.8 : 1.3) * hk * milk, 0],
         ivory,
         { steps: 5, sides: 6 },
       )
@@ -265,7 +269,8 @@ function build(kit: Kit): Head {
     jaw,
     hinge: [586, 545],
     bite: 0.2,
-    shut: 0.4,
+    shut: 0.56,
+    cheek: [558, 549, 26, 15],
     eye: { at: eye, r: 6.8, tilt: 0.4, open: [0.5, 0.6], glow: fire ? 2.1 : 1.5, age: fire ? 1.2 : 1 },
     paint,
     base,

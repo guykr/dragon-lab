@@ -2,9 +2,11 @@ import * as T from 'three'
 import { random } from '../dna.ts'
 import type { expression } from '../eyes.ts'
 import type { Materials, V } from '../mesh.ts'
-import { add, cross, dim, unit } from '../plating.ts'
+import { add, cross, dim, mixC, step, unit, type Rgb } from '../plating.ts'
 import type { Head, Kit, Skin } from './types.ts'
 
+// The way each eye faces, mirrored on the far side.
+export const gazeAxis: V = unit([-0.729, 0.03, 0.684])
 export const eyeSpace = new T.Vector3(-0.63, 0.07, 0.67)
 
 // Glossy eyes under lids that can blink and narrow. The lens shares its shader
@@ -17,6 +19,8 @@ export function gazers(
   finish: Skin,
   seat: T.Vector3,
   hs: number,
+  skin: (p: V) => Rgb,
+  grain: number, // strength of the fine scales on the lids
 ) {
   const center = kit.h(...eye.at)
   const R = (eye.r * kit.hk * kit.eyes) / hs
@@ -25,7 +29,7 @@ export function gazers(
   // Cubs look out of round, wide-open eyes with large pupils.
   const ripe = (eye.age ?? 1) * kit.age,
     tilt = eye.tilt * kit.age,
-    open = eye.open.map((x) => x + (0.98 - x) * kit.youth)
+    open = eye.open.map((x, i) => x + ([0.86, 0.95][i] - x) * kit.youth)
   const cols = 14,
     rows = 12
   const pos: number[] = [],
@@ -33,13 +37,16 @@ export function gazers(
     look: number[] = [],
     col: number[] = [],
     idx: number[] = []
-  const N: V = unit([-0.729, 0.03, 0.684]),
+  const N = gazeAxis,
     H: V = unit([0.684, 0, 0.729]),
     U = cross(H, N).map((x) => -x) as V
   const up: V = U[1] < 0 ? (U.map((x) => -x) as V) : U
+  // A ball half out of its socket looks startled. Big eyes show a shallow dome
+  // and leave the rest of the ball inside the head.
+  const flat = 1 - 0.5 * step(kit.youth, 0, 0.24)
   const surface = (s: number, a: number, b: number, r: number): V => {
     const ca = Math.cos(a)
-    const q = add(add(add([0, 0, 0], H, Math.sin(a) * r), N, ca * Math.cos(b) * r), up, ca * Math.sin(b) * r)
+    const q = add(add(add([0, 0, 0], H, Math.sin(a) * r), N, ca * Math.cos(b) * r * flat), up, ca * Math.sin(b) * r)
     return [O[0] + q[0], O[1] + q[1], s * (O[2] + q[2])]
   }
   for (const s of [-1, 1])
@@ -68,12 +75,19 @@ export function gazers(
   const lids = new T.BufferGeometry()
   const lp = new T.Float32BufferAttribute(new Float32Array(4 * (C + 1) * (B + 1) * 3), 3)
   const lc: number[] = [],
+    lu: number[] = [],
     li: number[] = []
   for (let q = 0; q < 4; q++)
-    for (let i = 0; i <= C; i++)
+    for (let i = 0; i <= C; i++) {
+      // A dark, wet rim opens into the color of the skin it folds out of.
+      const o = surface(q < 2 ? -1 : 1, ((i / C) * 2 - 1) * 1.2, q % 2 ? -1.2 : 1.2, R * 1.2)
+      const around = skin([o[0] * hs + seat.x, o[1] * hs + seat.y, o[2] * hs])
+      const fold = mixC(mixC(kit.palette.warm, around, 0.5), around, kit.youth)
       for (let j = 0; j <= B; j++) {
-        const tone = dim(kit.palette.warm, [0.12, 0.3, 0.55, 0.66, 0.7, 0.7, 0.7][j])
+        const y = kit.youth
+        const tone = dim(fold, [0.12 - 0.07 * y, 0.3 - 0.18 * y, 0.55 - 0.2 * y, 0.68, 0.8, 0.88, 0.9][j])
         lc.push(...tone)
+        lu.push(0.8 * grain * step(j, 1, 4), 0)
         const at = q * (C + 1) * (B + 1) + i * (B + 1) + j
         if (i && j) {
           const flip = q === 0 || q === 3
@@ -81,8 +95,10 @@ export function gazers(
           li.push(...(flip ? quad : [quad[0], quad[2], quad[1], quad[3], quad[5], quad[4]]))
         }
       }
+    }
   lids.setAttribute('position', lp)
   lids.setAttribute('color', new T.Float32BufferAttribute(lc, 3))
+  lids.setAttribute('uv', new T.Float32BufferAttribute(lu, 2))
   lids.setIndex(li)
   const lid = new T.Mesh(lids, materials[finish])
   lid.name = 'Eyelids'

@@ -14,7 +14,7 @@ import { tailField, tailTip, type TailEnd } from './adult/tails.ts'
 import { dye } from './adult/tones.ts'
 import { PART, type Body, type Coating, type Kit } from './adult/types.ts'
 import { wingShape } from './adult/wings.ts'
-import { babyFace, proportions, unscaled } from './adult/youth.ts'
+import { babyFace, babyJaw, proportions, unscaled } from './adult/youth.ts'
 import {
   Hide,
   add,
@@ -156,8 +156,9 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const dressed = !body.bareTail?.includes(d.tail)
   if (dressed) tailField(field, kit, end)
   if (twin) field.mirror(PART.tail)
-  babyFace(field, kit, face.eye, skull.skull)
+  babyFace(field, kit, face.eye, skull)
   skull.jaw(jawField)
+  babyJaw(jawField, kit)
   const bind = (p: V, part = field.sample(...p).part): number[] => {
     if (part === PART.head) return [2, 0, 0, 0, 1, 0, 0, 0]
     if (part === PART.tail) {
@@ -223,7 +224,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       const plated = (downy || !unscaled(p, n, youth)) && coat.size(p, n, s, q) > 0
       // Ridges thinner than this probe are worn pale.
       const worn = clamp((f.at(...add(p, n, -0.075)) + 0.075) / 0.05)
-      const tone = bare ?? (plated ? groove : mixC(top, palette.tip, (s.part === PART.head ? 0.42 : 0.12) * worn))
+      const tone = bare ?? (plated ? groove : mixC(top, palette.tip, (s.part === PART.head ? 0.42 - 0.32 * youth : 0.12) * worn))
       col.push(dim(tone, bare && Math.max(...bare) > 1 ? 1 : open))
       uv.push(bare || plated ? 0.1 : 1, clamp((s.scale - 0.035) / 0.03))
     }
@@ -311,6 +312,16 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     }
     return top
   }
+  // Down covers a cub's whole face, short around the nose and long at the back.
+  // It thins from the muzzle backward as the hide or the grown plumage comes in.
+  const fluff = (q: V) => {
+    const [ex, ey, ez] = face.eye
+    const ahead = q[0] - (ex - (body.plate.shape ? 64 : 58) + (body.plate.shape ? 100 : 128) * age)
+    if (ahead < 0) return 0
+    const lid = Math.hypot(q[0] - ex, q[1] - ey, Math.abs(q[2]) - ez) / skull.eye.r
+    if (lid < 1.3) return 0
+    return 0.03 + 0.045 * step(q[0], ex - 20, ex + 38) * step(lid, 1.3, 4)
+  }
   const coat: Coating = {
     base: (p, n, s, q) =>
       (boxed(...p) ? skull.base(p, n, s, q) : undefined) ??
@@ -320,13 +331,26 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         : undefined),
     paint: (p, n, s, q, open) => {
       const coat = s.part === PART.head ? skull.paint(p, n, s, q, open) : body.coat.paint(p, n, s, q, open)
-      const top = marked(coat.top, p, n, s.part)
+      let top = marked(coat.top, p, n, s.part)
+      // Faces carry the markings at their own size, the same on both sides, and
+      // hand over to the pattern of the neck behind the cheeks.
+      if (s.part === PART.head && d.pattern < 2) {
+        const [ex, ey] = face.eye,
+          u = 34 * face.k * 100
+        const close = marked(coat.top, [(q[0] - ex) / u, (ey - q[1]) / u, Math.abs(q[2]) / u], n, s.part)
+        top = mixC(close, top, step(q[0], ex + 45, ex + 85))
+      }
+      if (downy && youth && s.part === PART.head && fluff(q)) {
+        // Down is light to its roots.
+        top = dim(mixC(top, palette.tip, 0.42 * youth), 1 + 0.35 * youth)
+        coat.groove = mixC(coat.groove, top, 0.8 * youth)
+      }
       // A pale bib on cubs without belly shields.
-      const bib = belly || s.part === PART.limb || s.part === PART.paw ? 0 : youth * step(-n[0] * 0.8 - n[1] * 0.6, 0.35, 0.85)
-      return { ...coat, top: bib ? mixC(top, palette.belly, 0.8 * bib) : top }
+      const bib = belly || s.part === PART.limb || s.part === PART.paw ? 0 : youth ** 0.6 * (s.part === PART.head ? step(-n[1], 0.2, 0.8) : step(-n[0] * 0.8 - n[1] * 0.6, 0.12, 0.62))
+      return { ...coat, top: bib ? mixC(top, palette.belly, 0.95 * bib) : top }
     },
     size: (p, n, s, q) => {
-      if (s.part === PART.head) return downy && youth && q[0] > face.eye[0] + 14 + 60 * age ? 0.075 : 0
+      if (s.part === PART.head) return downy && youth ? fluff(q) : 0
       if (belly && s.part !== PART.limb && s.part !== PART.paw && underside(p) < 0.93) return 0
       return body.coat.size(p, n, s, q)
     },
@@ -352,7 +376,8 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       middle = (A - 1) / 2
     const legged = (p: V) => {
       const { part } = field.sample(...p)
-      return part === PART.limb || part === PART.paw
+      // A round cub's face covers the first rows, however wide it is.
+      return part === PART.limb || part === PART.paw || (youth > 0 && part === PART.head)
     }
     const rows = [
       [-0.12, 0.012],
@@ -369,6 +394,8 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         col: Rgb[] = []
       const tint = 0.9 + rng() * 0.18
       if (flip < 0 && !doubled(bellyRow(i / bands).o)) continue
+      const { o, down } = bellyRow((i + 0.5) / bands)
+      if (youth && field.sample(...field.cast(o, down)).part === PART.head) continue
       rows.forEach(([u, lift], r) => {
         const land = (j: number) => {
           const v = (2 * j) / (A - 1) - 1
@@ -528,7 +555,13 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const bite = mouth.finish(materials, skeleton)
   bite.name = 'Bite'
   rig.add(flesh, bite, ...wings)
-  const look = gazers(head, skull.eye, kit, materials, plan.skin ?? 'crust', seat, hs)
+  // The lids are cut from the skin around them.
+  const lidTone = (p: V): Rgb => {
+    const o = field.settle(p),
+      n = field.normal(...o)
+    return coat.paint(o, n, field.sample(...o), kit.unhead(o), 1).top
+  }
+  const look = gazers(head, skull.eye, kit, materials, plan.skin ?? 'crust', seat, hs, lidTone, downy ? age : 1)
   const ring = d.mutation === 'Solar halo' ? halo(kit, skull, materials) : undefined
   if (ring) {
     ring.position.set((ring.position.x - seat.x) / hs, (ring.position.y - seat.y) / hs, 0)
@@ -573,7 +606,9 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   pose(0)
   // Close-up framing, from the horns to the chin, in head units.
   const [px, py, half] = face.portrait
-  const middle = h(px, py)
+  // Cubs have short horns, so their close-up settles on the eyes and mouth.
+  const [ex, ey] = face.eye
+  const middle = h(px + (ex - px) * 0.45 * youth, py + (ey + 8 - py) * youth)
   const portrait = {
     at: [(middle[0] - seat.x) / hs, (middle[1] - seat.y) / hs, 0] as V,
     half: (half * hk) / hs,

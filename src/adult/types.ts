@@ -122,6 +122,7 @@ export interface Head {
   hinge: [number, number]
   bite: number
   shut: number // how far cubs close a jaw sculpted open
+  cheek?: [number, number, number, number] // corner of the mouth, which a cub's round cheek covers
   eye: { at: V; r: number; tilt: number; open: [number, number]; glow: number; age?: number }
   paint: Coating['paint']
   base: NonNullable<Coating['base']>
