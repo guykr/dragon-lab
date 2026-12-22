@@ -128,6 +128,8 @@ main {
 }
 #work {
   display: grid;
+  /* A scrolling row of cards must not widen the viewer. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(500px, 1fr) auto;
   min-width: 0;
 }
@@ -2534,6 +2536,15 @@ dialog.comparing {
   #poses .bar,
   #photo-controls h3 {
     display: none;
+  }
+  /* The picture takes what the poses and controls leave, on any height. */
+  .posing #work {
+    display: contents;
+  }
+  .posing #viewer {
+    position: relative;
+    height: clamp(250px, calc(100svh - 340px), 560px);
+    min-height: 0;
   }
   .posing #status:not(:empty) {
     top: auto;
