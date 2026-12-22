@@ -6,6 +6,7 @@ import { finishes, dispose } from '../src/mesh.ts'
 import { heads, plans } from '../src/adult/index.ts'
 import { lynx } from '../src/adult/heads/lynx.ts'
 import { wolf } from '../src/adult/heads/wolf.ts'
+import { expression } from '../src/eyes.ts'
 import { bodies, grown, meshes, sound } from './adults.js'
 
 test('every body carries every face, crown, wing, tail and mutation', () => {
@@ -90,6 +91,30 @@ test('the Lynx face is a wolf on Wolfkin and a dragon on every other body', () =
     const { root } = dragon({ ...wolfkin, body }, materials, true)
     assert.ok(root.getObjectByName('Jaw') && root.getObjectByName('Bite'))
     sound(root, 160000)
+    dispose(root)
+  }
+})
+
+test('young eyelids meet in a blink and part again', () => {
+  const materials = finishes()
+  for (const [body, face, generation] of [[10, 0, 1], [0, 2, 2], [12, 3, 3], [10, 2, 7]]) {
+    const d = { ...grown(bodies[body], generation), face }
+    const { root, pose } = dragon(d, materials, true)
+    const lids = root.getObjectByName('Eyelids').geometry.attributes.position
+    const mood = expression(d)
+    let shut = 0
+    for (let t = 0; t < 6; t += 0.01) if (mood(t).closed > mood(shut).closed) shut = t
+    // The rims of the upper and lower lid, in the middle of the first eye.
+    const strip = lids.count / 4
+    const columns = generation < 7 ? 45 : 17,
+      middle = ((columns - 1) / 2) * (strip / columns)
+    const gap = () => lids.getY(middle) - lids.getY(strip + middle)
+    pose(0)
+    const open = gap()
+    pose(shut)
+    assert.ok(open > 0.1 && gap() < 0.12 * open, `body ${body} level ${generation + 1} open ${open} shut ${gap()}`)
+    pose(0)
+    assert.equal(gap(), open)
     dispose(root)
   }
 })

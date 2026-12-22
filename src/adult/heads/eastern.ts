@@ -2,6 +2,7 @@ import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
 import { add, cross, dim, mixC, step, thorn, unit, vane, type Hide, type Rgb } from '../../plating.ts'
 import { hex } from '../tones.ts'
+import { milk } from '../youth.ts'
 import { PART, type Coating, type Head, type HeadPlan, type Kit } from '../types.ts'
 
 const eye: V = [570.5, 388, 24.5]
@@ -43,6 +44,8 @@ function build(kit: Kit): Head {
       f.cone(hj(528, 406, z(19), 2), hj(552, 408, z(25), 2.2), { ...face, blend: 0.03, cut: true })
       f.cone(hj(572, 406, z(34), 2.2), hj(596, 402, z(43), 2.6), { ...face, blend: 0.03, cut: true })
     }
+    // A cub's lip is whole below the nose.
+    if (youth) f.cone(hj(514, 409, 0, 13 * youth), hj(548, 412, 0, 15 * youth), { ...face, squash: [[0, 0, 1], 1.3] })
     // Ridges wrinkling the bridge.
     for (const x of [532, 543, 554]) f.cone(hj(x, 390 - (x - 532) * 0.12, -7, 2), hj(x, 390 - (x - 532) * 0.12, 7, 2), { ...face, blend: 0.03 })
     f.cone(hj(503, 440, 0, 13), hj(586, 432, 0, 19), { ...face, blend: 0.014, cut: true, squash: [[0, 0, 1], 1.6] })
@@ -110,12 +113,13 @@ function build(kit: Kit): Head {
     })
   }
   function teeth(out: Hide, s: number, lower: boolean) {
+    if (age < 0.45) return
     const n = 11
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1)
       const fang = lower ? i === 1 : i === 1 || i === 3
       const x = (lower ? 519 : 508) + 66 * t
-      const L = (fang ? (lower ? 11 : 13) : 5 + Math.sin(i * 2.4)) * (1 - 0.3 * t) * hk * (0.2 + 0.8 * age)
+      const L = (fang ? (lower ? 11 : 13) : 5 + Math.sin(i * 2.4)) * (1 - 0.3 * t) * hk * milk(age)
       const o = h(x, lip(x) + (lower ? 9 : -4), s * ((lower ? 6 : 7) + 16 * t ** 0.7))
       const dir: V = [lower ? -0.1 : 0.06, lower ? 1 : -1, 0.08 * s]
       thorn(
@@ -135,9 +139,11 @@ function build(kit: Kit): Head {
       const w0: V = [517, 404, 18]
       const at = (x: number, y: number, z: number) =>
         h(w0[0] + (x - w0[0]) * W, w0[1] + (y - w0[1]) * W, s * (w0[2] + (z - w0[2]) * W))
+      // On a softened face the root has to look for the skin.
+      const root = youth ? add(f.cast(h(520, 404), [0, 0, s]), [0, 0, s], -4 * hk) : undefined
       thorn(
         out,
-        [at(517, 404, 15), at(503, 400, 38), at(522, 412, 62), at(562, 430, 72), at(604, 426, 84), at(640, 404, 98), at(676, 402, 104)],
+        [root ?? at(517, 404, 15), at(503, 400, 38), at(522, 412, 62), at(562, 430, 72), at(604, 426, 84), at(640, 404, 98), at(676, 402, 104)],
         [3.4, 3, 2.5, 2, 1.5, 0.9, 0.15].map((r) => r * hk),
         (t) => mixC(P.warm, mane, t),
         { steps: 40, sides: 6, finish: 'slick', anchor: h(517, 404, 10 * s) },

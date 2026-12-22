@@ -16,7 +16,7 @@ function build(kit: Kit): Head {
 
   // Edge of the upper lip, with half the width of the muzzle along it.
   const seam = (x: number) =>
-    549 + 2.2 * Math.exp(-(((x - 500) / 9) ** 2)) + (5.5 - 7.5 * youth) * step(x, 512, 546)
+    549 + 2.2 * Math.exp(-(((x - 500) / 9) ** 2)) + (5.5 - 13 * youth) * step(x, 512, 546)
   const lipline = [[486, 4.8], [499, 8], [514, 11], [530, 14.5], [546, 18]]
   function skull(f: Field) {
     const face = { part: PART.head, scale: 0.035, blend: 0.05, flow: [1, 0.05, 0] as V }
@@ -152,6 +152,7 @@ function build(kit: Kit): Head {
   // cover them all until the mouth opens.
   const ivory = (t: number): Rgb => mixC(hex('c9b48c'), hex('f4ead2'), step(t, 0, 0.5))
   function teeth(out: Hide, s: number, lower: boolean) {
+    if (age < 0.45) return
     const milk = 0.3 + 0.7 * age
     const row: [x: number, z: number, length: number, r: number][] = lower
       ? [[492.5, 1.6, 3, 1], [493.5, 4, 3.4, 1.1], [497, 6.2, 9, 1.9], [509, 8.6, 3.4, 1.5], [517, 10.4, 4.4, 1.9], [527, 12.6, 5.2, 2.3]]

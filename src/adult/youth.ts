@@ -61,9 +61,9 @@ export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
   const [nx, ny] = face.nape,
     [ex, ey, ez] = face.eye
   const lift = 0.1 * youth
-  const snout = 1 - 0.5 * youth,
+  const snout = 1 - 0.42 * youth,
     skull = 1 - 0.12 * youth,
-    dome = 1 + 0.16 * youth,
+    dome = 1 + 0.09 * youth,
     broad = 1 + 0.2 * youth
   // The muzzle stretches ahead of the eyes, before anything else bends it.
   const muzzle = 1 + 1.4 * (knob(d, 'muzzle') / 100 - 1),
@@ -114,7 +114,7 @@ export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
     const u = k * (1 + 0.6 * youth) * head
     return [nape[0] + (dx < 0 ? dx * skull : dx) * u, nape[1] - dy * u + lift, dz * u]
   }
-  return { at, j, h, hj, hk, nape, unhead, near, stout, eyes: 1 + 0.8 * large + 0.24 * youth }
+  return { at, j, h, hj, hk, nape, unhead, near, stout, eyes: 1 + 0.8 * large + 0.3 * youth }
 }
 
 // Melt the bones of a grown skull into a round forehead and full cheeks. Brows,
@@ -137,8 +137,9 @@ export function babyFace(f: Field, kit: Kit, [ex, ey, ez]: V, skull: Head) {
     const middle = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(a[2] + b[2]) / 2]
     const off = Math.hypot(middle[0] - eye[0], middle[1] - eye[1], middle[2] - eye[2]) / hk
     if (cut) {
-      // Large eyes fill their sockets. A shallower mouth spares the short neck.
-      const fade = (off < 14 ? 0.75 : size > 9 ? 0.5 : 0.6) * youth
+      // Large eyes fill their sockets. The mouth is only a seam under the lip
+      // and hollows out as the jaw learns to open.
+      const fade = off < 14 ? 0.75 * youth : size > 9 ? Math.min(0.96, 1.3 * youth) : 0.6 * youth
       return { fade, depth: 0, blend: blend * (1 + youth) }
     }
     // Ridges are the last to rise, over a brow that already carries them.
@@ -170,13 +171,17 @@ export function babyFace(f: Field, kit: Kit, [ex, ey, ez]: V, skull: Head) {
 }
 
 // A cub's chin is narrow and soft, tucked under the upper lip.
-export function babyJaw(f: Field, { youth, hk }: Kit) {
+export function babyJaw(f: Field, { youth, hk }: Kit, skull: Head) {
   if (!youth) return
+  f.tuck(1 - (skull.fur ? 0.16 : 0.1) * youth, (skull.fur ? 5.5 : 2.4) * youth * hk)
   f.soften(0, (a, b, blend, cut) => {
     const thin = 1 - step(Math.max(a[3], b[3]) / hk, 6, 12)
     return { fade: cut ? 0 : (0.16 + 0.74 * thin) * youth, depth: 5 * thin * hk, blend: blend * (1 + 1.6 * youth) }
   })
 }
+
+// Teeth come through late. Before that a closed mouth hides them.
+export const milk = (age: number) => step(age, 0.3, 1)
 
 // Colors of the hatchling, settling into the lineage's own.
 export function nursery(own: Palette & { eye: Rgb }, c: Style, plan: Plan, youth: number) {
