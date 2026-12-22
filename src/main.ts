@@ -562,6 +562,7 @@ el('save').onclick = () => {
     localStorage.setItem(storage, JSON.stringify(next))
     saved = next
     updateSaved()
+    if (el('save').classList.contains('active')) view.celebrate()
     if (shown !== d)
       notify(
         (el('save').classList.contains('active') ? 'Saved ' : 'Removed ') +
