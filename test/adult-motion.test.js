@@ -103,7 +103,7 @@ test('every slider, marking and inherited echo still changes a sculpted adult', 
       { build: 1 },
       { echo: (study.element + 2) % 5 },
     ]
-    for (const pattern of [0, 1, 2]) edits.push({ pattern })
+    for (const pattern of [0, 1, 2, 4, 5, 6, 7, 8, 9]) edits.push({ pattern })
     const looks = [{}, ...edits].map((edit) => look({ ...grown(study), ...edit }))
     assert.equal(new Set(looks).size, looks.length)
   }
