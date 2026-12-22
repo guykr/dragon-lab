@@ -5,7 +5,7 @@ This repository is the standalone Three.js creature studio. Start here even if t
 ## Start a session
 
 1. Run `git status -sb`, `git worktree list` and `git log -3 --oneline --decorate`. Preserve unrelated changes and previews. Use a dedicated task branch, normally `codex/<task>`, and a separate worktree if another session is active.
-2. Check the intended base. Merge `432e8f5` brings together the adult face work from DragonLab-Atlas, eye and head tracking, and the level slider. The mainline is `main`, formerly `codex/dragon-agent-handoff`. Start new task branches from it. `git merge-base --is-ancestor 432e8f5 HEAD` checks this in a full clone. The older `codex/dragon-lab` and `codex/adult-skin-continuity` branches predate integration. The Atlas directory is a linked worktree, not a dependency.
+2. Start new task branches from `main`. Don't base work on `codex/dragon-lab` or `codex/adult-skin-continuity`: they lack the integrated adult faces, eye and head tracking, and level slider. The DragonLab-Atlas directory is a linked worktree, not a dependency.
 3. Read [README](README.md) for interaction and breeding rules. For visual work open the relevant [art references](docs/art-direction.md) and reproduce the current view before editing.
 4. Use Node 20.19+ on the 20.x line or Node 22.12+ and npm. Run `npm ci` in a fresh checkout, then `npm run dev`. WebGL 2 is required. No backend, credentials or separate asset download is needed.
 5. With codebase-memory-mcp available, use `list_projects` to match this worktree by path, index it if missing, then try `search_graph`, `trace_path` or `get_code_snippet`. Check current files for dynamic callbacks and recent changes.
@@ -20,7 +20,7 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 | Studio, saved DNA, level projections, Combine | `main.ts` (`choose`, `project`, `update`, `attend`, `clutch`), `style.css`, root `index.html` | `browse.js`, `maturity.js` |
 | Hatchling body plans, paws, wings | `anatomy.ts`, `sculpt.ts`, `limbs.ts`, `species.ts`, `breeds.ts`, `dragon.ts` | `dragon.test.js`, `breeds.test.js`, `growth-gallery.js` |
 | Build, mass, muzzle, limb and other proportion knobs | `knobs` in `dna.ts`, `shape.ts`, `adult/youth.ts` | `shape.test.js`, `growth.test.js` |
-| Sculpted adults, level 2 and up | `adult.ts` (assembly, rig, pose), `adult/bodies/`, `adult/heads/`, `adult/crowns.ts`, `wings.ts`, `tails.ts`, `mane.ts`, then `field.ts`, `plating.ts`, `scales.ts` | `adult.test.js`, `adult-breeds.test.js`, `adult-motion.test.js`, `turnaround.js` |
+| Sculpted adults, level 2 and up | `adult.ts` (assembly, rig, pose), `adult/bodies/`, `adult/heads/`, `adult/crowns.ts`, `adult/wings.ts`, `adult/tails.ts`, `adult/mane.ts`, then `field.ts`, `plating.ts`, `scales.ts` | `adult.test.js`, `adult-breeds.test.js`, `adult-motion.test.js`, `turnaround.js` |
 | Faces, beaks, fur, scales | `face.ts`, `hatchling.ts`, `hide.ts`, `groom.ts`, then `adult/beak.ts`, `adult/gaze.ts` and `adult/youth.ts` from level 2 | `beaks.test.js`, `eyes.test.js`, `dragon.test.js`, `hatchlings.js`, `expression.js` |
 | Tracking, expressions, breathing, effects | `stage.ts` → `dragon.ts` pose → `eyes.ts`, plus `gestures.ts` (idle, tap, celebration), `elements.ts`, `sparks.ts` | `dragon.test.js`, `gestures.test.js`, `expression.js`, `life.js`, live `#portrait` |
 | Background building, share links, collection backup | `builder.ts`, `worker.ts`, `tape.ts`, `share.ts` | `tape.test.js`, `share.test.js` |
