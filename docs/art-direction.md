@@ -13,7 +13,7 @@ These are the original user-provided images, in left-to-right order within each 
 | [Level 1 profile](references/hatchlings-side.png) | Brow-to-nose curve, wing roots, posture, belly and tail balance |
 | [Level 1 rear three-quarter](references/hatchlings-rear.png) | Nape, fur flow, folded wings, dorsal fins, layered feathers and tail joins |
 | [Adult concept](references/adults.png) | Mature skulls, weight, wing span, elemental lighting and distinct adult silhouettes |
-| [Adult Ember turnaround](references/adult-ember-turnaround.png) | Level 8 Wolfkin: wedge muzzle, V brow, glowing gullet, cracked shoulder plates, spine blades |
+| [Adult Ember turnaround](references/adult-ember-turnaround.png) | Level 8 Wolfkin: wedge muzzle, V brow, glowing gullet, cracked shoulder plates, spine blades. The fur ruff and brush tail are a chosen departure from this sheet |
 | [Adult Tide turnaround](references/adult-tide-turnaround.png) | Level 8 Skipper: upright stance, closed smirk, cheek frill, belly bands, water at the tail |
 | [Adult Storm turnaround](references/adult-storm-turnaround.png) | Level 8 Gryphon: seated guard, hooked bill, bronze crescents over a feather crest, layered wings, wrapped tail plume |
 
@@ -53,7 +53,9 @@ The same idea holds at hatching. Leviathan is a sea pup with a soft smile, a sma
 - Make adults imposing through stance, head-to-body ratio, chest, limb length, jaw shape and wing carriage. A scaled-up hatchling misses the change in anatomy. Check intermediate stages, especially the jaw transition beginning at level 3.
 - Keep inherited Griffin beaks smooth and scale-free on both mandibles through adulthood. The bill has to read at every level, starting at 2. Check the hooked tip and nostrils in profile. Inspect moving lips, eyes and the skull-to-muzzle join under side lighting.
 - Seat large young eyes in the face. The lens is a shallow dome, flush with brow and cheek, and never breaks the outline of the head as a ball. Cubs keep their mouths nearly closed, with teeth growing in later.
-- Furry and feathered hatchlings keep their coat on the face at level 2 and lose it from the muzzle backward.
+- Let each lineage read as the same animal at every level. Wolfkin keeps a fur ruff, furry cheeks and a brush of a tail over its scales, Sunmane's mane rings the head from level 2, Ironback keeps its golden nose horn and Gryphon its pale breast.
+- Adults keep a dragon's face. Animal traits belong on the body. Furry wolf heads with ears and a soft muzzle were tried on Wolfkin and rejected.
+- Furry and feathered hatchlings keep their coat on the face at level 2 and lose it from the muzzle backward. The bare muzzle keeps the tone of the down, with a small dark nose. Fur shortens into scales instead of stopping at a line.
 - Grade short facial fur into longer locks, follow the cheek and mane flow, and overlap feather vanes naturally. Skin, feathers, fur and thin membranes should respond differently to light. Keep the silhouette legible under dramatic elemental effects.
 - Let the eyes lead small glances and let the neck catch up on longer ones. Classic is quick and curious, Griffin restrained, Lynx more inclined to tilt, Eastern slower. Age tempers the motion. Preserve blinks, planted paws and breathing. Check that effects stay attached as the body moves.
 

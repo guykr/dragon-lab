@@ -27,7 +27,7 @@ const hind: Hindleg = {
   paw: { size: 0.95, reach: 0.82 },
 }
 function build(kit: Kit): Body {
-  const { at, near, j, palette: P } = kit
+  const { at, near, j, palette: P, youth } = kit
   const tail: [number, number, number, number][] = [
     [908, 604, 0, 24],
     [968, 640, 0, 17],
@@ -72,11 +72,12 @@ function build(kit: Kit): Body {
     tail: tail.map(([x, y, z]) => at(x, y, z)),
     tip: 0.13,
     ornaments(out: Hide, f: Field) {
-      const neck: V[] = [near(10, 0), at(632, 512), at(664, 544), at(700, 596)]
+      // A cub's round head hides the neck, so its corona starts on the head itself.
+      const neck: V[] = [near(10 - 30 * youth, -6 * youth), at(632, 512), at(664, 544), at(700, 596)]
       // Three depths of mane, the longest at the front.
       mane(out, f, kit, { path: neck, kind: 'fur', from: 0.5, to: 1, count: 210, spread: 2.9, length: () => 0.95, width: 0.085, lift: 0.45, curl: [0.12, -0.2, 0], up: [0.4, 1, 0], color: lock(0.55) })
-      mane(out, f, kit, { path: neck, kind: 'fur', from: 0.16, to: 0.62, count: 240, spread: 3.1, length: () => 0.98, width: 0.085, lift: 1.05, curl: [0.16, -0.16, 0], up: [0.4, 1, 0], color: lock(0.8) })
-      mane(out, f, kit, { path: neck, kind: 'fur', from: 0.02, to: 0.2, count: 150, spread: 2.75, length: () => 0.72, width: 0.09, lift: 1.9, curl: [0.24, -0.08, 0], up: [0.4, 1, 0], color: lock(1) })
+      mane(out, f, kit, { path: neck, kind: 'fur', from: 0.16, to: 0.62, count: 240, spread: 3.1, length: () => 0.98, width: 0.085 + 0.05 * youth, young: 0.9, lift: 1.05, curl: [0.16, -0.16, 0], up: [0.4, 1, 0], color: lock(0.8) })
+      mane(out, f, kit, { path: neck, kind: 'fur', from: 0.02, to: 0.2, count: 150, spread: 2.75, length: () => 0.72, width: 0.09 + 0.07 * youth, young: 1.25, lift: 1.9, curl: [0.24, -0.08, 0], up: [0.4, 1, 0], color: lock(1) })
       // A thinner crest runs down the spine.
       mane(out, f, kit, {
         path: [at(716, 566), at(790, 566), at(866, 566), at(912, 600)],
