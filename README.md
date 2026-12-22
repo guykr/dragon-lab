@@ -16,7 +16,10 @@ Start a new coding session in this repository with [AGENTS.md](AGENTS.md). The [
 - Choose one of six specimens, open Gallery to compare twelve or roll a new batch. Generate dragon adds an individual to the front of the tray.
 - The controls follow the zoom. Zoomed out they cover the whole body: body, build, wings, tail and pattern, with body mass, arm and leg length, wingspan and wing rotation. Zoomed in on the face they switch to the face and crown, with crown size, muzzle length, eye size, eye color and head size. **Body** and **Face** above the controls move the camera there. Element and hue shift are always available. A slider that cannot change the current body, such as leg length on a serpent, is disabled. On four-legged bodies arm length sets the front legs. Reset traits restores the selected specimen.
 - Leaf wings, Crystal and Ribbon tails and the Constellation pattern looked too much like their neighbors and are no longer offered. Saved dragons that have them still load, breed and show them in the menu.
-- Save keeps the dragon exactly as displayed, including the level chosen on the slider, in this browser's local storage. Click Saved in the header to restore a design. The heart on an already saved creature removes it. Browser profiles, dev server ports and local file origins can have separate collections. **Back up** in the Saved window downloads the whole collection as a file, and **Import** adds the dragons of such a file to the ones already there.
+- Save keeps the dragon exactly as displayed, including the level chosen on the slider, in this browser's local storage. Click Saved in the header to restore a design. The heart on an already saved creature removes it. Browser profiles, dev server ports and local file origins can have separate collections. **Back up** in the Saved window downloads the whole collection as a file, with names, families and discoveries, and **Import** adds the contents of such a file to what is already there.
+- The pencil beside a saved dragon's name renames it. Clear the field to get its own name back. The Saved window searches by name, body, element or mutation, filters by element or rarity, and sorts.
+- The family button beside a bred dragon's name shows its parents and grandparents. Choose an ancestor to follow its line. Dragons bred before families were recorded start their own line.
+- **Discoveries** in the Saved window is a book of 71 pages: every body in every element, and the six rare mutations. Dragons you hatch, generate or save fill it in.
 - The link button in the header copies a link that carries the displayed dragon’s full DNA (`#dragon=…`). Opening it shows the dragon without saving it. A link opens in the copy of Dragon Lab it was made in, so one from a local server or file works only where that address does.
 - Export PNG captures the current WebGL canvas with a transparent background, including the pedestal in studio mode. The seed drives procedural details. Recreating an edited specimen requires its full DNA.
 
@@ -30,11 +33,11 @@ Adult expressions follow the inherited Face trait. Classic tilts its head to inv
 
 ## Combining dragons
 
-In Studio choose a starter, a saved dragon or your own edited design. Open Combine to use it as A. Click either parent portrait to pick a replacement. Choose an elemental to see six offspring, each with the source of its traits labeled A or B. Switch between elementals on the same sibling to keep its seed and proportions fixed. New clutch mixes the family again.
+In Studio choose a starter, a saved dragon or your own edited design. Open Combine to use it as A. Click either parent portrait to pick a replacement. A new clutch arrives as six eggs in the style of their element. The first hatches by itself, tap the others or use Hatch all. Gold flecks mean something rare is inside. The speaker button turns on hatching sounds. Eggs are skipped when the system asks for reduced motion, and the 3D egg is skipped in close-ups, silhouette and high fidelity. Choose an elemental to compare the offspring, each with the source of its traits labeled A or B. Switch between elementals on the same sibling to keep its seed and proportions fixed. New clutch mixes the family again.
 
 The A and B buttons beside each trait assign it to a parent for the whole clutch. The outline marks an assigned trait. Press it again to let the clutch decide. **All A** and **All B** assign every trait at once and **Mix** clears them. An assigned trait brings its own proportions along: the face its muzzle, eyes and head size, the body its arms and legs, the wings their span and rotation, the crown its size, the build its mass and the pattern its hue.
 
-Use as parent A advances one generation. Edit offspring in Studio copies the current preview into the editor. Save keeps the displayed dragon, including its generation and secondary element. Save any parents you want to keep before reloading. The last 30 promoted or edited offspring are available as parents during the session. Saved dragons remember their own traits, not a complete family tree.
+Use as parent A advances one generation. Edit offspring in Studio copies the current preview into the editor. Save keeps the displayed dragon, including its generation and secondary element. Save any parents you want to keep before reloading. The last 30 promoted or edited offspring are available as parents during the session. Families of saved dragons are kept with the collection. On phones the parents, elementals and actions sit in a bar at the bottom, and Traits slides up the inheritance panel.
 
 Left to the clutch, each sibling gets body, build, face, crown, wings, tail and pattern from a balanced combination of parents. Its proportions and hue blend both parents with seeded variation, leaning toward the donor of the part they belong to. The chosen elemental shapes the mane, spine and wing trim. The wing donor passes on its primary element for the tail and accent colors. When that matches the catalyst, the other parent's element is used instead. The tail shape and its element can have different sources.
 
@@ -46,7 +49,9 @@ Drag the level slider or use its arrow keys to inspect stages from level 1 throu
 
 Click Growth beside the level to see the same design at four levels under a fixed camera. Click a portrait to examine that stage in 3D. This comparison holds inherited traits constant. A real merge can change the whole body plan. The percentage reports the overall scale multiplier relative to level 1. Actual height and length depend on the evolving silhouette. The body matures through level 8. After that, growth in scale and ornaments continues. Growth slows as levels increase. Additional crown branches, cheek fans, wing spurs, flight feathers, back scales and tail streamers appear in stages. The preview leaves the dragon unchanged until you save it.
 
-From level 4, each candidate has an 8% chance of a new mutation. When one or both parents have mutations, the child first gets a 35% chance to inherit one. If that roll fails, it rolls for a new mutation distinct from either parent's. A dragon can carry one of Twin tails, Solar halo or Seraph wings. The Rare badge marks affected siblings. Changing the catalyst keeps the mutation fixed, while New clutch gives fresh rolls.
+From level 4, each candidate has an 8% chance of a new mutation. When one or both parents have mutations, the child first gets a 35% chance to inherit one. If that roll fails, it rolls for a new mutation distinct from either parent's. A dragon can carry one of Twin tails, Solar halo or Seraph wings.
+
+A candidate without one of those has a 5% chance of a rare coat at any level: Albino, Midnight or Gilded. Before level 4 a parent's coat passes on with a 35% chance. The Rare badge marks affected siblings. Changing the catalyst keeps the mutation fixed, while New clutch gives fresh rolls.
 
 For a repeatable example, reload the studio, open Combine and keep the first sibling selected. Use as parent A four times to reach level 6. The fourth sibling has Twin tails.
 
@@ -60,7 +65,7 @@ npm run check
 npm run dev
 ```
 
-`npm run check` runs `npm test` and `npm run build` (TypeScript plus Vite). Open [Studio](http://127.0.0.1:5188/) on the default server or open the built `dist/index.html` directly. For a complete offline browser pass run `npm run test:offline`. It rebuilds and runs the six UI suites below against that file, independent of any running server or `LAB_URL`.
+`npm run check` runs `npm test` and `npm run build` (TypeScript plus Vite). Open [Studio](http://127.0.0.1:5188/) on the default server or open the built `dist/index.html` directly. For a complete offline browser pass run `npm run test:offline`. It rebuilds and runs the UI suites below against that file, independent of any running server or `LAB_URL`.
 
 ### Focused browser checks
 
@@ -73,6 +78,8 @@ Run individual scripts from the project root. They default to the Vite server on
 | `node test/evolution.js` | Atlas, growth, mutations and reload |
 | `node test/maturity.js` | Level slider, growth previews, actual breeding levels and adult links |
 | `node test/growth-gallery.js` | All 39 body portraits, four views, selection and mobile layout |
+| `node test/collection.js` | Names, search, sorting, family tree, discoveries and backup |
+| `node test/hatch.js` | Egg hatching with motion on, and Combine on phones |
 | `node test/fidelity.js` | Refinement, interruption, camera controls, Combine and transparent export |
 
 Four additional scripts import TypeScript modules directly and require a running Vite server. All respect `LAB_URL` over HTTP. Run `node test/turnaround.js` with `ember`, `tide` or `storm` to place a sculpted adult beside its concept turnaround in four body and four head views. Run `node test/hatchlings.js` for hatchling turnarounds and close-ups, optionally with `--fidelity`. Run `node test/lineage.js` to follow bodies from hatchling to adult, e.g. with `--bodies=10 --levels=1,3,8 --view=face` and optionally `--fidelity`. Use `node test/expression.js` for adult studies and exact animation frames. Generated captures go to ignored `previews/` and repeated runs replace same-named files.

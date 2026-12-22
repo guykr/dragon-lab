@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { tintGrown } from '../coats.ts'
 import { knob, type DNA } from '../dna.ts'
 import { mixC, type Rgb } from '../plating.ts'
 import { turn } from '../shape.ts'
@@ -105,6 +106,8 @@ export function dye(d: DNA, plan: Plan, age: number, infant: Style) {
     own.tip = mixC(own.tip, other.tip, 0.35)
     own.eye = mixC(own.eye, other.eye, 0.8)
   }
+  tintGrown(d, own)
+  tintGrown(d, trim)
   const iris = knob(d, 'iris')
   const eye = iris ? rgb(new T.Color(...own.eye).offsetHSL(iris / 360, 0, 0)) : own.eye
   return { palette: own as Palette, trim: trim as Palette, eye }

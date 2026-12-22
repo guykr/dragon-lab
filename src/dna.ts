@@ -43,9 +43,16 @@ export const knobs = {
 } as const
 export type Knob = keyof typeof knobs
 export const knob = (d: DNA, k: Knob): number => d[k] ?? knobs[k].rest
-export const mutations = ['Twin tails', 'Solar halo', 'Seraph wings'] as const
+// Rare shapes unlock with age. Rare coats can turn up in any clutch.
+export const shapes = ['Twin tails', 'Solar halo', 'Seraph wings'] as const
+export const coats = ['Albino', 'Midnight', 'Gilded'] as const
+export const mutations = [...shapes, ...coats] as const
+export type Mutation = (typeof mutations)[number]
 export const mutationLevel = 4
 export const mutationChance = 0.08
+export const coatChance = 0.05
+export const unlocked = (m: Mutation | undefined, n: number) =>
+  n >= mutationLevel || (coats as readonly unknown[]).includes(m)
 export const inheritanceChance = 0.35
 export const level = (d: DNA) => (d.generation ?? 0) + 1
 // Skeletal maturity peaks at level 8. Older dragons still gain scale.
@@ -53,7 +60,7 @@ export const maturity = (d: DNA) => Math.min(1, ((level(d) - 1) / 7) ** 0.86)
 // Fast juvenile growth tapers so even old bloodlines stay on the plinth.
 export const growth = (d: DNA) => 1 + 0.85 * (1 - Math.pow(level(d), -0.46))
 export interface DNA extends Partial<Record<Knob, number>> {
-  mutation?: (typeof mutations)[number]
+  mutation?: Mutation
   build: number
   generation?: number
   echo?: number
@@ -106,7 +113,7 @@ export function generate(seed: number): DNA {
 export function valid(d: DNA) {
   return (
     !!d &&
-    (d.mutation === undefined || (level(d) >= mutationLevel && mutations.includes(d.mutation))) &&
+    (d.mutation === undefined || (mutations.includes(d.mutation) && unlocked(d.mutation, level(d)))) &&
     (d.echo === undefined || (Number.isInteger(d.echo) && !!traits.element[d.echo])) &&
     (d.generation === undefined || (Number.isSafeInteger(d.generation) && d.generation >= 0)) &&
     Number.isInteger(d.seed) &&
