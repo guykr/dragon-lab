@@ -51,6 +51,7 @@ export interface Kit {
   bone: (t: number) => Rgb
   spike: ReturnType<typeof spiker>
   wool: (p: V, s: Sample) => number // where a pelt grows, see `coverage`
+  worn?: (root: V, color: Rgb) => Rgb // a lock of hair or feather under a bold skin pattern
 }
 export type Paint = { top: Rgb; groove: Rgb; edge?: Rgb }
 export interface Coating {

@@ -1,15 +1,26 @@
 import { paw as sculptPaw, forelimb } from './limbs.ts'
 import { sockets } from './eyes.ts'
 import { mantis, paddles, paddling, swimmer } from './breeds.ts'
-import { MathUtils } from 'three'
+import { MathUtils, type Color } from 'three'
 import { Sculpt } from './sculpt.ts'
 import { type V, Part, plus, lerp, grad } from './mesh.ts'
 import { mass } from './shape.ts'
 import { type DNA, knob, random } from './dna.ts'
 import type { Style } from './dragon.ts'
-import type { Limb, Mass, Slot } from './legs.ts'
+import { weigher, type Limb, type Mass, type Slot } from './legs.ts'
+import { bold, LEOPARD, marks, PANDA, ZIGZAG, type Marks } from './markings.ts'
 const { sin, cos, abs, max } = Math
 const clamp = (t: number) => MathUtils.clamp(t, 0, 1)
+
+// Lay the marks of a bold pattern over a color that is shaded already.
+function stain(base: Color, m: Marks, c: Style, shade: number) {
+  const on = (tint: Color, much: number) => much && base.lerp(tint.clone().multiplyScalar(shade), much)
+  on(c.dark, m.heart)
+  on(c.flare, 0.9 * m.tint)
+  on(c.belly, 0.93 * m.pale)
+  on(c.ink, 0.9 * m.ink)
+  return base
+}
 
 // The long axis runs from muzzle (-X) to tail (+X). Body, limbs and toes are
 // all sculpted into the same field. Horns, claws and wings remain articulate.
@@ -385,8 +396,10 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
       }
   }
   const frequency = wyrm ? 5.5 : 6.9
-  field.bake(p, (x, y, z, nx, ny, nz) => {
-    if (pup && d.pattern === 3) {
+  // Bold patterns lie over the plain coat.
+  const worn = bold(d.pattern) ? 3 : d.pattern
+  const plain = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => {
+    if (pup && worn === 3) {
       const bib = upright
         ? clamp((0.567 - abs(z)) * 14) * clamp((-x - 0.221) * 6) * clamp((y - 0.31) * 7) +
           clamp((0.54 - y) * 6) * clamp((x - 0.38) * 6) * clamp((0.357 - abs(z)) * 8)
@@ -401,13 +414,13 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
         .lerp(wolf ? light : belly, clamp(bib) * (wolf ? 0.19 : 1))
         .multiplyScalar((0.42 + 0.58 * clamp(y * 2.1)) * (0.971 + 0.137 * ny))
     }
-    if (pup && d.pattern === 3) {
+    if (pup && worn === 3) {
       const bib = upright
         ? clamp((-nx - 0.38) * 4) * clamp((-x - 0.31) * 4) * clamp((0.64 - abs(z)) * 8)
         : clamp((-nx - 0.5) * 4) * clamp((y - 0.48) * 2)
       return grad([skin, light, belly], bib).multiplyScalar(0.87 + 0.15 * ny)
     }
-    if (pup && d.pattern === 3) {
+    if (pup && worn === 3) {
       // The breast narrows from the clavicle toward the hips. Soft folds follow the throat.
       const width = (upright ? 0.523 : 0.65) + 0.088 * sin((y - 0.96) * 2.58)
       const bib =
@@ -433,15 +446,15 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     const base = grad([belly, light, skin, dark], tummy)
     const hatching = clamp(1.04 - ny * 1.26)
     const pale = clamp((0.34 - tummy) * 6)
-    if (d.pattern === 0) {
+    if (worn === 0) {
       const spot = sin(1.19 * wave + 2.32 * ny) * cos(1.6 * wave + 7.9 * y + 2 * nz)
       base.lerp(
         sea ? light : cos(wave) > 0.18 ? accent : belly,
         clamp((spot - 0.56) * 6) * clamp(1.5 - abs(ny) * 1.2),
       )
-    } else if (d.pattern === 1)
+    } else if (worn === 1)
       base.lerp(ink, clamp((stripe + ny * 0.54 - 0.467) * 3.96) * (1 - pale))
-    else if (d.pattern === 2) {
+    else if (worn === 2) {
       base.lerp(ink, 0.69 * (1 - pale))
       base.lerp(light, clamp((sin(wave * 1.7 + 7 * ny) * cos(15 * z + 8 * y) - 0.749) * 4))
     } else base.lerp(light, clamp((cos(wave * 1.5 + abs(ny) * 3.69) - 0.81) * 5) * flank)
@@ -450,6 +463,20 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     base.multiplyScalar(1 - rings * pale * 0.32)
     if (!wyrm && !sea) base.lerp(ink, 0.86 * clamp((0.54 - y) * 2.27) * clamp((1.43 - x) * 3.8))
     return base.multiplyScalar((0.67 + 0.33 * clamp(y * 2.3)) * (1 - 0.098 * hatching))
+  }
+  // Locks of fur and feather blur small marks, so those are larger there.
+  const shaggy = cat || wolf || bird,
+    wide = shaggy && d.pattern >= LEOPARD && d.pattern <= ZIGZAG ? 0.68 : 1
+  const legged = bold(d.pattern) ? weigher(limbs, masses) : undefined
+  const shoulder = limbs.find((l) => l.slot !== 'hind')?.joints[0][0] ?? limbs[0]?.joints[0][0] ?? 0
+  field.bake(p, (x, y, z, nx, ny, nz) => {
+    const base = plain(x, y, z, nx, ny, nz)
+    if (!legged) return base
+    const limb = Math.min(1, legged([x, y, z])?.w.reduce((a, b) => a + b, 0) ?? 0)
+    const m = marks(d.pattern, x * wide, y * wide, z * wide, { limb, band: clamp((0.36 - abs(x - shoulder)) * 9), legs: limbs.length > 0 })
+    // Shaggy coats are dark between the locks, so their rings need a lighter ground.
+    if (shaggy && d.pattern === LEOPARD) m.pale *= 2.6
+    return stain(base, m, c, clamp(0.55 + 0.8 * y) * (0.84 + 0.16 * ny))
   })
   if (pup) {
     // Compress the toe pads onto a shared sole instead of balancing on the toes.
@@ -568,6 +595,16 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
         juvenile * 0.76 * MathUtils.smoothstep(-y, 0.201, 0.556) * MathUtils.smoothstep(-x, 0.13, 0.77),
       )
     if (hasSnout) core.lerp(c.light, clamp((-x - 0.83) * 1.846) * (0.63 - 0.313 * juvenile))
+    if (bold(d.pattern)) {
+      // The same on both sides, over the crown and cheeks and never on the muzzle.
+      // A panda has a pale face with dark patches around the eyes.
+      const eye = (x + 0.673) ** 2 + 0.8 * (abs(z) - 0.61) ** 2 + (y - 0.03) ** 2
+      const panda = d.pattern === PANDA,
+        tight = d.pattern === LEOPARD ? 1.15 : 0.8
+      const m = panda ? { heart: 0, tint: 0, pale: 0.95, ink: 1 - MathUtils.smoothstep(eye, 0.19, 0.28) } : marks(d.pattern, x * tight - 1.4, y * tight, abs(z) * tight, { limb: 0, band: 0, legs: true })
+      const on = panda ? 1 : clamp((y + 0.12) * 4) * clamp((x + 0.95) * 4)
+      stain(core, { heart: m.heart * on, tint: m.tint * on, pale: m.pale * on, ink: m.ink * on }, c, 1)
+    }
     const m = abs(z) - 0.248 + 0.186 * cos(x * 7 + y * 6)
     if (d.pattern === 1 || (d.face === 2 && d.body < 10))
       core.lerp(c.ink, clamp((sin(m * 15 + x * 4) - 0.47) * 2) * clamp(y * 3.22) * 0.82)

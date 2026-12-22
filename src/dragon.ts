@@ -15,7 +15,8 @@ import * as T from 'three'
 import { flipper, muzzle as stretch, raise, turn, youngStance } from './shape.ts'
 import { Part, grad, plus, times, lerp, type V, type Materials, type Tint } from './mesh.ts'
 import { tintInfant } from './coats.ts'
-import { growth, knob, maturity, random, swatches, type DNA } from './dna.ts'
+import { FADE } from './markings.ts'
+import { coats, growth, knob, maturity, random, swatches, type DNA } from './dna.ts'
 
 const { sin, cos, PI } = Math
 const sides = [-1, 1]
@@ -68,11 +69,21 @@ export function style(d: DNA) {
     accent.lerp(hex(echo[4]), 0.57)
     dark.lerp(hex(echo[0]), 0.44)
   }
+  // What a coat fades into: a color its element does not wear already.
+  const flare = turn(hex(['ff6f9c', 'c23a9a', 'b27cf4', 'ff7fc4', 'ff7a5c'][d.element]), d.hue)
   tintInfant(d, { dark, skin, light, belly, accent, iris, ink })
+  if (coats.includes(d.mutation as (typeof coats)[number])) flare.lerp(accent, 0.6)
   iris.offsetHSL(knob(d, 'iris') / 360, 0, 0)
-  return { dark, skin, light, belly, accent, iris, ink, gold, white, black }
+  return { dark, skin, light, belly, accent, iris, ink, flare, gold, white, black }
 }
 export type Style = ReturnType<typeof style>
+const faded = (c: Style, flare: T.Color): Style => ({
+  ...c,
+  dark: mix(c.dark, flare.clone().multiplyScalar(0.45), 0.8),
+  skin: mix(c.skin, flare, 0.8),
+  light: mix(c.light, flare, 0.45),
+  belly: mix(c.belly, flare, 0.25),
+})
 
 function flower(p: Part, o: V, w: number, s: number, c: Style) {
   for (let j = 0; j < 5; j++) {
@@ -799,7 +810,9 @@ export function dragon(d: DNA, materials: Materials, preview = false, up = false
   const secondary = d.echo === undefined ? c : style({ ...d, element: d.echo, hue: 0, echo: undefined })
   // Whatever comes after these is the tip of the tail, by the list it goes on.
   const before = body.counts()
-  if (d.tail < 6) tailTip(body, d, secondary, spine.at(-1)!, plus(spine.at(-1)!, times(spine.at(-2)!, -1)), preview)
+  // A fading coat ends in a tail of the color it melts into.
+  const ending = d.pattern === FADE ? faded(secondary, c.flare) : secondary
+  if (d.tail < 6) tailTip(body, d, ending, spine.at(-1)!, plus(spine.at(-1)!, times(spine.at(-2)!, -1)), preview)
   const emotion = expression(d)
   const { head, emote, lamp, halo } = face(d, c, materials, preview)
   head.position.set(hx, hy, 0)
