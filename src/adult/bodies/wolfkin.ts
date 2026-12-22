@@ -1,6 +1,6 @@
 import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
-import { dim, mixC, step, type Hide, type Rgb } from '../../plating.ts'
+import { dim, mixC, mixV, step, type Hide, type Rgb } from '../../plating.ts'
 import { wolf } from '../heads/wolf.ts'
 import { foxwolf, gryphwolf, guardian } from '../heads/wolves.ts'
 import { mane } from '../mane.ts'
@@ -39,12 +39,16 @@ const pelt: Pelt = {
     s.part === PART.tail ? (x - 885) / 40 : s.part === PART.limb ? Math.min((752 - x) / 50, (640 - y) / 40) : (752 - x) / 60,
 }
 function build(kit: Kit): Body {
-  const { at, near, j, d, age, youth, palette: P, spike, spikes, wool } = kit
+  const { at, near, j, d, age, youth, cub, palette: P, spike, spikes, wool } = kit
   const fire = d.element === 1
   const hot = (heat: number): Rgb => {
     const glow = fire ? ([1, 0.24, 0.035] as Rgb) : P.glow
     return [glow[0] * (1 + heat), glow[1] * (1 + heat), glow[2] * (1 + heat)]
   }
+  // Thick at the root, sweeping aside along the ground. A pup carries it up behind.
+  const lying: [number, number, number][] = [[875, 660, 0], [935, 706, -12], [985, 750, -38], [1030, 777, -76], [1068, 790, -122], [1098, 796, -176]]
+  const held: [number, number, number][] = [[875, 660, 0], [930, 664, 6], [980, 642, 14], [1014, 604, 22], [1030, 560, 28], [1028, 516, 32]]
+  const line = lying.map((p, i) => mixV(p, held[i], cub) as [number, number, number])
   function field(f: Field) {
     const neck = { part: PART.neck, blend: 0.16, scale: 0.092 }
     const trunk = { part: PART.body, scale: 0.055 }
@@ -59,15 +63,7 @@ function build(kit: Kit): Body {
     f.chain([j(588, 526, 0, 31), j(634, 537, 0, 40), j(680, 588, 0, 52)], { ...neck, squash: [[0, 0, 1], 0.94] })
     f.ball(j(655, 640, 0, 42), { ...trunk, blend: 0.2, squash: [[0, 0, 1], 1.15], flow: [0.6, -0.8, 0] })
     f.chain([j(815, 640, 0, 45), j(882, 662, 0, 35)], { ...trunk, part: PART.body, blend: 0.18 })
-    // Tail: thick at the root, sweeping aside along the ground.
-    const tail = [
-      j(875, 660, 0, 35),
-      j(935, 706, -12, 27),
-      j(985, 750, -38, 19),
-      j(1030, 777, -76, 13),
-      j(1068, 790, -122, 8),
-      j(1098, 796, -176, 1.5),
-    ]
+    const tail = line.map((p, i) => j(...p, [35, 27, 19, 13, 8, 1.5][i]))
     tail.slice(1).forEach((p, i) =>
       f.cone(tail[i], p, { part: PART.tail, blend: 0.1, scale: [0.12, 0.115, 0.09, 0.06, 0.05][i] }),
     )
@@ -108,11 +104,11 @@ function build(kit: Kit): Body {
   }
   const dark = mixC(P.deep, P.skin, 0.35),
     pale = mixC(P.warm, P.tip, 0.6)
-  const tail: V[] = [at(860, 655), at(935, 706, -12), at(985, 750, -38), at(1030, 777, -76), at(1068, 790, -122), at(1098, 796, -176)]
+  const tail: V[] = line.map((p, i) => (i ? at(...p) : at(860, 655)))
   function fur(out: Hide, f: Field) {
     // Cubs are a ball of fluff.
-    if (kit.cub)
-      mane(out, f, kit, { path: [at(640, 610), at(720, 625), at(800, 640), at(890, 662)], kind: 'fur', count: 620 * kit.cub, spread: 2.1, young: 1, length: () => 0.46, width: 0.17, lift: 0.42, curl: [0.05, -0.2, 0], color: lock(mixC(P.deep, P.skin, 0.25), mixC(P.skin, pale, 0.35)) })
+    if (cub)
+      mane(out, f, kit, { path: [at(640, 610), at(720, 625), at(800, 640), at(890, 662)], kind: 'fur', count: 620 * cub, spread: 2.1, young: 1, length: () => 0.46, width: 0.17, lift: 0.42, curl: [0.05, -0.2, 0], color: lock(mixC(P.deep, P.skin, 0.25), mixC(P.skin, pale, 0.35)) })
     const ruff = {
       path: [near(12, 2), at(632, 540), at(672, 578), at(716, 616)],
       up: [0.4, 1, 0] as V,
