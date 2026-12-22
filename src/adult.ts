@@ -48,7 +48,7 @@ export { sculpted } from './adult/index.ts'
 // Compose one adult from a body plan, a head and the parts it inherited, then
 // skin, plate and rig it. The shapes themselves live in src/adult/.
 // `infant` holds the colors it hatched with.
-export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Materials, preview: boolean) {
+export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Materials, preview: boolean, afoot = false) {
   const age = maturity(d),
     youth = 1 - age
   const plan = plans[d.body],
@@ -82,6 +82,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     age,
     youth,
     preview,
+    up: afoot,
     rng,
     palette,
     trim,

@@ -2,9 +2,9 @@ import * as T from 'three'
 import { createRefiner, samples } from './fidelity.ts'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { dragon } from './dragon.ts'
-import { pace, walk } from './gait.ts'
+import { pace, rises, walk } from './gait.ts'
 import { blend, performer, stillness, taps, touched, type Motion } from './gestures.ts'
-import { closeOf, hold, type PoseName } from './poses.ts'
+import { closeOf, hold, standsFor, type PoseName } from './poses.ts'
 import { paint, ratio, shapes, type Scene, type Shape } from './backdrop.ts'
 import { auras, bursts } from './sparks.ts'
 import { random, maturity, type DNA } from './dna.ts'
@@ -307,12 +307,34 @@ export function studio(
     phase = 0.79
   const path = trail()
   stage.add(path.group)
-  const gait = () => (going && !shot && !closed() ? walk(shown, phase, T.MathUtils.smoothstep(going, 0, 1)) : undefined)
+  // A dragon that rests sitting walks in a body of its own, built when it is needed.
+  // `folded` lowers that body into a seat, so it gets up and sits down again.
+  const smooth = (x: number) => T.MathUtils.smoothstep(x, 0, 1)
+  // Fitted so that the head stays where the sitting body holds it.
+  const squat = { crouch: 0.31, rear: 0.38, nod: 0.26, hoist: -0.19, reach: 0.22, lean: 0.12 }
+  let raised = false,
+    folded = 0,
+    posed: PoseName = 'rest'
+  const wanted = () => rises(shown) && (shot ? standsFor(shot.pose, shown) : going > 0 || (walking && !quality) || (raised && folded < 1 && !quality))
+  const ready = () => !rises(shown) || raised
+  function gait() {
+    if (shot || closed()) return
+    const seat = raised && folded ? smooth(folded) : 0
+    if (!going && !seat) return
+    const m = walk(shown, phase, smooth(going))
+    if (seat) for (const [k, v] of Object.entries(squat) as [keyof Motion, number][]) m[k] += v * seat
+    return m
+  }
+  // The pose to hold. Until the body for a new one is there, the last one stays.
+  function stance(): PoseName {
+    if (shot && standsFor(shot.pose, shown) === raised) posed = shot.pose
+    return posed
+  }
   const podium = () => !mono && (shot ? shot.scene === 'stage' : !day)
   const ground = () => !mono && (shot ? shot.scene === 'light' || shot.scene === 'color' : day)
   function held(): Motion | undefined {
     if (!shot) return
-    const next = hold(shot.pose, shown)
+    const next = hold(stance(), shown)
     if (!before || glide >= 1) return next
     const at = T.MathUtils.smootherstep(glide, 0, 1)
     for (const k of Object.keys(next) as (keyof Motion)[]) next[k] = before[k] + (next[k] - before[k]) * at
@@ -400,7 +422,7 @@ export function studio(
     fitting = false
   function locate() {
     // Walking may carry the head somewhere else, as when a sitting dragon stands.
-    if (!shot) current.pose(0, undefined, walking ? walk(shown, 0.25) : undefined)
+    if (!shot) current.pose(0, undefined, walking && ready() ? walk(shown, 0.25) : raised ? { ...stillness(), ...squat } : undefined)
     const inner = crop()
     // The camera covers the whole viewer, and its subject fits the frame.
     tight = (spot(current, inner.w / inner.h, visage) * host.clientHeight) / inner.h
@@ -452,7 +474,7 @@ export function studio(
       from = cam.position.clone().sub(controls.target).normalize()
     old.top = cam.top
     old.home.copy(home)
-    current.pose(0, undefined, hold(shot.pose, shown))
+    current.pose(0, undefined, hold(stance(), shown))
     const close = closeOf(shot.pose),
       aspect = inner.w / inner.h
     goal.home.copy(
@@ -634,14 +656,18 @@ export function studio(
     sculptor.clear()
     invalidate()
     host.setAttribute('aria-busy', 'true')
-    waiting = sculptor.build(dna).then(async (tape) => {
+    const up = rises(dna) && (shot ? standsFor(shot.pose, dna) : walking && !quality)
+    waiting = sculptor.build(dna, false, up).then(async (tape) => {
       if (hatching && id === request) await shell?.due
       if (id !== request) return waiting
       waiting = undefined
       host.setAttribute('aria-busy', 'false')
       const fresh = refit
       refit = false
-      present(dna, replay(tape, () => dragon(dna, mat)), fresh)
+      const same = up && !raised && shown && rises(shown) && dna.seed === shown.seed
+      raised = up
+      folded = same && !motion.matches ? 1 : 0
+      present(dna, replay(tape, () => dragon(dna, mat, false, up)), fresh)
     })
   }
   function present(d: DNA, next: ReturnType<typeof dragon>, reset: boolean) {
@@ -661,7 +687,11 @@ export function studio(
     host.style.setProperty('--glow', '#' + current.c.skin.getHexString())
     if (reset || shot) fit()
     else {
+      stood.copy(visage)
       locate()
+      // A body that is about to get up takes the view along with it.
+      headed.copy(visage)
+      if (folded) visage.copy(stood)
       follow()
       render()
     }
@@ -727,13 +757,22 @@ export function studio(
     // Browser tests watch this attribute.
     const doing = act.current ?? ''
     if (host.dataset.gesture !== doing) host.dataset.gesture = doing
-    if (going !== +walking && !quality && !closed()) {
-      going = motion.matches ? +walking : T.MathUtils.clamp(going + (walking ? dt : -dt) / 0.7, 0, 1)
-      if (faced) {
-        visage.lerpVectors(stood, headed, T.MathUtils.smoothstep(walking ? going : 1 - going, 0, 1))
-        follow()
-      }
+    if (!waiting && !closed() && wanted() !== raised) show(shown, false)
+    // First on its feet, then off. Then the other way around.
+    const seat = +!(walking || going),
+      was = going - folded
+    if (raised && !shot && !quality && folded !== seat) {
+      folded = motion.matches ? seat : T.MathUtils.clamp(folded + (seat ? dt : -dt) / 0.55, 0, 1)
       invalidate()
+    }
+    if (going !== +(walking && ready()) && !quality && !closed()) {
+      going = motion.matches ? +walking : T.MathUtils.clamp(going + (walking ? dt : -dt) / 0.7, 0, 1)
+      invalidate()
+    }
+    if (faced && going - folded !== was) {
+      const up = raised ? (1 + going - folded) / 2 : going
+      visage.lerpVectors(stood, headed, smooth(walking ? up : 1 - up))
+      follow()
     }
     // Reduced motion holds one moment of the stride.
     if (going && !quality && !motion.matches && !shot && !closed()) {
@@ -800,9 +839,14 @@ export function studio(
   // One picture per pose of the same dragon, handed over as each is drawn.
   // The reader answers false once it has lost interest.
   async function stances(d: DNA, names: PoseName[], ready: (name: PoseName, url: string) => boolean) {
-    const tape = await assistant.build(d, true)
-    const model = replay(tape, () => dragon(d, mat, true))
+    const make = async (up: boolean) => {
+      const tape = await assistant.build(d, true, up)
+      return replay(tape, () => dragon(d, mat, true, up))
+    }
+    const sitting = await make(false)
+    const upright = names.some((name) => standsFor(name, d)) ? await make(true) : sitting
     for (const name of names) {
+      const model = standsFor(name, d) ? upright : sitting
       model.pose(0, undefined, hold(name, d))
       scene.add(model.root)
       const close = closeOf(name)
@@ -817,11 +861,12 @@ export function studio(
       if (!ready(name, small.domElement.toDataURL('image/webp', 0.93))) break
       await new Promise((done) => setTimeout(done))
     }
-    dispose(model.root)
+    for (const model of new Set([sitting, upright])) dispose(model.root)
   }
   // Render the framed picture at its full size with the high fidelity samples.
   async function photograph(name: string, step: (done: number) => void) {
-    await waiting
+    if (!waiting && wanted() !== raised) show(shown, false)
+    while (waiting) await waiting
     if (!shot || !current || exposing) return
     if (glide < 1) compose((glide = 1))
     render(0, true)
@@ -979,6 +1024,11 @@ export function studio(
       shot = next
       if (!next && last) {
         faced = false
+        // Back to the resting body at once, framed afresh.
+        if (raised) {
+          folded = +!walking
+          refit = true
+        }
         if (plain) {
           quality = false
           refiner?.release()

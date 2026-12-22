@@ -12,6 +12,9 @@ export type Gait = 'four' | 'two' | 'crawl' | 'glide'
 export const gaitOf = (d: DNA): Gait =>
   d.body === 1 || d.body === 11 ? 'two' : d.body === 7 ? 'crawl' : d.body === 2 || d.body === 4 ? 'glide' : 'four'
 
+// The grown gryphon is sculpted sitting. To walk it needs its other body, on its feet.
+export const rises = (d: DNA) => d.body === 12 && maturity(d) > 0
+
 const heavy = [3, 8, 9]
 // Lengths are fractions of the height of the hips, times are in cycles.
 function manner(d: DNA) {
@@ -129,16 +132,6 @@ export function walk(d: DNA, phase: number, amount = 1, run = 0): Motion {
     m.wing = 0.03 * sin(2 * c - 0.6) * bounce - 0.02
     m.late = 0.03 * sin(2 * c - 1.1) * bounce - 0.02
     m.curl = 0.05 + 0.025 * sin(2 * c - 0.8)
-  }
-  // The grown gryphon sits when it rests, so it stands up to go.
-  if (d.body === 12 && age > 0) {
-    m.rear -= 0.5
-    m.crouch -= 0.62
-    m.nod -= 0.42
-    m.tail0 += 0.75
-    m.tail1 += 0.5
-    m.tail2 += 0.4
-    m.curl += 0.12
   }
   if (amount < 1) for (const k of Object.keys(m) as Channel[]) m[k] *= amount
   return m

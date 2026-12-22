@@ -29,6 +29,8 @@ export interface Kit {
   age: number
   youth: number
   preview: boolean
+  // Sculpt a body that rests sitting on its feet instead.
+  up: boolean
   rng: () => number
   palette: Palette
   trim: Palette // wings and tail tip, which may carry a second element

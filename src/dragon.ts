@@ -728,7 +728,8 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, dir: V, preview: boolean) {
   if (d.tail === 0 && (d.echo ?? d.element) === 0) flower(p, P(0, 0.191, 0.18), 0.219, 1, c)
 }
 
-export function dragon(d: DNA, materials: Materials, preview = false) {
+// `up` puts a body that rests sitting on its feet, see `rises`.
+export function dragon(d: DNA, materials: Materials, preview = false, up = false) {
   const c = style(d)
   if (sculpted(d)) {
     const { wings, glows, ...model } = sculptAdult(
@@ -737,6 +738,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
       style({ ...d, generation: 0, echo: undefined, iris: undefined }),
       materials,
       preview,
+      up,
     )
     const sparks = accents(d, materials, model.torso, model.head, wings, 0.3)
     const pose = (t: number, gaze?: GazeInput, motion?: Motion) => {

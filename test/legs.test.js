@@ -3,18 +3,18 @@ import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import { bases } from '../src/dna.ts'
 import { dragon } from '../src/dragon.ts'
-import { gaitOf, pace, walk } from '../src/gait.ts'
+import { gaitOf, pace, rises, walk } from '../src/gait.ts'
 import { stillness } from '../src/gestures.ts'
 import { dispose, finishes } from '../src/mesh.ts'
-import { closeOf, hold, posesOf } from '../src/poses.ts'
+import { closeOf, hold, posesOf, standsFor } from '../src/poses.ts'
 
 const mat = finishes()
-// Every body, as a hatchling, a cub and an adult.
-const each = (generations, check) => {
+// Every body, as a hatchling, a cub and an adult. A walk is done on its feet.
+const each = (generations, check, afoot = false) => {
   for (const base of bases)
     for (const generation of generations) {
       const d = { ...base, generation },
-        model = dragon(d, mat, true)
+        model = dragon(d, mat, true, afoot && rises(d))
       check(d, model, `body ${d.body} level ${generation + 1}`)
       dispose(model.root)
     }
@@ -97,7 +97,7 @@ test('standing feet stay on the ground and move exactly as fast as it does', () 
       assert.ok(down >= (gaitOf(d) === 'crawl' ? 1 : feet.length / 2), `${name} is held up`)
     }
     assert.ok(planted > steps, name)
-  })
+  }, true)
 })
 
 test('no joint jumps in the middle of a stride', () => {
@@ -122,7 +122,38 @@ test('no joint jumps in the middle of a stride', () => {
       last = now
       speeds = next
     }
-  })
+  }, true)
+})
+
+test('walking never tears the skin', () => {
+  // Share of the surface pulled to more than twice its size. The seated gryphon,
+  // made to walk without a body of its own, reached 30%.
+  const at = [0, 1, 2].map(() => new Vector3())
+  const sides = () => at.map((p, k) => p.distanceTo(at[(k + 1) % 3]))
+  each([0, 1, 7], (d, model, name) => {
+    for (const phase of [0, 0.25, 0.5, 0.75]) {
+      model.pose(0, undefined, walk(d, phase))
+      model.root.updateMatrixWorld(true)
+      let torn = 0,
+        all = 0
+      for (const mesh of skins(model.root)) {
+        const { index, attributes } = mesh.geometry
+        if (!index) continue
+        for (let i = 0; i < index.count; i += 9) {
+          at.forEach((p, k) => p.fromBufferAttribute(attributes.position, index.getX(i + k)))
+          const rest = sides()
+          at.forEach((p, k) => mesh.getVertexPosition(index.getX(i + k), p))
+          const now = sides(),
+            size = Math.max(...now) ** 2
+          all += size
+          if (now.some((x, k) => x > 2.2 * rest[k] + 0.02)) torn += size
+        }
+      }
+      // A legless hatchling is one stiff piece.
+      if (!all) continue
+      assert.ok(torn / all < 0.08, `${name} tears by ${torn / all} at ${phase}`)
+    }
+  }, true)
 })
 
 test('a walk starts from rest, repeats and never breaks', () => {
@@ -145,10 +176,13 @@ test('a walk starts from rest, repeats and never breaks', () => {
 
 test('no pose sinks a tail or a paw through the pedestal', () => {
   const v = new Vector3()
-  each([0, 7], (d, model, name) => {
-    const { legs, root } = model
+  each([0, 7], (d, sitting, name) => {
+    const upright = rises(d) ? dragon(d, mat, true, true) : sitting
+    const { legs } = sitting
     if (!legs.stand.height || gaitOf(d) === 'crawl' || gaitOf(d) === 'glide') return
     for (const pose of posesOf(d).filter((n) => !closeOf(n))) {
+      const model = standsFor(pose, d) ? upright : sitting,
+        { root } = model
       settle(model, hold(pose, d))
       let low = 0,
         all = 0

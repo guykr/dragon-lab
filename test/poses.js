@@ -42,8 +42,8 @@ try {
     const { dragon } = await import('/src/dragon.ts')
     const { bases, traits } = await import('/src/dna.ts')
     const { finishes, dispose } = await import('/src/mesh.ts')
-    const { posesOf, hold } = await import('/src/poses.ts')
-    const { walk } = await import('/src/gait.ts')
+    const { posesOf, hold, standsFor } = await import('/src/poses.ts')
+    const { walk, rises } = await import('/src/gait.ts')
     if (steps) names = Array.from({ length: steps }, (_, i) => i / steps)
     names ??= posesOf({ generation: level - 1 })
     const { closeOf } = await import("/src/poses.ts")
@@ -68,13 +68,15 @@ try {
     ctx.font = '700 15px sans-serif'
     for (const [row, body] of bodies.entries()) {
       const d = { ...bases[body], ...edit, generation: level - 1 }
-      const model = dragon(d, materials),
-        { root, pose } = model
-      scene.add(root)
-      pose(0)
-      contact.update(root)
+      const sitting = dragon(d, materials),
+        upright = rises(d) ? dragon(d, materials, false, true) : sitting
       const box = new T.Box3()
       for (const [col, name] of names.entries()) {
+        const model = (steps ? rises(d) : standsFor(name, d)) ? upright : sitting,
+          { root, pose } = model
+        scene.add(root)
+        pose(0)
+        contact.update(root)
         pose(0, undefined, steps ? walk(d, name) : hold(name, d))
         root.updateMatrixWorld(true)
         camera.position.set(-0.533, 0.184, 0.846).applyAxisAngle(new T.Vector3(0, 1, 0), turn).multiplyScalar(30)
@@ -99,9 +101,9 @@ try {
         renderer.render(scene, camera)
         ctx.drawImage(renderer.domElement, col * S, row * (S + M) + M, S, S)
         ctx.fillText(`${traits.body[body]} ${level} · ${name}`, col * S + 8, row * (S + M) + 18)
+        scene.remove(root)
       }
-      scene.remove(root)
-      dispose(root)
+      for (const model of new Set([sitting, upright])) dispose(model.root)
     }
     return canvas.toDataURL().split(',')[1]
   }, spec)

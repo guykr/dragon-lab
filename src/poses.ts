@@ -1,4 +1,4 @@
-import { gaitOf, walk } from './gait.ts'
+import { gaitOf, rises, walk } from './gait.ts'
 import { level, maturity, type DNA } from './dna.ts'
 import { stillness, type Channel, type Motion } from './gestures.ts'
 
@@ -12,12 +12,14 @@ type Pose = {
   // Hatchlings have no jaw to open, so some poses are for grown dragons and some for them.
   only?: 'young' | 'grown'
   fits?: (d: DNA) => boolean
+  // Held on its feet, even by a dragon that rests sitting.
+  up?: boolean
   // Frame the head, this many times as large as the face.
   close?: number
 }
 const upright = (d: DNA) => gaitOf(d) === 'two'
 // The grown gryphon is sculpted sitting, and long bellies or stilts get in the way.
-const seated = (d: DNA) => d.body === 12 && maturity(d) > 0
+const seated = rises
 const low = (d: DNA) => gaitOf(d) !== 'four' || d.body === 5
 export const poses = {
   rest: { title: 'Natural', motion: () => ({}) },
@@ -32,6 +34,7 @@ export const poses = {
   },
   stride: {
     title: 'Walking',
+    up: true,
     motion: (_, d) => {
       const m = walk(d, 0.79)
       return { ...m, look: m.look + 0.3, nod: m.nod - 0.08, wing: m.wing + 0.12, late: m.late + 0.1, curl: m.curl + 0.08 }
@@ -70,6 +73,7 @@ export const poses = {
   },
   takeoff: {
     title: 'Takeoff',
+    up: true,
     motion: (age) => ({
       lift: 0.5 + 0.35 * age, lean: -0.3, nod: 0.08, reach: 0.05, look: 0.16, gape: 0.35, wing: 0.66, late: 0.42, unfurl: 0.18, spread: 0.14, curl: -0.06, squint: 0.1, tail1: 0.08, tail2: 0.16,
       carry: 0.7, foreLFwd: 0.12, foreLUp: 0.42, foreLToe: 1, foreRFwd: -0.06, foreRUp: 0.32, foreRToe: 1,
@@ -79,6 +83,7 @@ export const poses = {
   },
   stalk: {
     title: 'Stalking',
+    up: true,
     motion: (_, d) => ({
       crouch: 0.32, lean: 0.05, hoist: -0.1, reach: 0.15, look: 0.14, squint: 0.32, raise: -0.12, wing: 0.12, late: 0.1, spread: -0.2, curl: 0.04, tail0: -0.12, tail1: 0.1, tail2: 0.24,
       foreLFwd: 0.42, foreLUp: 0.12, foreLToe: 0.35, foreRFwd: -0.16, hindLFwd: upright(d) ? -0.28 : 0.12, hindRFwd: upright(d) ? 0.24 : -0.26, armLFwd: 0.25, armRFwd: 0.1, armLUp: 0.1, armRUp: 0.14,
@@ -107,6 +112,8 @@ export const poses = {
       closed: 1, nod: 0.24, hoist: -0.32, look: 0.34, tilt: 0.1, wing: 0.3, late: 0.2, unfurl: -0.22, spread: -0.4, curl: -0.04, tail0: 0.24, tail1: 0.3, tail2: 0.34,
       crouch: 1, armLUp: -0.1, armRUp: -0.1,
       ...(upright(d) ? { hindLFwd: 0.3, hindRFwd: 0.3 } : { foreLFwd: 0.5, foreRFwd: 0.42, hindLFwd: 0.36, hindRFwd: 0.3, hindLOut: 0.16, hindROut: 0.16 }),
+      // A tail already wrapped around the feet stays there.
+      ...(seated(d) && { tail0: 0, tail1: 0, tail2: 0 }),
     }),
   },
   gaze: {
@@ -145,6 +152,7 @@ export const poses = {
 export type PoseName = keyof typeof poses
 export const poseNames = Object.keys(poses) as PoseName[]
 export const closeOf = (name: PoseName) => (poses[name] as Pose).close
+export const standsFor = (name: PoseName, d: DNA) => rises(d) && !!(poses[name] as Pose).up
 export const posesOf = (d: DNA) =>
   poseNames.filter((name) => {
     const { only, fits } = poses[name] as Pose
