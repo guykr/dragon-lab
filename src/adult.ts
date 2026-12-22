@@ -49,7 +49,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const age = maturity(d),
     youth = 1 - age
   const plan = plans[d.body],
-    face = heads[d.face]
+    face = plan.heads?.[d.face] ?? heads[d.face]
   const { k } = plan
   const { at, j, h, hj, hk, nape, unhead, near, eyes, stout } = proportions(d, plan, face, youth)
   const nx = face.nape[0],
@@ -162,6 +162,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   if (dressed) tailField(field, kit, end)
   if (twin) field.mirror(PART.tail)
   babyFace(field, kit, face.eye, skull)
+  skull.ears?.(field)
   skull.jaw(jawField)
   babyJaw(jawField, kit)
   const bind = (p: V, part = field.sample(...p).part): number[] => {
@@ -258,6 +259,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
           ? (p, s) => (s.part === PART.head || (pelt ? kit.wool(p, s) > 0 : unscaled(p, up, youth)) ? 'fur' : 'plate')
           : plate.shape,
       length: pelt && !plate.length ? (p, s) => (s.part === PART.head ? 2 : 2.7 * furry(kit.wool(p, s))) : plate.length,
+      nap: skull.nap && ((p, s) => (s.part === PART.head ? skull.nap!(kit.unhead(p)) : 0)),
       paint: (p, n, s, open) => coat.paint(p, n, s, kit.unhead(p), open),
     })
   }
@@ -324,6 +326,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   // Down covers a cub's whole face, short around the nose and long at the back.
   // It thins from the muzzle backward as the hide or the grown plumage comes in.
   const fluff = (q: V) => {
+    if (skull.fur) return skull.fur(q)
     const [ex, ey, ez] = face.eye
     const ahead = q[0] - (ex - (body.plate.shape ? 64 : 58) + (body.plate.shape ? 100 : 128) * age * (1 - (pelt?.face ?? 0)))
     if (skull.leather && skull.leather(q) > 0.3) return 0
@@ -352,7 +355,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       }
       const thick = downy && s.part === PART.head && (youth || pelt) && fluff(q)
       // The bare muzzle of a cub keeps the tone of the down around it.
-      if (thick || (downy && youth && s.part === PART.head && !skull.leather?.(q) && q[0] < face.eye[0] + 40)) {
+      if (!skull.fur && (thick || (downy && youth && s.part === PART.head && !skull.leather?.(q) && q[0] < face.eye[0] + 40))) {
         // Down is light to its roots.
         const light = thick ? Math.max(youth, 0.5 * (pelt?.face ?? 0)) : youth
         if (pelt) {
@@ -376,6 +379,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       return { ...coat, top: bib ? mixC(top, palette.belly, 0.95 * bib) : top }
     },
     size: (p, n, s, q) => {
+      if (s.part === PART.head && skull.fur && skull.base(p, n, s, q)) return 0
       if (s.part === PART.head) return downy && (youth || pelt) ? fluff(q) : 0
       if (belly && s.part !== PART.limb && s.part !== PART.paw && underside(p) < 0.93) return 0
       return body.coat.size(p, n, s, q)
@@ -383,7 +387,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   }
 
   // The chin wears the fur of the muzzle. A bill stays bare.
-  const chinCoat: Coating = downy && d.face !== 1 && (youth || pelt)
+  const chinCoat: Coating = !skull.fur && downy && d.face !== 1 && (youth || pelt)
     ? {
         ...skull.jawCoat,
         size: (p, n, s, q) => (skull.jawCoat.base?.(p, n, s, q) || n[1] > 0.35 ? 0 : fluff(q)),

@@ -17,6 +17,7 @@ export interface Growth {
   up?: V // which side of the path it starts on
   color?: (t: number, x: number, tone: number) => Rgb
   even?: boolean // regular rows for a crest
+  drape?: number // how far along a lock on top of the neck is held, so it lies on when the head tilts back
   young?: number // length at hatching, relative to a grown one
 }
 
@@ -24,7 +25,7 @@ export interface Growth {
 export function mane(out: Hide, f: Field, kit: Kit, g: Growth) {
   const { rng, palette: P, preview } = kit
   const frame = ridge(g.path, g.up)
-  const { from = 0, to = 1, lift = 0.35, width = 0.16, kind = 'feather', curl = [0, -0.1, 0], young = 0.45 } = g
+  const { from = 0, to = 1, lift = 0.35, width = 0.16, kind = 'feather', curl = [0, -0.1, 0], young = 0.45, drape = 0 } = g
   const count = Math.round(g.count * (preview ? 0.55 : 1))
   const ink = g.color ?? ((t: number, x: number, tone: number) =>
     dim(mixC(mixC(P.deep, P.skin, 0.35 + 0.4 * tone), mixC(P.warm, P.tip, 0.25 + 0.45 * tone), step(t, 0.1, 1)), 0.94 + 0.12 * x))
@@ -45,7 +46,7 @@ export function mane(out: Hide, f: Field, kit: Kit, g: Growth) {
       camber: 0.28,
       curl,
       wave: kind === 'fur' ? 0.3 : 0,
-      anchor: p,
+      anchor: drape ? add(p, flow, drape * L * Math.max(0, n[1])) : p,
     })
   }
 }

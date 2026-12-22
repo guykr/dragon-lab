@@ -76,6 +76,7 @@ export interface Plan {
   fins?: boolean // webbed frill
   down?: boolean // cubs are furry and molt into scales
   pelt?: Pelt // and what stays furry for life
+  heads?: Partial<Record<number, HeadPlan>> // faces this lineage wears in its own way
   tones?: Partial<Record<number, Partial<Tones>>>
   wing: { at: V; size: number; yaw?: number; pitch?: number; roll?: number }
   build: (kit: Kit) => Body
@@ -132,6 +133,9 @@ export interface Head {
   bite: number
   shut: number // how far cubs close a jaw sculpted open
   leather?: (q: V) => number // a bare nose on a furry face, one at its middle
+  fur?: (q: V) => number // size of the locks on a face that stays furry for life
+  nap?: (q: V) => number // one where that fur lies fine and flat
+  ears?: (f: Field) => void // added after a cub's face is softened
   cheek?: [number, number, number, number] // corner of the mouth, which a cub's round cheek covers
   eye: { at: V; r: number; tilt: number; open: [number, number]; glow: number; age?: number }
   paint: Coating['paint']
