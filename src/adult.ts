@@ -393,8 +393,16 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         coat.groove = mixC(coat.groove, top, 0.8 * light)
       }
       // A pale bib on cubs without belly shields.
-      const bib = belly || s.part === PART.limb || s.part === PART.paw ? 0 : youth ** 0.6 * (s.part === PART.head ? step(-n[1], 0.2, 0.8) : step(-n[0] * 0.8 - n[1] * 0.6, 0.12, 0.62))
-      return { ...coat, top: bib ? mixC(top, palette.belly, 0.95 * bib) : top }
+      const front = s.part === PART.head ? step(-n[1], 0.2, 0.8) : step(-n[0] * 0.8 - n[1] * 0.6, 0.12, 0.62)
+      // The breast makes a shelf under the jaw that faces up. It lies in the
+      // jaw's shadow already, so it keeps little of its own.
+      const shelf = s.part === PART.neck ? step(hinge[0] - p[0], 0, 0.2) : 0
+      const bib = belly || s.part === PART.limb || s.part === PART.paw ? 0 : youth ** 0.6 * Math.max(front, shelf)
+      if (!bib) return { ...coat, top }
+      // The skin under it is pale too, or gaps in the feathers look like holes.
+      const lit = 1 + bib * shelf * step(n[1], -0.3, 0.2) * (Math.min(2.6, 0.9 / Math.max(open, 0.05)) - 1)
+      const pale = dim(mixC(top, palette.belly, 0.95 * bib), Math.max(1, lit))
+      return { ...coat, top: pale, groove: mixC(coat.groove, pale, 0.8 * bib) }
     },
     size: (p, n, s, q) => {
       if (s.part === PART.head && (skull.fur || (downy && youth)) && skull.base(p, n, s, q)) return 0
@@ -411,7 +419,9 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         size: (p, n, s, q) => (skull.jawCoat.base?.(p, n, s, q) || n[1] > 0.35 ? 0 : fluff(q)),
         paint: (p, n, s, q, open) => {
           const coat = skull.jawCoat.paint(p, n, s, q, open)
-          const top = fluff(q) ? mixC(coat.top, palette.belly, 0.5) : coat.top
+          // A cub's jaw ends inside the cheek, so it takes on its color there.
+          const cheek = Math.min(1, 2 * youth) * step(q[0], skull.hinge[0] - 62, skull.hinge[0] - 34)
+          const top = fluff(q) ? mixC(coat.top, palette.belly, 0.5 * (1 - cheek)) : coat.top
           return { ...coat, top, groove: mixC(coat.groove, top, 0.5) }
         },
       }
@@ -447,7 +457,9 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
           paint: (p, n, s, q, open) => {
             const paint = coat.paint(p, n, s, q, open)
             if (s.part !== PART.head) return paint
-            const seam = Math.min(1, 2 * youth) * (1 - step(lips(p, lower), 0.3, 4.2))
+            // Down hides where the jaw runs into the cheek.
+            const mouth = lower && downy && !skull.fur ? 1 - step(q[0] - skull.hinge[0], -50, -26) : 1
+            const seam = Math.min(1, 2 * youth) * mouth * (1 - step(lips(p, lower), 0.3, 4.2))
             const dark = (c: Rgb) => mixC(c, dim(palette.deep, 0.22), (downy && !skull.fur ? 0.6 : 0.85) * seam)
             return seam ? { ...paint, top: dark(paint.top), groove: dark(paint.groove) } : paint
           },
