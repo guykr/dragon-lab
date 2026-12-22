@@ -1,7 +1,7 @@
 import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
 import { dim, mixC, step, type Hide, type Rgb } from '../../plating.ts'
-import { claws, foreleg, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
+import { claws, forejoints, hindjoints, foreleg, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
 import { mane } from '../mane.ts'
 import { PART, type Body, type Kit, type Plan } from '../types.ts'
 
@@ -70,6 +70,7 @@ function build(kit: Kit): Body {
     },
     plate: { thick: 0.1, stretch: () => 1.2, keel: 0, lift: 0.5, shape: () => 'fur', length: 2.1 },
     tail: tail.map(([x, y, z]) => at(x, y, z)),
+    limbs: [['fore', forejoints(fore)], ['hind', hindjoints(hind)]],
     tip: 0.13,
     ornaments(out: Hide, f: Field) {
       // A cub's round head hides the neck, so its corona starts on the head itself.

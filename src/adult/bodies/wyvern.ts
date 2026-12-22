@@ -1,6 +1,6 @@
 import type { Field } from '../../field.ts'
 import { dim, mixC, step, type Hide } from '../../plating.ts'
-import { claws, hindleg, muscle, tailMass, type Hindleg } from '../limbs.ts'
+import { claws, hindjoints, hindleg, muscle, tailMass, type Hindleg } from '../limbs.ts'
 import { PART, type Body, type Kit, type Plan } from '../types.ts'
 
 // Wyvern: two strong legs under a body balanced like a bird of prey. Its wings
@@ -96,6 +96,7 @@ function build(kit: Kit): Body {
       ],
     },
     tail: tail.map(([x, y, z]) => at(x, y, z)),
+    limbs: [['hind', hindjoints(leg)]],
     tip: 0.085,
     ornaments(out: Hide, f: Field) {
       for (const s of [1, -1]) {

@@ -52,6 +52,13 @@ export function skip(rng: () => number) {
 }
 
 const attributes = ['position', 'normal', 'color', 'uv', 'skinIndex', 'skinWeight'] as const
+// Work out one list of numbers, or read what the worker found.
+export function worked<A extends ArrayBufferView>(make: () => A | undefined): A | undefined {
+  if (playing) return next<A | undefined>()
+  const list = make()
+  keep(list)
+  return list
+}
 export function keepGeometry(g: T.BufferGeometry) {
   keep(g.index!.array, ...attributes.map((k) => g.getAttribute(k)?.array))
 }

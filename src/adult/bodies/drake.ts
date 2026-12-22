@@ -1,6 +1,6 @@
 import type { Field } from '../../field.ts'
 import { mixC, step, type Hide } from '../../plating.ts'
-import { claws, foreleg, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
+import { claws, forejoints, hindjoints, foreleg, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
 import { PART, type Body, type Kit, type Plan } from '../types.ts'
 
 // Drake: the classic silhouette. A high arched neck, a deep chest over a tucked
@@ -107,6 +107,7 @@ function build(kit: Kit): Body {
       ],
     },
     tail: tail.map(([x, y, z]) => at(x, y, z)),
+    limbs: [['fore', forejoints(fore)], ['hind', hindjoints(hind)]],
     tip: 0.075,
     ornaments(out: Hide, f: Field) {
       for (const s of [1, -1]) {

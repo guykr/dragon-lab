@@ -1,7 +1,7 @@
 import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
 import { add, cross, dim, mixC, step, unit, vane, type Hide, type Rgb } from '../../plating.ts'
-import { claws, foreleg, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
+import { claws, forejoints, hindjoints, foreleg, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
 import { mane } from '../mane.ts'
 import { PART, type Body, type Kit, type Plan } from '../types.ts'
 
@@ -18,7 +18,7 @@ const fore: Foreleg = {
   guard: 0.06,
   paw: { size: 1.12, reach: 1.1 },
 }
-const hind: Hindleg = {
+const seated: Hindleg = {
   hip: [848, 792, 44],
   thigh: [826, 808, 66],
   knee: [772, 806, 88],
@@ -29,10 +29,33 @@ const hind: Hindleg = {
   plates: 0.085,
   paw: { size: 1, reach: 1.1 },
 }
+// On its feet, for walking. A body sculpted sitting is one piece with the thighs
+// it folds and the tail it wraps around them, and tears when they part. Only the
+// hindquarters differ, so the head, breast, forelegs and wings stay where they are.
+const standing: Hindleg = {
+  hip: [886, 680, 46],
+  thigh: [864, 740, 66],
+  knee: [838, 788, 80],
+  hock: [914, 842, 86],
+  ankle: [895, 890, 92],
+  ball: [860, 902, 96],
+  bulk: 1.28,
+  plates: 0.085,
+  paw: { size: 1, reach: 1.1 },
+}
 
 function build(kit: Kit): Body {
-  const { at, near, j, d, palette: P, rng, spikes, k, preview } = kit
-  const tail: [number, number, number, number][] = [
+  const { at, near, j, d, palette: P, rng, spikes, k, preview, up } = kit
+  const hind = up ? standing : seated
+  const tail: [number, number, number, number][] = up ? [
+    [905, 698, 0, 50],
+    [972, 730, 0, 42],
+    [1030, 782, 0, 35],
+    [1092, 820, 6, 30],
+    [1158, 816, 14, 25],
+    [1214, 778, 20, 17],
+    [1250, 728, 24, 8],
+  ] : [
     [885, 800, 0, 50],
     [940, 846, 20, 42],
     [968, 886, 66, 35],
@@ -44,9 +67,10 @@ function build(kit: Kit): Body {
   function field(f: Field) {
     const plumed = { part: PART.neck, blend: 0.18, flow: [0.08, -1, 0] as V }
     const trunk = { part: PART.body, scale: 0.055, blend: 0.18 }
-    f.chain([j(700, 706, 0, 70), j(775, 742, 0, 68), j(845, 784, 0, 62)], { ...trunk, squash: [[0, 0, 1], 0.95] })
-    f.cone(j(720, 660, 0, 48), j(850, 752, 0, 48), { ...trunk, flow: [1, -0.6, 0] })
-    f.cone(j(845, 784, 0, 58), j(895, 806, 0, 48), trunk)
+    const line = up ? [j(700, 706, 0, 70), j(785, 702, 0, 67), j(868, 698, 0, 62)] : [j(700, 706, 0, 70), j(775, 742, 0, 68), j(845, 784, 0, 62)]
+    f.chain(line, { ...trunk, squash: [[0, 0, 1], 0.95] })
+    f.cone(j(720, 660, 0, 48), up ? j(858, 678, 0, 48) : j(850, 752, 0, 48), { ...trunk, flow: up ? [1, -0.1, 0] : [1, -0.6, 0] })
+    f.cone(up ? j(868, 698, 0, 58) : j(845, 784, 0, 58), up ? j(915, 702, 0, 48) : j(895, 806, 0, 48), trunk)
     // Neck swells into a long, keeled breast.
     f.chain([j(652, 462, 0, 37), j(652, 520, 0, 41), j(640, 576, 0, 52)], { ...plumed, scale: 0.105 })
     f.chain([j(640, 576, 0, 52), j(626, 640, 0, 66), j(640, 706, 0, 62)], { ...plumed, scale: 0.14 })
@@ -80,6 +104,7 @@ function build(kit: Kit): Body {
     mane(out, f, kit, {
       path: [near(20, 0), at(664, 500), at(668, 550), at(690, 604)],
       up: [1, 0.25, 0],
+      reach: up ? 0.75 : undefined,
       count: 76,
       spread: 1.15,
       length: (t) => 0.7 - 0.16 * t,
@@ -90,7 +115,7 @@ function build(kit: Kit): Body {
       curl: [0.1, -0.12, 0],
     })
     mane(out, f, kit, {
-      path: [at(730, 668), at(800, 726), at(870, 780), ...tail.slice(1, 6).map(([x, y, z]) => at(x, y, z))],
+      path: [...(up ? [at(730, 662), at(800, 654), at(870, 656)] : [at(730, 668), at(800, 726), at(870, 780)]), ...tail.slice(1, 6).map(([x, y, z]) => at(x, y, z))],
       count: 78,
       spread: 0.55,
       length: (t) => 0.42 + 0.14 * Math.sin(Math.PI * t),
@@ -132,6 +157,7 @@ function build(kit: Kit): Body {
       length: 2.7,
     },
     tail: tail.map(([x, y, z]) => at(x, y, z)),
+    limbs: [['fore', forejoints(fore)], ['hind', hindjoints(hind)]],
     tip: 0.15,
     ornaments,
     still: { yaw: 0.06, pitch: 0, roll: 0 },

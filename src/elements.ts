@@ -318,6 +318,8 @@ export function elemental(
       }
       pos.needsUpdate = true
     }
+    // Start from rest, since a tail may have carried its lights away.
+    for (let i = 0; i < count; i++) a.setXYZ(i, ...centres[i])
     for (let i = count; i < centres.length; i++) {
       const [x, y, z] = centres[i],
         v = (t * 0.285 + i * 0.618) % 1
@@ -328,7 +330,7 @@ export function elemental(
     points.geometry.getAttribute('size').needsUpdate = true
     a.needsUpdate = true
   }
-  return { group, tick, points }
+  return { group, active, tick, points }
 }
 // Attach details in wing space so the entire fan follows each beat.
 // The main element drives the skeleton of the trim. An inherited element

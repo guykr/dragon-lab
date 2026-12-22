@@ -97,6 +97,7 @@ function build(kit: Kit): Body {
       lift: 1,
     },
     tail: tail.map(([x, y, z]) => at(x, y, z)),
+    limbs: [['fore', legs[0]], ['hind', legs[1]], ['arm', strike]],
     tip: 0.12,
     ornaments(out: Hide, f: Field) {
       carapace(out, f)

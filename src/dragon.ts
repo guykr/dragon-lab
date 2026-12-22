@@ -8,6 +8,8 @@ import { anatomy, skull } from './anatomy.ts'
 import { accents } from './sparks.ts'
 import { fluke, lure, lureRoot, plumed } from './breeds.ts'
 import { sculptAdult, sculpted } from './adult.ts'
+import { fasten, legwork, owner, weigher } from './legs.ts'
+import { shared, tailbones, type Line } from './tails.ts'
 import { moveBody, moveHead, type Motion } from './gestures.ts'
 import * as T from 'three'
 import { flipper, muzzle as stretch, raise, turn, youngStance } from './shape.ts'
@@ -727,7 +729,28 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, dir: V, preview: boolean) {
   if (d.tail === 0 && (d.echo ?? d.element) === 0) flower(p, P(0, 0.191, 0.18), 0.219, 1, c)
 }
 
-export function dragon(d: DNA, materials: Materials, preview = false) {
+// How far along a spine one of its joints lies, as a fraction of its length.
+function along(spine: V[], index: number) {
+  const curve = new T.CatmullRomCurve3(spine.map((p) => new T.Vector3(...p)), false, 'catmullrom', 0.46)
+  curve.arcLengthDivisions = 400
+  const lengths = curve.getLengths()
+  return lengths[Math.round((400 * index) / (spine.length - 1))] / lengths[400]
+}
+
+// The lowest point along the middle of a body, ahead of its tail.
+function underside(torso: T.Group, before: number): V {
+  let low: V = [0, Infinity, 0]
+  torso.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return
+    const p = o.geometry.getAttribute('position')
+    for (let i = 0; i < p.count; i++)
+      if (p.getY(i) < low[1] && p.getX(i) < before - 0.2 && Math.abs(p.getZ(i)) < 0.1) low = [p.getX(i), p.getY(i), 0]
+  })
+  return low
+}
+
+// `up` puts a body that rests sitting on its feet, see `rises`.
+export function dragon(d: DNA, materials: Materials, preview = false, up = false) {
   const c = style(d)
   if (sculpted(d)) {
     const { wings, glows, ...model } = sculptAdult(
@@ -736,6 +759,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
       style({ ...d, generation: 0, echo: undefined, iris: undefined }),
       materials,
       preview,
+      up,
     )
     const sparks = accents(d, materials, model.torso, model.head, wings, 0.3)
     const pose = (t: number, gaze?: GazeInput, motion?: Motion) => {
@@ -756,7 +780,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   const hy = frame.hy + rise(hx, frame.hy) + 0.45 * (big - 1)
   const socket = plus(frame.socket, [0, rise(frame.socket[0], frame.socket[1]), 0])
   coat(body, d, false, preview)
-  const { advance, glow } = features(body, d, c, frame, materials, root)
+  const { advance, glow, nails, slide, bob, float, mallet, twin, second } = features(body, d, c, frame, materials, root)
   const size = 0.86 * growth(d)
   root.scale.setScalar(size)
   raise(root, rise)
@@ -773,6 +797,8 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   root.add(fx.group)
   fx.group.visible = d.body < 10
   const secondary = d.echo === undefined ? c : style({ ...d, element: d.echo, hue: 0, echo: undefined })
+  // Whatever comes after these is the tip of the tail, by the list it goes on.
+  const before = body.counts()
   if (d.tail < 6) tailTip(body, d, secondary, spine.at(-1)!, plus(spine.at(-1)!, times(spine.at(-2)!, -1)), preview)
   const emotion = expression(d)
   const { head, emote, lamp, halo } = face(d, c, materials, preview)
@@ -831,16 +857,66 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     body.batches.set('pearl', body.batches.get('hide')!)
     body.batches.delete('hide')
   }
+  // Whether a vertex is on the second tail, and which tail it is the tip of, if any.
+  const parts = [...body.batches.values()].map((list) => {
+    const [from, knot, to] = second.get(list) ?? [0, 0, 0],
+      last = before.get(list) ?? 0
+    return (i: number) => ({ apart: i >= from && i < to, tip: i >= last ? 0 : i >= knot && i < to ? 1 : undefined })
+  })
   const torso = body.finish(materials)
   raise(new T.Group().add(torso), rise)
   if (d.body === 7) for (const m of torso.children) flipper((m as T.Mesh).geometry, knob(d, 'arms') / 100)
-  root.add(torso, head, ...wings)
+  // Legs, standing as high as the trunk was raised.
+  const lift = ([x, y, z]: V): V => [
+    x,
+    y + rise(x, y),
+    d.body === 7 ? z * (1 + (knob(d, 'arms') / 100 - 1) * T.MathUtils.smoothstep(Math.abs(z), 0.5, 1.1)) : z,
+  ]
+  const limbs = frame.limbs.map((l) => ({ ...l, joints: l.joints.map(lift) }))
+  const masses = frame.masses.map((m) => ({ ...m, a: lift(m.a), b: lift(m.b) }))
+  raise(new T.Group().add(nails), rise)
+  const ground = new T.Bone(),
+    legs = legwork(limbs, masses, ground)
+  // The tail bends along the line it was sculpted on.
+  const main: Line = { points: spine.map(lift), root: along(spine, frame.root) }
+  const tail = tailbones(twin ? [main, { points: twin.map(lift), root: 0.24 }] : [main], ground, legs.stand.height || 0.6)
+  const { last } = tail
+  const girth = radii[Math.round(frame.root)]
+  if (limbs.length) legs.stand.behind = tail.roots.map((p) => [...p, girth])
+  // A second tail hangs steeply from the hip, and would crease if the body sank far.
+  if (twin && legs.stand.behind) {
+    const [x, y, z] = tail.bends[1]
+    legs.stand.behind.push([x, y, z, y - 0.15 * legs.stand.height])
+  }
+  // On two legs a round belly hangs in front of the hips and is first to touch down.
+  if (limbs.length && !limbs.some((l) => l.slot === 'fore'))
+    legs.stand.behind!.push([...underside(torso, tail.roots[0][0]), 0])
+  // Each sheath rides on the toes of its foot.
+  const sheaths = limbs.map((_, i) => {
+    const b = new T.Bone()
+    legs.bones[4 * i + 3].add(b)
+    return b
+  })
+  const sheathed = legs.bones.map((b, i) => (i % 4 === 3 ? sheaths[(i - 3) / 4] : b))
+  root.add(torso, nails, ground, head, ...wings)
+  // What hangs on the tail goes with it.
+  mallet.position.sub(new T.Vector3(...last.joints[2]))
+  last.bones[2].add(mallet)
+  const drift = [ground, ...tail.bones].map((b) => {
+    const f = new T.Bone()
+    b.add(f)
+    return f
+  })
   const sparks = accents(d, materials, torso, head, wings)
+  const standing = new T.Matrix4().makeScale(size, size, size)
   const follow = cursorGaze(head, d)
   const sweep = (knob(d, 'sweep') * PI) / 180
   function pose(t: number, gaze?: GazeInput, motion?: Motion) {
     moveBody(root, undefined, size)
+    legs.solve(root, standing)
     advance(t)
+    for (const b of sheaths) b.position.x = slide.value
+    for (const b of drift) b.position.y = float.value
     fx.tick(t)
     sparks.update(t)
     const b = sin(t * 1.83)
@@ -852,7 +928,9 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
       mood.pitch + (d.body >= 10 ? 0.086 : 0) + 0.021 * b - 0.033,
     )
     follow(mood, gaze)
-    moveBody(root, motion, size)
+    moveBody(root, motion, size, legs.stand)
+    if (motion) legs.solve(root, standing, motion)
+    tail.pose(t, motion, root, size)
     moveHead(head, mood, motion)
     emote(mood)
     lamp.rotation.set(0.07 * sin(t * 1.21), 0, 0.09 * sin(t * 0.97))
@@ -866,7 +944,25 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   lamp.visible = false
   if (!preview) shadeCreases(root)
   lamp.visible = true
-  const tail = spine.at(-1)!
-  const tip: V = plus(tail, [0, rise(tail[0], tail[1]), 0])
-  return { root, head, torso, tip, age: 0, pose, c, sparkles: fx.points, accents: sparks.all, glows: [...glow, ...halo], portrait: undefined }
+  // Bind the shaded meshes last, where they stand.
+  root.updateMatrixWorld(true)
+  const still = (bones: T.Bone[]) =>
+    new T.Skeleton(bones, bones.map((b) => b.matrixWorld.clone().invert().multiply(root.matrixWorld)))
+  const frameBones = still([ground, ...legs.bones, ...tail.bones]),
+    joints = legs.bones.length
+  const pull = weigher(limbs, masses)
+  fasten(torso, frameBones, (p, k, i) => {
+    // The second tail lies close to the legs, but never follows them.
+    const { apart, tip } = parts[k](i)
+    return shared(apart ? undefined : pull(p), tail.weigh(p, tip, apart ? 1 : undefined), joints)
+  })
+  fasten(nails, still([ground, ...sheathed]), (p) => shared({ limb: owner(limbs, p, p), w: [0, 0, 0, 1] }, undefined, joints))
+  const hung = (p: V) => shared(undefined, tail.weigh(p), joints)
+  fasten(fx.group, frameBones, hung)
+  fasten(fx.active, frameBones, hung)
+  fasten(bob, still([drift[0], ...legs.bones, ...drift.slice(1)]), (p) => hung(p) ?? [0, 0, 0, 0, 1, 0, 0, 0])
+  tail.carry(fx.points, true)
+  for (const g of glow) tail.carry(g)
+  const tip = lift(spine.at(-1)!)
+  return { root, head, torso, tip, legs, age: 0, pose, c, sparkles: fx.points, accents: sparks.all, glows: [...glow, ...halo], portrait: undefined }
 }

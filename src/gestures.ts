@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { maturity, random, type DNA } from './dna.ts'
 import type { expression } from './eyes.ts'
+import type { Stand } from './legs.ts'
 
 const { sin, PI, abs } = Math
 const ease = T.MathUtils.smootherstep
@@ -30,9 +31,31 @@ const channels = [
   'closed', // eyelids
   'squint',
   'raise', // brows
+  'wink', // the eyelid nearest the camera
+  'crouch', // hips toward the ground, as a fraction of their height
+  'rear', // chest up around the hips
+  'carry', // forelegs leave the ground with the chest
 ] as const
-export type Motion = Record<(typeof channels)[number], number>
-export const stillness = () => Object.fromEntries(channels.map((k) => [k, 0])) as Motion
+// Every limb has a foot to place, in fractions of the height of the hips, and a
+// heel and toes to lift or curl. Without arms the forelegs do what arms would.
+const limbs = ['fore', 'hind', 'arm'] as const
+const joints = ['Fwd', 'Up', 'Out', 'Heel', 'Toe'] as const
+export type Channel =
+  | (typeof channels)[number]
+  | `${(typeof limbs)[number]}${'L' | 'R'}${(typeof joints)[number]}`
+const every = [
+  ...channels,
+  ...limbs.flatMap((a) => (['L', 'R'] as const).flatMap((s) => joints.map((j) => `${a}${s}${j}` as const))),
+] as Channel[]
+export type Motion = Record<Channel, number>
+export const stillness = () => Object.fromEntries(every.map((k) => [k, 0])) as Motion
+// Motions add up, so a gesture can play while the dragon walks.
+export function blend(a: Motion | undefined, b: Motion | undefined) {
+  if (!a || !b) return a ?? b
+  const sum = { ...a }
+  for (const k of every) sum[k] += b[k]
+  return sum
+}
 
 // Rise from a to b, rest, then settle from c to d.
 const hold = (u: number, a: number, b: number, c: number, d: number) => ease(u, a, b) - ease(u, c, d)
@@ -332,7 +355,7 @@ export function performer() {
         ;(moves[p.kind] as Move).pose(u, m, p.side, who.spring)
         const weight = p.released === undefined ? 1 : 1 - ease(clock, p.released, p.released + fade)
         // Eyes close all the way, however gently a dragon moves.
-        for (const k of channels) sum[k] += weight * m[k] * (k === 'closed' ? 1 : p.power)
+        for (const k of every) sum[k] += weight * m[k] * (k === 'closed' ? 1 : p.power)
       }
       return sum
     },
@@ -343,7 +366,7 @@ export function performer() {
 }
 
 // Layers for the two models. Each expects a fresh resting pose underneath.
-export function moveBody(body: T.Object3D, m?: Motion, size = 1) {
+export function moveBody(body: T.Object3D, m?: Motion, size = 1, stand?: Stand) {
   if (!m) {
     body.position.set(0, 0, 0)
     body.rotation.set(0, 0, 0)
@@ -351,7 +374,31 @@ export function moveBody(body: T.Object3D, m?: Motion, size = 1) {
     return
   }
   body.position.set(0, Math.max(0, m.lift) * size, 0)
-  body.rotation.set(m.sway, m.turn, m.lean)
+  body.rotation.set(m.sway, m.turn, m.lean - m.rear)
+  if (stand) {
+    // The legs fold until the belly lies on the ground.
+    let down = Math.min(m.crouch * stand.height, stand.belly),
+      rear = m.rear
+    const [x, y] = stand.pivot
+    // The body goes only as far as the root of the tail stays above ground.
+    if (stand.behind && (down > 0 || rear > 0)) {
+      const clear = (k: number) =>
+        stand.behind!.every(([a, b, , r]) => {
+          const low = y + (b - y) * Math.cos(k * rear) - (a - x) * Math.sin(k * rear) - k * down + Math.max(0, m.lift) - r
+          return low > Math.min(0, b - r) - 0.1 * stand.height
+        })
+      let k = clear(1) ? 1 : 0
+      if (!k) for (let i = 1; i < 8; i++) if (clear(k + 0.5 ** i)) k += 0.5 ** i
+      down *= k
+      rear *= k
+      body.rotation.z = m.lean - rear
+    }
+    // Rear around the hips, which then sink as the legs fold.
+    const sin = Math.sin(rear),
+      cos = Math.cos(rear)
+    body.position.x += (x - x * cos - y * sin) * size
+    body.position.y += (y + x * sin - y * cos - down) * size
+  }
   // Keep the volume while it squashes.
   body.scale.set(1 + 0.5 * m.squash, 1 - m.squash, 1 + 0.5 * m.squash).multiplyScalar(size)
 }
@@ -369,6 +416,7 @@ export function moveHead(head: T.Object3D, mood: ReturnType<ReturnType<typeof ex
   mood.x -= 0.21 * T.MathUtils.clamp(m.look, -0.5, 0.5)
   mood.y += 0.19 * T.MathUtils.clamp(m.nod, -0.5, 0.5)
   mood.closed = Math.max(mood.closed, Math.min(1, m.closed))
+  mood.wink = Math.max(0, m.wink)
   mood.squint += m.squint
   mood.raise += m.raise
 }

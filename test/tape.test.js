@@ -28,8 +28,11 @@ test('a dragon played back from a tape matches one built directly', () => {
       const d = { ...generate(500 + body), body, face: body % 4, generation }
       if (generation === 7 && body % 3 === 0) d.mutation = mutations[(body / 3) % 3]
       const preview = body % 2 === 1
-      const direct = dragon(d, m, preview)
-      const played = replay(structuredClone(record(() => dragon(d, m, preview))), () => dragon(d, m, preview))
+      // The grown gryphon has a second body for walking.
+      const up = body === 12 && generation === 2
+      const make = () => dragon(d, m, preview, up)
+      const direct = make()
+      const played = replay(structuredClone(record(make)), make)
       assert.deepEqual(snapshot(played), snapshot(direct), `body ${body} level ${generation + 1}`)
       dispose(direct.root)
       dispose(played.root)

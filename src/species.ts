@@ -469,6 +469,9 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
     hammer = new Part(),
     halo = new Part()
   const tail = spine.at(-1)!
+  let twin: V[] | undefined
+  // Where the second tail begins in each list of the body, where its tuft does, and where both end.
+  const second = new Map<T.BufferGeometry[], [number, number, number]>()
   const rng = random(d.seed + 876)
   if (d.tail === 6) {
     hammer.tube([zero, [0.11, 0.29, 0], [0.26, 0.6, 0]], [0.134, 0.151, 0.172], [ink, dark, gold])
@@ -557,6 +560,8 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
       [end[0] - 0.52, 0.32, end[2] + 0.035],
       end,
     ]
+    twin = fork
+    const foot = body.counts()
     body.tube(
       fork,
       [radii[5] * 0.8, 0.292, 0.225, 0.161, 0.102],
@@ -586,9 +591,11 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
         'facet',
       )
     }
+    const knot = body.counts()
     body.oval(end, [0.148, 0.153, 0.151], gold, zero, 'gold', 10)
     for (let i = -2; i <= 2; i++)
       body.blade(end, plus(end, [0.42 + i * 0.22, 0.82 - 0.18 * i, 0.43]), 0.149, [skin, accent, white])
+    for (const [list, to] of body.counts()) second.set(list, [foot.get(list) ?? 0, knot.get(list) ?? 0, to])
   }
   if (d.mutation === 'Solar halo') {
     for (const r of [1.14, 1.256]) halo.add(new T.TorusGeometry(r, 0.022, 7, 80), gold, 'light')
@@ -659,18 +666,22 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
     mallet = hammer.finish(materials),
     disk = halo.finish(materials),
     nails = claws.finish(materials)
-  root.add(bob, mallet, disk, nails)
+  root.add(bob, mallet, disk)
   if (lamps) root.add(lamps.points)
   mallet.position.set(...tail)
   disk.position.set(f.hx + 0.57, f.hy + 0.78, -0.55)
   disk.rotation.y = -0.56
+  // Claws slide in their sheaths.
+  const slide = { value: 0 }
+  // Shards over a coil float up and down, wherever the coil takes them.
+  const float = { value: 0 }
   const advance = (t: number) => {
     lamps?.tick(t)
     mallet.rotation.x = 0.62 * sin(t * 1.72)
     mallet.rotation.z = -0.32 + 0.32 * cos(t * 1.72)
-    bob.position.y = 0.13 * sin(t * 1.47)
+    float.value = 0.13 * sin(t * 1.47)
     disk.rotation.z = t * 0.24
-    nails.position.x = 0.147 * (1 - cos(1.79 * t))
+    slide.value = 0.147 * (1 - cos(1.79 * t))
   }
-  return { advance, glow: lamps ? [lamps.points] : [] }
+  return { advance, nails, slide, bob, float, mallet, twin, second, glow: lamps ? [lamps.points] : [] }
 }

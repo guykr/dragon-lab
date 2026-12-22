@@ -5,7 +5,7 @@ import Sculptor from './worker.ts?worker&inline'
 // One background builder that works through its jobs in order. Without workers
 // every job resolves to nothing, and the page builds on its own thread.
 export function builder() {
-  type Job = { d: DNA; preview: boolean; done: (tape?: Tape) => void }
+  type Job = { d: DNA; preview: boolean; up: boolean; done: (tape?: Tape) => void }
   const jobs: Job[] = []
   let worker: Worker | undefined,
     active: Job | undefined,
@@ -28,16 +28,16 @@ export function builder() {
           finish()
         }
       }
-      worker.postMessage({ d: active.d, preview: active.preview })
+      worker.postMessage({ d: active.d, preview: active.preview, up: active.up })
     } catch {
       broken = true
       finish()
     }
   }
   return {
-    build: (d: DNA, preview = false) =>
+    build: (d: DNA, preview = false, up = false) =>
       new Promise<Tape | undefined>((done) => {
-        jobs.push({ d: { ...d }, preview, done })
+        jobs.push({ d: { ...d }, preview, up, done })
         advance()
       }),
     // Drop what has not started. Those jobs resolve empty, so check they are

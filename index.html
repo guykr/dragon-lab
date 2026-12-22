@@ -51,6 +51,9 @@
           <button id="photo" title="Pose this dragon for a picture" aria-label="Photo">
             <i data-lucide="camera"></i><span>Photo</span>
           </button>
+          <button id="walk" title="Take this dragon for a walk" aria-label="Walk" aria-pressed="false">
+            <i data-lucide="footprints"></i><span>Walk</span>
+          </button>
           <div class="age-tools">
             <div class="age-slider" title="Show this dragon at any level. Save keeps the level on display.">
               <output id="age-label" for="age"></output>
@@ -121,7 +124,13 @@
         </section>
         <section class="tray" id="poses" hidden>
           <div class="bar"><h2>Poses</h2></div>
-          <div id="pose-list"></div>
+          <div class="pose-row">
+            <div id="pose-kinds" role="group" aria-label="Kind of pose">
+              <button data-value="body" aria-pressed="true"><i data-lucide="paw-print"></i><span>Body</span></button
+              ><button data-value="face" aria-pressed="false"><i data-lucide="smile"></i><span>Close-up</span></button>
+            </div>
+            <div id="pose-list"></div>
+          </div>
         </section>
         <section class="tray" id="brood" hidden>
           <div class="bar">
