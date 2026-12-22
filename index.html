@@ -60,7 +60,15 @@
           </div>
           <div class="identity">
             <div id="code"></div>
-            <h1></h1>
+            <div class="title">
+              <h1></h1>
+              <input id="rename" aria-label="Dragon name" maxlength="24" autocomplete="off" hidden />
+              <button id="edit-name" title="Rename" aria-label="Rename dragon" hidden>
+                <i data-lucide="pencil"></i></button
+              ><button id="kin" title="Family tree" aria-label="Family tree" hidden>
+                <i data-lucide="network"></i>
+              </button>
+            </div>
             <div id="subtitle"></div>
           </div>
           <div class="tools">
@@ -181,7 +189,38 @@
         </div>
       </div>
       <p id="guide" hidden>Choose a level 1 dragon to inspect in Studio or use as a parent.</p>
+      <div id="shelf" hidden>
+        <div class="tabs" role="group" aria-label="Saved view">
+          <button id="show-saved" aria-pressed="true">Dragons</button
+          ><button id="show-book" aria-pressed="false">Discoveries <span id="progress"></span></button>
+        </div>
+        <div class="sift">
+          <input id="search" type="search" placeholder="Name or body" aria-label="Search by name or body" />
+          <div id="sift-element" role="group" aria-label="Filter by element"></div>
+          <button id="sift-rare" aria-pressed="false">✦ Rare</button>
+          <label
+            >Sort<span
+              ><select id="sort">
+                <option value="new">Newest</option>
+                <option value="level">Level</option>
+                <option value="name">Name</option>
+                <option value="body">Body</option></select
+              ><i data-lucide="chevron-down"></i></span
+          ></label>
+        </div>
+      </div>
       <div id="collection"></div>
+      <section id="book" hidden>
+        <p>Dragons you hatch, generate or save fill in the book.</p>
+        <div id="book-bodies"></div>
+        <h3>Rare mutations</h3>
+        <div id="book-rare"></div>
+      </section>
+      <section id="family" hidden>
+        <p id="family-note"></p>
+        <div id="tree"></div>
+        <button id="family-open"><i data-lucide="box"></i>Open in Studio</button>
+      </section>
       <section id="comparison" hidden>
         <div class="study-tools">
           <select aria-label="Jump to body type"><option value="">Jump to type</option></select>

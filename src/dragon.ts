@@ -12,6 +12,7 @@ import { moveBody, moveHead, type Motion } from './gestures.ts'
 import * as T from 'three'
 import { flipper, muzzle as stretch, raise, turn, youngStance } from './shape.ts'
 import { Part, grad, plus, times, lerp, type V, type Materials, type Tint } from './mesh.ts'
+import { tintInfant } from './coats.ts'
 import { growth, knob, maturity, random, swatches, type DNA } from './dna.ts'
 
 const { sin, cos, PI } = Math
@@ -65,6 +66,7 @@ function style(d: DNA) {
     accent.lerp(hex(echo[4]), 0.57)
     dark.lerp(hex(echo[0]), 0.44)
   }
+  tintInfant(d, { dark, skin, light, belly, accent, iris, ink })
   iris.offsetHSL(knob(d, 'iris') / 360, 0, 0)
   return { dark, skin, light, belly, accent, iris, ink, gold, white, black }
 }

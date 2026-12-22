@@ -67,8 +67,10 @@ try {
     await click('#reroll')
     if (i < 3) continue
     await wait('#siblings', 6)
-    await click('#siblings .mutant')
-    assert.equal(await page.locator('#rare').innerText(), i === 3 ? '✦ Solar halo' : '✦ Seraph wings')
+    // Rare coats can turn up in the same clutch.
+    const shape = i === 3 ? 'Solar halo' : 'Seraph wings'
+    await click(`#siblings .mutant[aria-label*="${shape}"]`)
+    assert.equal(await page.locator('#rare').innerText(), '✦ ' + shape)
     await capture(i === 3 ? 'halo' : 'seraph', '#viewer')
   }
   await page.reload()
