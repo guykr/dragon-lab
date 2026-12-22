@@ -166,7 +166,9 @@ export function elemental(
     point(top, 1.31, c.iris)
   }
   if (d.tail === 6) point(plus(tail, [0.24, 0.63, 0]), 1.19, c.light, 0.59)
-  else if (d.body >= 10 && tailElement === 3) point(tail, 0.48, c.iris, 0.57)
+  // A bare tail carries no element either.
+  else if (d.tail === 7) {
+  } else if (d.body >= 10 && tailElement === 3) point(tail, 0.48, c.iris, 0.57)
   else if (tailElement === 1) flame(tail, d.body === 10 ? 0.56 : 1.343, 0.22)
   else if (tailElement === 0) {
     for (const sign of [-1, 1]) {

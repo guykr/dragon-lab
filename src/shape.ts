@@ -51,11 +51,12 @@ export function physique(d: DNA) {
 }
 
 // Which knobs a body can show. Serpents have no legs, wyverns no arms, and the
-// deep-sea body only flippers.
-export function adjusts(d: DNA, k: Knob | 'span') {
+// deep-sea body only flippers. A part that was left off has nothing to adjust.
+export function adjusts(d: DNA, k: Knob | 'span' | 'horns') {
   const young = !d.generation
   if (k === 'arms') return d.body !== 1 && d.body !== 2 && !(young && d.body === 4)
   if (k === 'legs') return d.body !== 2 && d.body !== 4 && d.body !== 7
+  if (k === 'horns') return d.crown !== 6
   if (k === 'span' || k === 'sweep') return d.wings !== 5
   return true
 }

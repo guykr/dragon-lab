@@ -11,6 +11,7 @@ import {
   retired,
   specimens,
   starters,
+  traits,
   generate,
   valid,
 } from '../src/dna.ts'
@@ -157,6 +158,10 @@ test('retired shapes stay valid in saves but are never offered or rolled', () =>
       assert.ok(!offered(k).includes(i))
       assert.ok(rows.every((d) => d[k] !== i))
     }
+  // A bare tail is only ever chosen.
   for (const k of ['wings', 'tail', 'pattern'])
-    assert.deepEqual(new Set(rows.map((d) => d[k])), new Set(offered(k)))
+    assert.deepEqual(
+      new Set(rows.map((d) => d[k])),
+      new Set(offered(k).filter((i) => k !== 'tail' || traits.tail[i] !== 'None')),
+    )
 })

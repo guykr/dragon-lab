@@ -31,6 +31,16 @@ import {
   Egg,
   Volume2,
   Camera,
+  Palette,
+  PawPrint,
+  BicepsFlexed,
+  Brush,
+  Smile,
+  Crown,
+  BookOpen,
+  Clock,
+  TrendingUp,
+  ArrowDownAZ,
   createIcons,
 } from 'lucide'
 import {
@@ -58,6 +68,7 @@ import {
   type DNA,
 } from './dna.ts'
 import { sculpted } from './adult.ts'
+import { style } from './dragon.ts'
 import { comparison } from './comparison.ts'
 import { adjusts } from './shape.ts'
 import {
@@ -74,7 +85,7 @@ import {
 import { earns, keep, lucky, recall } from './line.ts'
 import { link, linked, open, pack, unpack } from './share.ts'
 import { chime, knock, sound, sounding } from './sound.ts'
-import { studio, type Focus, type Shot } from './stage.ts'
+import { studio, type Detail, type Focus, type Shot } from './stage.ts'
 import { scenes, shapes, type Scene, type Shape } from './backdrop.ts'
 import { poses, posesOf, type PoseName } from './poses.ts'
 
@@ -210,29 +221,73 @@ function icons() {
       Egg,
       Volume2,
       Camera,
+      Palette,
+      PawPrint,
+      BicepsFlexed,
+      Brush,
+      Smile,
+      Crown,
+      BookOpen,
+      Clock,
+      TrendingUp,
+      ArrowDownAZ,
     },
   })
 }
 const menus = ['body', 'build', 'face', 'crown', 'wings', 'tail', 'pattern'] as const
 type Slider = Knob | 'size' | 'horns' | 'span' | 'hue'
 const sliders: Record<Slider, { title: string; min: number; max: number }> = {
-  size: { title: 'Body mass', min: 60, max: 140 },
+  size: { title: 'Body size', min: 60, max: 140 },
   horns: { title: 'Crown size', min: 60, max: 140 },
-  span: { title: 'Wingspan', min: 60, max: 140 },
-  hue: { title: 'Hue shift', min: -60, max: 60 },
+  span: { title: 'Wing size', min: 60, max: 140 },
+  hue: { title: 'Shade', min: -60, max: 60 },
   ...knobs,
 }
 const ranges = Object.keys(sliders) as Slider[]
 const optional = (k: Slider): k is Knob => k in knobs
 const amount = (k: Slider) => (optional(k) ? knob(d, k) : d[k])
-// Each framing of the dragon brings its own controls.
-const panels: Record<Focus, { menus: readonly (typeof menus)[number][]; ranges: Slider[] }> = {
-  body: {
-    menus: ['body', 'build', 'wings', 'tail', 'pattern'],
-    ranges: ['size', 'arms', 'legs', 'span', 'sweep'],
-  },
-  face: { menus: ['face', 'crown'], ranges: ['horns', 'muzzle', 'eyes', 'iris', 'skull'] },
+// One tab per part. Each shows pictures of this dragon wearing every option, and
+// only the sliders that belong to the part. The camera follows to the body or face.
+type Menu = (typeof menus)[number]
+type Part = {
+  title: string
+  icon: string
+  focus?: Focus
+  menu?: Menu
+  detail?: Detail
+  cols?: number
+  ranges: Slider[]
 }
+const drawing = (path: string) =>
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+  path +
+  '</svg>'
+const parts = {
+  color: { title: 'Color', icon: icon('palette'), ranges: ['hue'] },
+  body: { title: 'Type', icon: icon('paw-print'), focus: 'body', menu: 'body', cols: 4, ranges: [] },
+  build: { title: 'Body', icon: icon('biceps-flexed'), focus: 'body', menu: 'build', ranges: ['size', 'arms', 'legs'] },
+  pattern: { title: 'Skin', icon: icon('brush'), focus: 'body', menu: 'pattern', ranges: [] },
+  face: { title: 'Face', icon: icon('smile'), focus: 'face', menu: 'face', detail: 'head', cols: 2, ranges: ['muzzle', 'eyes', 'iris', 'skull'] },
+  crown: { title: 'Crown', icon: icon('crown'), focus: 'face', menu: 'crown', detail: 'head', ranges: ['horns'] },
+  wings: {
+    title: 'Wings',
+    icon: drawing('<path d="M3 20C3 10 9 4 21 3c-1 4-3 6-6 7 1 3-1 5-4 5 0 3-3 5-8 5Z"/><path d="M3 20C7 14 11 10 15 10"/>'),
+    focus: 'body',
+    menu: 'wings',
+    ranges: ['span', 'sweep'],
+  },
+  tail: {
+    title: 'Tail',
+    icon: drawing('<path d="M3 9c1 8 6 11 11 9 4-2 4-7 2-10"/><path d="M16 8c-3-1-4-3-3-6 2 1 3 1 4 0 1 1 2 1 4 0 1 4-1 6-5 6Z"/>'),
+    focus: 'body',
+    menu: 'tail',
+    detail: 'tail',
+    ranges: [],
+  },
+} satisfies Record<string, Part>
+type PartName = keyof typeof parts
+const partNames = Object.keys(parts) as PartName[]
+const partOf = (k: PartName): Part => parts[k]
 const rangeField = (k: Slider) =>
   '<label>' +
   sliders[k].title +
@@ -246,69 +301,133 @@ const rangeField = (k: Slider) =>
   sliders[k].max +
   '"></label>'
 el('fields').innerHTML =
-  '<div><h3>Element</h3><div class="opts element">' +
-  traits.element
-    .map(
-      (t, i) =>
-        '<button data-key="element" data-i="' +
-        i +
-        '" style="--tone:' +
-        colors[i] +
-        '">' +
-        icon(symbols[i]) +
-        t +
-        '</button>',
-    )
+  '<div id="parts" role="group" aria-label="Part to change">' +
+  partNames
+    .map((k) => '<button id="part-' + k + '" aria-controls="panel-' + k + '">' + parts[k].icon + parts[k].title + '</button>')
     .join('') +
-  '</div><div class="ranges tint">' +
-  rangeField('hue') +
-  '</div></div><div><div class="focus" role="group" aria-label="Controls for">' +
-  '<button id="focus-body" title="Zoom out to the whole body">Body</button>' +
-  '<button id="focus-face" title="Zoom in on the face">Face</button></div><div class="panels">' +
-  (Object.keys(panels) as Focus[])
-    .map(
-      (part) =>
-        '<div class="panel" id="panel-' +
-        part +
-        '"><div class="menus">' +
-        panels[part].menus
-          .map(
-            (k) =>
-              '<label>' +
-              k +
-              '<span><select id="' +
-              k +
-              '"></select>' +
-              icon('chevron-down') +
-              '</span></label>',
-          )
-          .join('') +
-        '</div><div class="ranges">' +
-        panels[part].ranges.map(rangeField).join('') +
-        '</div></div>',
-    )
+  '</div><div class="panels">' +
+  partNames
+    .map((k) => {
+      const { title, menu, cols = 3, ranges } = partOf(k)
+      const choices = menu
+        ? '<div id="' + menu + '" class="tiles" role="group" aria-label="' + title + '" style="--cols:' + cols + '"></div>'
+        : '<div class="opts element" role="group" aria-label="Element">' +
+          traits.element
+            .map((t, i) => '<button data-key="element" data-i="' + i + '" style="--tone:' + colors[i] + '">' + icon(symbols[i]) + t + '</button>')
+            .join('') +
+          '</div>'
+      return (
+        '<div class="panel" id="panel-' + k + '">' + choices +
+        (ranges.length ? '<div class="ranges">' + ranges.map(rangeField).join('') + '</div>' : '') +
+        '</div>'
+      )
+    })
     .join('') +
-  '</div></div>'
+  '</div>'
+let part: PartName = 'body',
+  framing: Focus = 'body'
+// The part to return to when the camera moves between the body and the face.
+const latest: Record<Focus, PartName> = { body: 'body', face: 'face' }
+function openPart(next: PartName) {
+  part = next
+  const { focus } = partOf(next)
+  if (focus) latest[focus] = next
+  for (const k of partNames) {
+    el('panel-' + k).hidden = k !== next
+    el('part-' + k).setAttribute('aria-pressed', String(k === next))
+  }
+}
 // The view reports whether it frames the body or the face, by zoom or button.
 function attend(focus: Focus) {
-  for (const part of Object.keys(panels) as Focus[]) {
-    el('panel-' + part).hidden = part !== focus
-    el('focus-' + part).setAttribute('aria-pressed', String(part === focus))
-  }
+  framing = focus
   el('portrait').setAttribute('aria-pressed', String(focus === 'face'))
-}
-attend('body')
-el('focus-body').onclick = () => view.portrait(false)
-el('focus-face').onclick = () => view.portrait(true)
-// List what is on offer, plus a retired shape this dragon already has.
-function options(k: (typeof menus)[number]) {
-  const list = traits[k].map((_, i) => i).filter((i) => offered(k).includes(i) || i === d[k])
-  const field = get(k) as unknown as HTMLSelectElement
-  if (field.dataset.list !== list.join()) {
-    field.dataset.list = list.join()
-    field.replaceChildren(...list.map((i) => new Option(traits[k][i], String(i))))
+  const { focus: mine } = partOf(part)
+  if (mine && mine !== focus) {
+    openPart(latest[focus])
+    stock()
   }
-  field.value = String(d[k])
+}
+openPart('body')
+for (const k of partNames)
+  el('part-' + k).onclick = () => {
+    openPart(k)
+    stock()
+    const { focus } = partOf(k)
+    if (focus && focus !== framing) view.portrait(focus === 'face')
+  }
+// List what is on offer, plus a retired shape this dragon already has. Going
+// without comes first.
+function options(k: Menu) {
+  const bare = (traits[k] as readonly string[]).indexOf('None')
+  const list = traits[k]
+    .map((_, i) => i)
+    .filter((i) => i !== bare && (offered(k).includes(i) || i === d[k]))
+  if (bare >= 0) list.unshift(bare)
+  const box = el(k)
+  if (box.dataset.list !== list.join()) {
+    box.dataset.list = list.join()
+    box.replaceChildren(
+      ...list.map((i) => {
+        const b = document.createElement('button'),
+          img = new Image()
+        b.dataset.value = String(i)
+        img.alt = ''
+        b.append(img, traits[k][i])
+        b.onclick = () => {
+          if (d[k] === i) return
+          d[k] = i
+          // Keep the camera on a face that is being worked on.
+          update(partOf(part).focus === 'body')
+        }
+        return b
+      }),
+    )
+  }
+  box.dataset.value = String(d[k])
+  for (const b of box.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.value === String(d[k])))
+}
+// Color sliders show the colors they pass through.
+function rainbow(k: 'hue' | 'iris', at: (n: number) => { getStyle(): string }) {
+  const { min, max } = sliders[k]
+  const stops = Array.from({ length: 13 }, (_, i) => at(min + ((max - min) * i) / 12).getStyle())
+  el(k).style.backgroundImage = 'linear-gradient(to right, ' + stops.join(', ') + ')'
+}
+// Previews show this dragon at the level on display, with every other part as it
+// is. Proportions stay out, so sliders never redraw them.
+const snaps = new Map<string, string>()
+let stocking = 0
+function stock(wait = 0) {
+  clearTimeout(stocking)
+  stocking = window.setTimeout(() => {
+    const { menu, detail = 'whole' } = partOf(part)
+    if (!menu || el('studio-controls').hidden) return
+    const model: DNA = { ...project(ages.valueAsNumber), size: 100, span: 100, horns: 100 }
+    for (const k of Object.keys(knobs) as Knob[]) delete model[k]
+    // Folded wings would hide the tail and crowd the face.
+    if (detail !== 'whole') model.wings = 5
+    for (const b of el(menu).children as HTMLCollectionOf<HTMLElement>) {
+      const v = { ...model, [menu]: Number(b.dataset.value) },
+        id = detail + key(v),
+        img = b.querySelector('img')!
+      if (img.dataset.of === id) continue
+      img.dataset.of = id
+      const show = (url: string) => {
+        if (img.dataset.of === id) img.src = url
+      }
+      if (snaps.has(id)) show(snaps.get(id)!)
+      else
+        queue.push(async () => {
+          // Skip what is no longer on screen. Opening its tab asks again.
+          if (img.dataset.of !== id) return
+          if (partOf(part).menu !== menu || el('studio-controls').hidden) return void delete img.dataset.of
+          const url = await view.peek(v, detail)
+          if (snaps.size > 160) snaps.delete(snaps.keys().next().value!)
+          snaps.set(id, url)
+          show(url)
+        })
+    }
+    pump()
+  }, wait)
 }
 const get = (k: string) => el(k) as HTMLInputElement
 const updateSaved = () => {
@@ -372,7 +491,7 @@ function update(reset = true, scrubbing = false, hatched?: () => void) {
   document.querySelectorAll<HTMLButtonElement>('.opts [data-key]').forEach((b) => {
     b.setAttribute(
       'aria-pressed',
-      String(d[b.dataset.key as 'body' | 'element'] === Number(b.dataset.i)),
+      String(d.element === Number(b.dataset.i)),
     )
   })
   menus.forEach(options)
@@ -381,7 +500,7 @@ function update(reset = true, scrubbing = false, hatched?: () => void) {
     const n = amount(k),
       { min, max } = sliders[k]
     field.value = String(n)
-    field.disabled = (optional(k) || k === 'span') && !adjusts(model, k)
+    field.disabled = (optional(k) || k === 'span' || k === 'horns') && !adjusts(model, k)
     field.style.setProperty('--percent', ((n - min) / (max - min)) * 100 + '%')
     el(k + 'Val').textContent = field.disabled ? '—' : n + (min < 0 ? '°' : '%')
   }
@@ -390,8 +509,13 @@ function update(reset = true, scrubbing = false, hatched?: () => void) {
   if (d.echo !== undefined && d.echo !== d.element)
     el('subtitle').innerHTML +=
       '<span style="color:' + colors[d.echo] + '"> + ' + traits.element[d.echo] + ' tail</span>'
+  el('fields').style.setProperty('--tone', colors[d.element])
+  rainbow('hue', (hue) => style({ ...model, hue }).skin)
+  rainbow('iris', (iris) => style({ ...model, generation: 0, iris }).iris)
   updateSaved()
   icons()
+  // Let the dragon itself appear before its previews.
+  stock(450)
   cancelAnimationFrame(draw)
   view.invalidate()
   // Update the readout immediately. Skip intermediate mesh builds during a drag.
@@ -418,17 +542,10 @@ el('fields')
   .forEach(
     (b) =>
       (b.onclick = () => {
-        const k = b.dataset.key as 'body' | 'element'
-        d[k] = Number(b.dataset.i)
-        update(k === 'body')
+        d.element = Number(b.dataset.i)
+        update(false)
       }),
   )
-for (const k of menus)
-  get(k).onchange = () => {
-    d[k] = Number(get(k).value)
-    // Keep the camera on a face that is being worked on.
-    update(!panels.face.menus.includes(k))
-  }
 for (const k of ranges) {
   get(k).oninput = () => {
     const n = Number(get(k).value)
@@ -588,7 +705,7 @@ el('growth').onclick = () => {
     }),
   )
 }
-const comparisons = comparison(el('comparison'), view.study, (v, age, face) => {
+const comparisons = comparison(el('comparison'), view.study, picture, (v, age, face) => {
   dialog.close()
   loadInStudio(v)
   ages.value = String(age)
@@ -647,7 +764,8 @@ const picked = () =>
 // The Saved window has two shelves: the dragons, which can be searched and
 // sorted, and the discovery book.
 const search = el('search') as HTMLInputElement,
-  sort = el('sort') as HTMLSelectElement
+  sorts = el('sort').querySelectorAll('button')
+let order = 'new'
 let siftElement = -1,
   siftRare = false
 function sifted() {
@@ -665,7 +783,7 @@ function sifted() {
     name: (a, b) => called(a).localeCompare(called(b)),
     body: (a, b) => traits.body[a.body].localeCompare(traits.body[b.body]) || a.element - b.element,
   }
-  return by[sort.value] ? list.sort(by[sort.value]) : list
+  return by[order] ? list.sort(by[order]) : list
 }
 function shelve(book: boolean) {
   el('shelf').hidden = false
@@ -696,7 +814,13 @@ el('sift-rare').onclick = () => {
   siftRare = !siftRare
   shelve(false)
 }
-search.oninput = sort.onchange = () => shelve(false)
+search.oninput = () => shelve(false)
+for (const b of sorts)
+  b.onclick = () => {
+    order = b.dataset.value!
+    for (const other of sorts) other.setAttribute('aria-pressed', String(other === b))
+    shelve(false)
+  }
 el('show-saved').onclick = () => shelve(false)
 el('show-book').onclick = () => shelve(true)
 
@@ -1064,6 +1188,7 @@ function arrange() {
   el('poses').hidden = el('photo-controls').hidden = !posing
   document.body.classList.toggle('breeding', breeding)
   document.body.classList.toggle('posing', posing)
+  if (!el('studio-controls').hidden) stock(450)
 }
 // Photo mode: hold a pose, turn the dragon, pick a frame and export it.
 const shot: Shot = { pose: 'regal', scene: 'stage', shape: 'square' }
@@ -1512,6 +1637,7 @@ function selectChild(i: number, onHatch?: () => void) {
   el('gen').textContent = 'Generation ' + d.generation
   const row = (gene: keyof Picks, title: string, value: string, side: Source) =>
     '<div><span>' +
+    (gene === 'echo' ? icon('palette') : parts[gene].icon) +
     title +
     '</span><strong>' +
     value +
@@ -1543,8 +1669,9 @@ function selectChild(i: number, onHatch?: () => void) {
       .join('') +
     '</b></div>'
   el('source').innerHTML =
-    genes.map((k) => row(k, k, traits[k][child[k]], from[k])).join('') +
-    row('echo', 'Tail element', traits.element[child.echo!], echoFrom)
+    genes.map((k) => row(k, parts[k].title, traits[k][child[k]], from[k])).join('') +
+    row('echo', 'Tail color', traits.element[child.echo!], echoFrom)
+  icons()
   const all = [...genes, 'echo'] as const
   el('pick-A').setAttribute('aria-pressed', String(all.every((k) => picks[k] === 'A')))
   el('pick-B').setAttribute('aria-pressed', String(all.every((k) => picks[k] === 'B')))

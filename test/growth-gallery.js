@@ -20,7 +20,7 @@ try {
   const url = process.env.LAB_URL || 'http://127.0.0.1:5188/'
   await page.goto(url + '#growth-gallery')
   const rows = page.locator('.study-scroll section')
-  const jump = page.locator('.study-tools select')
+  const jump = page.locator('.study-jump button')
   await page.waitForSelector('#comparison:visible')
   assert.equal(await rows.count(), 13)
   assert.equal(await rows.locator('button').count(), 39)
@@ -37,7 +37,7 @@ try {
   await ready(1)
   await page.screenshot({ path: 'previews/growth-gallery.png' })
   for (let i = 0; i < 13; i++) {
-    await jump.selectOption(String(i))
+    await jump.nth(i).click()
     await ready(i)
     console.log(await rows.nth(i).locator('h3').innerText())
   }
@@ -87,7 +87,7 @@ try {
   const { writeFile } = await import('node:fs/promises')
   for (const [i, png] of (await page.evaluate(() => window.sheets)).entries())
     await writeFile('previews/growth-' + (i + 1) + '.png', Buffer.from(png, 'base64'))
-  await jump.selectOption('0')
+  await jump.first().click()
   await page.getByText('Shared scale', { exact: true }).click()
   const fits = await rows
     .first()

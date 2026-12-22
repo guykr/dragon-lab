@@ -35,8 +35,8 @@ try {
         return {
           src: document.querySelector('#stage canvas').toDataURL(),
           name:
-            Number(document.querySelector('#body').value) < 3
-              ? document.querySelector('#body').selectedOptions[0].textContent
+            Number(document.querySelector('#body').dataset.value) < 3
+              ? document.querySelector('#body [aria-pressed=true]').textContent
               : document.querySelector('h1').textContent,
         }
       }),
@@ -98,7 +98,8 @@ try {
       await record()
     }
     for (const i of [0, 1, 2]) {
-      await page.locator('#body').selectOption(String(i))
+      await page.click('#part-body')
+      await page.click(`#body [data-value="${i}"]`)
       await record()
     }
     await print('other-adults', 5, 1900)
@@ -188,7 +189,7 @@ try {
       () => document.querySelector('#portrait')?.getAttribute('aria-pressed') === 'true',
     )
     assert.equal(await page.locator('#age').inputValue(), '8')
-    assert.equal(await page.locator('#body').inputValue(), String(10 + i))
+    assert.equal(await page.locator('#body').getAttribute('data-value'), String(10 + i))
     assert.match(await page.locator('#save span').textContent(), /^Saved? Lv 8$/)
     await capture(element + '-study', 'body')
   }
@@ -205,7 +206,7 @@ try {
   )
   for (let i = 0; i < 3; i++) {
     await page.locator('#lineup button').nth(i).click()
-    assert.equal(await page.locator('#body').inputValue(), String(10 + i))
+    assert.equal(await page.locator('#body').getAttribute('data-value'), String(10 + i))
     assert.equal(await page.locator('#level').innerText(), 'Level 1')
     if (i === 1) await capture('hatchling-studio', 'body')
   }

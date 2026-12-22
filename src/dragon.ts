@@ -21,7 +21,7 @@ const hex = (s: string) => new T.Color('#' + s)
 // Swimmers have wet, smooth skin.
 const sleek = (d: DNA) => d.body === 7 || d.body === 11
 const mix = (a: T.Color, b: T.Color, t: number) => a.clone().lerp(b, t)
-function style(d: DNA) {
+export function style(d: DNA) {
   const coat =
     d.body === 10 && d.element === 2
       ? ['373849', '777883', 'aaa8a8', 'ded6cb', '948379', 'ff9926', '212331']
@@ -730,14 +730,14 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, dir: V, preview: boolean) {
 export function dragon(d: DNA, materials: Materials, preview = false) {
   const c = style(d)
   if (sculpted(d)) {
-    const { torso, wings, glows, ...model } = sculptAdult(
+    const { wings, glows, ...model } = sculptAdult(
       d,
       c,
       style({ ...d, generation: 0, echo: undefined, iris: undefined }),
       materials,
       preview,
     )
-    const sparks = accents(d, materials, torso, model.head, wings, 0.3)
+    const sparks = accents(d, materials, model.torso, model.head, wings, 0.3)
     const pose = (t: number, gaze?: GazeInput, motion?: Motion) => {
       model.pose(t, gaze, motion)
       sparks.update(t)
@@ -773,7 +773,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   root.add(fx.group)
   fx.group.visible = d.body < 10
   const secondary = d.echo === undefined ? c : style({ ...d, element: d.echo, hue: 0, echo: undefined })
-  if (d.tail !== 6) tailTip(body, d, secondary, spine.at(-1)!, plus(spine.at(-1)!, times(spine.at(-2)!, -1)), preview)
+  if (d.tail < 6) tailTip(body, d, secondary, spine.at(-1)!, plus(spine.at(-1)!, times(spine.at(-2)!, -1)), preview)
   const emotion = expression(d)
   const { head, emote, lamp, halo } = face(d, c, materials, preview)
   head.position.set(hx, hy, 0)
@@ -866,5 +866,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   lamp.visible = false
   if (!preview) shadeCreases(root)
   lamp.visible = true
-  return { root, head, age: 0, pose, c, sparkles: fx.points, accents: sparks.all, glows: [...glow, ...halo], portrait: undefined }
+  const tail = spine.at(-1)!
+  const tip: V = plus(tail, [0, rise(tail[0], tail[1]), 0])
+  return { root, head, torso, tip, age: 0, pose, c, sparkles: fx.points, accents: sparks.all, glows: [...glow, ...halo], portrait: undefined }
 }

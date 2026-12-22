@@ -18,6 +18,7 @@ export function crown(out: Hide, f: Field, kit: Kit, head: Head) {
   const keratin = (t: number, a = 0): Rgb =>
     dim(mixC(dim(P.horn, 0.62), mixC(P.horn, P.tip, 0.4), t), 0.88 + 0.12 * Math.abs(Math.cos(a)))
 
+  if (d.crown === 6) return
   if (d.crown === 4) return head.scimitar(out, f)
   for (const s of [1, -1]) {
     const H = place(seat.horn, s)
