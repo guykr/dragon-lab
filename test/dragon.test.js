@@ -191,7 +191,8 @@ test('adult studies keep level one DNA and support every inherited face at both 
     for (let face = 0; face < 4; face++)
       for (const preview of [false, true]) {
         const { root, head, pose, accents } = dragon(
-          { ...study, face, generation: 7 },
+          // A crossed tail keeps every study on the modular model.
+          { ...study, tail: 1, face, generation: 7 },
           materials,
           preview,
         )
@@ -231,7 +232,7 @@ test('adult jaws, nostrils and brows move independently and return to rest', () 
   const materials = finishes()
   const proportions = []
   for (const face of [0, 1, 2, 3]) {
-    const d = { ...portraitStudies[1], face, generation: 7 }
+    const d = { ...portraitStudies[1], tail: 1, face, generation: 7 }
     const { root, head, pose } = dragon(d, materials)
     const groups = ['Bite', 'Nostrils', 'Left brow', 'Right brow'].map((name) =>
       head.getObjectByName(name),
@@ -485,7 +486,11 @@ test('a flight feather curves away from its shaft and tapers to both ends', () =
 test('cursor gaze follows the camera, respects eye limits and yields to idle and still poses', () => {
   const materials = finishes()
   const camera = new OrthographicCamera(-3, 3, 2, -2, 0.1, 60)
-  for (const dna of [hatchlings[0], { ...portraitStudies[1], generation: 7 }]) {
+  for (const dna of [
+    hatchlings[0],
+    { ...portraitStudies[0], generation: 7 },
+    { ...portraitStudies[1], generation: 7 },
+  ]) {
     const { root, head, pose } = dragon(dna, materials, true)
     const eye = head.children.find((m) => m.material === materials.cornea).geometry.attributes.look
     const gaze = () => [eye.getX(0), eye.getX(eye.count / 2), eye.getY(0)]

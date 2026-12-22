@@ -73,8 +73,9 @@ test('each body supports all inherited faces with mixed elements, sizes and muta
 
 test('breath moves the thorax and its covering together and leaves paws planted', () => {
   const m = finishes()
+  // A crossed tail keeps every study on the modular model.
   for (const study of portraitStudies) {
-    const { root, pose, accents } = dragon({ ...study, generation: 7 }, m)
+    const { root, pose, accents } = dragon({ ...study, tail: 1, generation: 7 }, m)
     const anchor = accents.find((o) => o.name === 'Element body')
     const muscles = anchor.parent.children.filter((o) => o.isMesh && o.morphTargetInfluences)
     assert.ok(muscles.some((o) => o.material === m.armor))

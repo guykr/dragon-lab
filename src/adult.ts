@@ -84,12 +84,13 @@ export interface Sculpt {
   jaw: (f: Field) => void
   hinge: [number, number]
   bite: number
+  shut: number // how far cubs close a jaw sculpted open
   eye: { at: V; r: number; tilt: number; open: [number, number]; glow: number; age?: number; tint?: Rgb }
   coat: Coating
   jawCoat: Coating
   plate: { thick: number; stretch: (s: Sample) => number; keel: number; lift: number }
   // Underside from the throat to the tail, as centers inside the body.
-  belly: { path: V[]; down: V[]; wide: number[]; bands: number; chevron: number }
+  belly: { path: V[]; down: V[]; wide: number[]; bands: number; chevron: number; lift: number }
   spine: {
     path: V[]
     count: number
@@ -118,6 +119,19 @@ export interface Sculpt {
 
 export const rgb = (color: T.Color): Rgb => [color.r, color.g, color.b]
 export const hex = (s: string) => rgb(new T.Color('#' + s))
+// Settle inherited pigments into the lineage's own colors with age. The tones
+// are tuned at one hue, so an edited or inherited hue turns them from there.
+// Horn and claw stay neutral, and echoes remain readable.
+export function settle(base: Palette, tones: Record<keyof Palette, string>, tuned: number, d: DNA, age: number) {
+  const t = (d.echo === undefined ? 1 : 0.55) * (0.5 + 0.5 * age)
+  const out = { ...base }
+  for (const key of Object.keys(tones) as (keyof Palette)[]) {
+    const keratin = key === 'horn' || key === 'claw'
+    const tone = new T.Color('#' + tones[key]).offsetHSL(keratin ? 0 : (d.hue - tuned) / 360, 0, 0)
+    out[key] = mixC(base[key], rgb(tone), t)
+  }
+  return out
+}
 
 const eyeSpace = new T.Vector3(-0.63, 0.07, 0.67)
 
@@ -207,8 +221,7 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
     jawField = new Field()
   model.body(field)
   model.jaw(jawField)
-  const bind = (p: V): number[] => {
-    const { part } = field.sample(...p)
+  const bind = (p: V, part = field.sample(...p).part): number[] => {
     if (part === PART.head) return [2, 0, 0, 0, 1, 0, 0, 0]
     if (part === PART.tail) {
       let best = 1e9,
@@ -243,6 +256,7 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
   function skin(out: Hide, f: Field, coat: Coating, mesh: { pos: number[]; idx: number[] }) {
     const nor: number[] = [],
       uv: number[] = [],
+      parts: number[] = [],
       col: Rgb[] = []
     for (let i = 0; i < mesh.pos.length; i += 3) {
       const p: V = [mesh.pos[i], mesh.pos[i + 1], mesh.pos[i + 2]]
@@ -250,17 +264,18 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
       nor.push(...n)
       const s = f.sample(...p),
         q = kit.unhead(p)
+      parts.push(s.part)
       const bare = coat.base?.(p, n, s, q)
       const open = f.open(p, n)
       const { top, groove } = coat.paint(p, n, s, q, open)
       const plated = coat.size(p, n, s, q) > 0
       // Ridges thinner than this probe are worn pale.
       const worn = clamp((f.at(...add(p, n, -0.075)) + 0.075) / 0.05)
-      const tone = bare ?? (plated ? groove : mixC(top, palette.tip, 0.42 * worn))
+      const tone = bare ?? (plated ? groove : mixC(top, palette.tip, (s.part === PART.head ? 0.42 : 0.12) * worn))
       col.push(dim(tone, bare && Math.max(...bare) > 1 ? 1 : open))
       uv.push(bare || plated ? 0.1 : 1, clamp((s.scale - 0.035) / 0.03))
     }
-    out.put(model.finish, mesh.pos, mesh.idx, (i) => col[i], { nor, uv })
+    out.put(model.finish, mesh.pos, mesh.idx, (i) => col[i], { nor, uv, parts })
   }
   function cover(out: Hide, f: Field, coat: Coating, mesh: { pos: number[] }, scale: number) {
     const grow = preview ? 1.75 : 1
@@ -284,21 +299,48 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
       wide: model.belly.wide[i] + (model.belly.wide[i + 1] - model.belly.wide[i]) * (x - i),
     }
   }
-  const bellyRows = Array.from({ length: 61 }, (_, i) => bellyRow(i / 60))
-  const underside = (p: V) => {
-    let best = 1e9,
-      result = 9
-    bellyRows.forEach(({ o, down, wide }, i) => {
-      const v = sub(p, o)
-      const depth = dot(v, down)
-      const ahead = sub(bellyRows[Math.min(60, i + 1)].o, bellyRows[Math.max(0, i - 1)].o)
-      const off = Math.abs(dot(v, unit(ahead)))
-      if (off < best && dot(v, v) < 1.4) {
+  // Flattened rows: center, unit direction along the body, down and half width.
+  const ROWS = 61
+  const rows = new Float64Array(ROWS * 10)
+  const line = Array.from({ length: ROWS }, (_, i) => bellyRow(i / (ROWS - 1)))
+  line.forEach(({ o, down, wide }, i) =>
+    rows.set([...o, ...unit(sub(line[Math.min(ROWS - 1, i + 1)].o, line[Math.max(0, i - 1)].o)), ...down, wide], i * 10),
+  )
+  // Angle from the belly midline, as a fraction of the half width.
+  const underside = ([px, py, pz]: V) => {
+    let best = 0.09,
+      at = -1
+    for (let r = 0; r < rows.length; r += 10) {
+      const x = px - rows[r],
+        y = py - rows[r + 1],
+        z = pz - rows[r + 2]
+      const off = Math.abs(x * rows[r + 3] + y * rows[r + 4] + z * rows[r + 5])
+      if (off < best && x * x + y * y + z * z < 1.4) {
         best = off
-        result = Math.abs(Math.atan2(v[2], depth)) / wide
+        at = r
       }
-    })
-    return best < 0.09 ? result : 9
+    }
+    if (at < 0) return 9
+    const depth = (px - rows[at]) * rows[at + 6] + (py - rows[at + 1]) * rows[at + 7]
+    return Math.abs(Math.atan2(pz - rows[at + 2], depth)) / rows[at + 9]
+  }
+  // Inherited markings over the trunk, limbs and tail. Pearl is the plain coat.
+  const marked = (top: Rgb, [x, y, z]: V, n: V, part: number): Rgb => {
+    const { sin, cos } = Math
+    const flank = part === PART.head ? 0.3 : 1
+    if (d.pattern === 0) {
+      const spot = sin(5.2 * x + 1.7 * sin(2.3 * y)) * cos(4.9 * y + 1.4 * sin(2.9 * x)) + 0.25 * cos(6 * z)
+      return mixC(top, palette.tip, 0.62 * flank * step(spot, 0.34, 0.62))
+    }
+    if (d.pattern === 1) {
+      const wave = sin(6.4 * x - 2.1 * y + 0.8 * sin(3.4 * y) + 0.5 * sin(5 * z))
+      return mixC(top, dim(palette.deep, 0.4), 0.95 * flank * step(wave + 0.3 * n[1], 0.02, 0.3))
+    }
+    if (d.pattern === 2) {
+      const star = sin(11.3 * x + 3 * sin(4.1 * y)) * cos(12.7 * y + 3 * sin(3.7 * z)) * cos(9.1 * z + 2 * x)
+      return mixC(mixC(top, palette.deep, 0.62 * flank), palette.tip, flank * step(star, 0.6, 0.78))
+    }
+    return top
   }
   const guarded: Coating = {
     base: (p, n, s, q) =>
@@ -306,7 +348,10 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
       (s.part !== PART.limb && s.part !== PART.paw && s.part !== PART.head && underside(p) < 0.9
         ? palette.shade
         : undefined),
-    paint: model.coat.paint,
+    paint: (p, n, s, q, open) => {
+      const coat = model.coat.paint(p, n, s, q, open)
+      return { ...coat, top: marked(coat.top, p, n, s.part) }
+    },
     size: (p, n, s, q) => {
       if (s.part !== PART.limb && s.part !== PART.paw && underside(p) < 0.93) return 0
       return model.coat.size(p, n, s, q)
@@ -357,7 +402,7 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
           const edge = s > 0.97 ? 0.2 : 1
           // A low central keel and a slight cup in each half.
           const keel = 0.028 * Math.exp(-((s / 0.1) ** 2)) - 0.012 * Math.exp(-(((s - 0.45) / 0.3) ** 2))
-          pos.push(...add(q, n, (lift + keel * (lift > 0 ? 1 : 0)) * edge * kit.sheet.k * 86))
+          pos.push(...add(q, n, (lift + keel * (lift > 0 ? 1 : 0)) * edge * kit.sheet.k * 100 * model.belly.lift))
           const shade = field.open(q, n)
           const pale = mixC(palette.shade, palette.belly, clamp([-0.1, 0.3, 0.78, 1.2, 0.6, -0.1][r]))
           col.push(dim(mixC(pale, palette.warm, 0.55 * step(s, 0.62, 1)), shade * tint))
@@ -467,7 +512,7 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
     )
     follow(mood, gaze)
     look(mood)
-    jaw.rotation.z = model.bite * (mood.bite - 0.12)
+    jaw.rotation.z = model.bite * (mood.bite - 0.12) - model.shut * youth
     tails.forEach((b, i) => {
       const wave = Math.sin(t * 0.9 - i * 0.8) - Math.sin(-i * 0.8)
       b.rotation.y = wave * (0.035 + 0.03 * i)
@@ -479,7 +524,14 @@ export function sculptAdult(d: DNA, c: Style, materials: Materials, preview: boo
     })
   }
   pose(0)
-  return { root, head, age, pose, c, torso: flesh, wings }
+  // Close-up framing, from the horns to the chin, in head units.
+  const [px, py, half] = spec.portrait
+  const middle = h(px, py)
+  const portrait = {
+    at: [(middle[0] - seat.x) / hs, (middle[1] - seat.y) / hs, 0] as V,
+    half: (half * hk) / hs,
+  }
+  return { root, head, age, pose, c, torso: flesh, wings, portrait }
 }
 
 // Curved panels hung between the fingers, torn along the trailing edge.
@@ -521,7 +573,7 @@ function membranes(
         const phi = (j / sides) * Math.PI * 2
         const grain = 1 + 0.06 * Math.sin(t * 90 + j * 2.4)
         pos.push(...add(add(o, a, Math.cos(phi) * r * grain), b, Math.sin(phi) * r * grain))
-        col.push(dim(mixC(palette.bone, palette.skin, 0.35 * joint), 0.7 + 0.28 * Math.sin(phi) + 0.22 * joint))
+        col.push(dim(mixC(palette.bone, palette.skin, 0.35 * joint), 0.86 + 0.24 * Math.sin(phi) + 0.2 * joint))
         const q = i * sides + j,
           next = i * sides + ((j + 1) % sides)
         if (i) idx.push(q - sides, next - sides, q, next - sides, next, q)

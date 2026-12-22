@@ -71,7 +71,7 @@ Run individual scripts from the project root. They default to the Vite server on
 | `node test/growth-gallery.js` | All 39 body portraits, four views, selection and mobile layout |
 | `node test/fidelity.js` | Refinement, interruption, camera controls, Combine and transparent export |
 
-Two additional scripts import TypeScript modules directly and require a running Vite server. Both respect `LAB_URL` over HTTP. Run `node test/hatchlings.js` for hatchling turnarounds and close-ups, optionally with `--fidelity`. Use `node test/expression.js` for adult studies and exact animation frames. Generated captures go to ignored `previews/` and repeated runs replace same-named files.
+Three additional scripts import TypeScript modules directly and require a running Vite server. All respect `LAB_URL` over HTTP. Run `node test/turnaround.js ember` or `tide` to place a sculpted adult beside its concept turnaround in four body and four head views. Run `node test/hatchlings.js` for hatchling turnarounds and close-ups, optionally with `--fidelity`. Use `node test/expression.js` for adult studies and exact animation frames. Generated captures go to ignored `previews/` and repeated runs replace same-named files.
 
 ## Generator
 
@@ -94,6 +94,8 @@ Two additional scripts import TypeScript modules directly and require a running 
 - `src/fidelity.ts` accumulates a subpixel grid and a distributed key light in linear color. With floating-point color buffers, it also adds a prefiltered room environment. Work buffers are limited to 4.4 million pixels each. `src/groom.ts` expands loose coat guides on the GPU only for these stills and computes the highlight along each strand from the studio lights. These extra instances are outside the live geometry budget.
 - `src/stage.ts` frames the meshes with an orthographic camera, lights and shadows. Gallery images are rendered from the same generator in one shared thumbnail renderer.
 - `src/development.ts` defines the adult landmarks for each inherited body type. `src/comparison.ts` queues visible portraits, reuses their encoded images and aligns each row from the orthographic camera bounds.
+- `src/adult.ts` sculpts grown Wolfkin and Skipper from their turnaround sheets. `sculpted()` selects them from level 2 when the face, crown, wings and tail are native to the lineage and there is no mutation. Every other combination, and every hatchling, uses the modular model above. `src/ember.ts` and `src/tide.ts` hold the landmarks in sheet pixels, colors and ornaments.
+- `src/field.ts` blends tapered capsules into a distance field and extracts the skin. `src/plating.ts` grows plates, belly shields, blades and spikes on it and binds them to the skeleton. `src/scales.ts` shades the fine hide, horn, wing membranes and water. `test/adult.test.js` covers budgets, repeatability, motion and trait edits.
 - `src/main.ts` manages controls and local saves.
 
 This is an appearance prototype. The modular surfaces can intersect at extreme proportions. The idle pose uses groups. A production rig, locomotion and combat are outside this version. Levels currently affect visual growth and mutation eligibility.

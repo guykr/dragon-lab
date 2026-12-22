@@ -19,6 +19,7 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 | Trait IDs, seeds, levels, inheritance, mutations | `dna.ts`, `breeding.ts` | `breeding.test.js`, `combine.js`, `evolution.js` |
 | Studio, saved DNA, level projections, Combine | `main.ts` (`choose`, `project`, `update`, `clutch`), `style.css`, root `index.html` | `browse.js`, `maturity.js` |
 | Body plans, silhouettes, paws, wings, skinning | `development.ts`, `anatomy.ts`, `torso.ts`, `sculpt.ts`, `limbs.ts`, `species.ts`, `dragon.ts` | `anatomical.test.js`, `dragon.test.js`, `growth-gallery.js` |
+| Sculpted Wolfkin and Skipper adults | `adult.ts` (`sculpted` gate), `ember.ts`, `tide.ts`, `field.ts`, `plating.ts`, `scales.ts` | `adult.test.js`, `turnaround.js` |
 | Faces, beaks, fur, scales | `cranium.ts`, `face.ts`, `mature.ts`, `junction.ts`, `hatchling.ts`, `hide.ts`, `groom.ts` | `face-surface.test.js`, `hatchlings.js`, `expression.js` |
 | Tracking, expressions, breathing, effects | `stage.ts` → `dragon.ts` pose → `eyes.ts`, plus `breath.ts`, `elements.ts`, `sparks.ts` | `dragon.test.js`, `expression.js`, live `#portrait` |
 | Materials, lighting, cameras, PNG, comparison | `mesh.ts`, `occlusion.ts`, `stage.ts`, `fidelity.ts`, `comparison.ts` | `fidelity.test.js`, `fidelity.js`, `growth-gallery.js` |
@@ -29,6 +30,7 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 - A clutch has six siblings. The catalyst changes elemental expression while seed, anatomy and mutation stay fixed for a given parent pair and sibling. Keep visual randomness deterministic and independent of breeding rolls.
 - Actual level is generation + 1. A merge advances the higher parent by one level. Mutations unlock at level 4. Skeletal maturity peaks at 8, scale can keep growing. The level slider previews a copy. Save and breeding use actual DNA, PNG uses the displayed dragon.
 - Body and face can be inherited independently. Check crossed traits and special jaws. The head faces local −X. Apply gaze to a fresh resting pose each frame. `pose(0)` without input must produce a repeatable still. Keep seeded brow bias and pigmentation stable through animation.
+- Grown Wolfkin and Skipper with native parts use the sculpted model. Crossed parts, mutations and Gryphon still use the modular one. Every slider, marking, element and echo must keep changing both.
 - Keep the live renderer responsive. The `preview` argument to `dragon()` selects cheaper geometry for thumbnails, unrelated to level previews. Keep full-detail meshes for the main view. Dispose replaced geometry and reuse shared materials. Consult the scoped mesh and triangle assertions in `test/dragon.test.js` before raising budgets.
 - Preserve the offline single-file build. Keep generated `dist/`, `previews/`, local dependencies and test reports out of commits. The supplied images in `docs/references/` are design inputs only.
 

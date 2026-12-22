@@ -13,6 +13,8 @@ These are the original user-provided images, in left-to-right order within each 
 | [Level 1 profile](references/hatchlings-side.png) | Brow-to-nose curve, wing roots, posture, belly and tail balance |
 | [Level 1 rear three-quarter](references/hatchlings-rear.png) | Nape, fur flow, folded wings, dorsal fins, layered feathers and tail joins |
 | [Adult concept](references/adults.png) | Mature skulls, weight, wing span, elemental lighting and distinct adult silhouettes |
+| [Adult Ember turnaround](references/adult-ember-turnaround.png) | Level 8 Wolfkin: wedge muzzle, V brow, glowing gullet, cracked shoulder plates, spine blades |
+| [Adult Tide turnaround](references/adult-tide-turnaround.png) | Level 8 Skipper: upright stance, closed smirk, cheek frill, belly bands, water at the tail |
 
 ## Three visual anchors
 

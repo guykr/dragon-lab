@@ -1,4 +1,4 @@
-import { PART, hex, rgb, type Coating, type Kit, type Palette, type Sculpt, type Sheet } from './adult.ts'
+import { PART, hex, rgb, settle, type Coating, type Kit, type Palette, type Sculpt, type Sheet } from './adult.ts'
 import type { Style } from './dragon.ts'
 import type { DNA } from './dna.ts'
 import type { Field } from './field.ts'
@@ -28,25 +28,20 @@ function palette(d: DNA, c: Style, age: number): Palette {
     glow: rgb(c.accent),
   }
   if (!water) return base
-  const native: Palette = {
-    skin: hex('2c70a8'),
-    deep: hex('123a5c'),
-    warm: hex('58a6d4'),
-    belly: hex('a4c6c8'),
-    shade: hex('44747f'),
-    horn: hex('8f9cb2'),
-    tip: hex('acd9ef'),
-    claw: hex('45464c'),
-    web: hex('62b7c2'),
-    bone: hex('3a7fa8'),
-    glow: hex('7fdcff'),
+  const tones = {
+    skin: '2c70a8',
+    deep: '123a5c',
+    warm: '58a6d4',
+    belly: '9fc4cf',
+    shade: '44747f',
+    horn: '8f9cb2',
+    tip: 'acd9ef',
+    claw: '45464c',
+    web: '56a8cc',
+    bone: '3a7fa8',
+    glow: '7fdcff',
   }
-  return Object.fromEntries(
-    Object.entries(native).map(([key, v]) => [
-      key,
-      mixC(base[key as keyof Palette], v, (d.echo === undefined ? 1 : 0.55) * (0.5 + 0.5 * age)),
-    ]),
-  ) as unknown as Palette
+  return settle(base, tones, 0, d, age)
 }
 
 function build(kit: Kit): Sculpt {
@@ -196,7 +191,7 @@ function build(kit: Kit): Sculpt {
       f.cone(hj(573, 361.5, z(26), 4), hj(599, 354.5, z(41), 5), { ...face, blend: 0.012, cut: true })
       // Folds under the cheekbone and behind the nostril.
       f.cone(hj(546, 388, z(20), 2.6), hj(572, 383, z(33), 2.4), { ...face, blend: 0.03, cut: true })
-      f.cone(hj(526, 391, z(11), 2), hj(536, 382, z(18.5), 3), { ...face, blend: 0.012, cut: true })
+      f.cone(hj(525, 391, z(11), 2.6), hj(535, 382, z(19), 4), { ...face, blend: 0.012, cut: true })
       // Forehead ribs.
       f.cone(hj(576, 351, z(8), 1.8), hj(618, 311, z(17), 2.6), { ...face, blend: 0.03 })
     }
@@ -252,7 +247,7 @@ function build(kit: Kit): Sculpt {
     },
     base(p, n, s, q) {
       if (s.part !== PART.head) return
-      if (nostril(q) < 3.2) return hex('0b1720')
+      if (nostril(q) < 4.2) return hex('0b1720')
       if (palate(n, q)) return dim(inside, 0.5)
     },
   }
@@ -270,7 +265,7 @@ function build(kit: Kit): Sculpt {
 
   const bone = (t: number): Rgb => mixC(mixC(P.deep, P.skin, 0.6), P.tip, t ** 0.8)
   const silver = (t: number): Rgb => mixC(dim(P.horn, 0.62), mixC(P.horn, P.tip, 0.45), t ** 0.7)
-  const ivory = (t: number): Rgb => mixC(hex('b0a98f'), hex('f3efdf'), step(t, 0, 0.45))
+  const ivory = (t: number): Rgb => mixC(hex('cfcab8'), hex('f3efdf'), step(t, 0, 0.45))
   const nail = (t: number): Rgb => mixC(P.claw, hex('9a938a'), t ** 2 * 0.7)
   const spike = spiker(rng, bone)
 
@@ -454,7 +449,7 @@ function build(kit: Kit): Sculpt {
   }
   function teeth(out: Hide, s: number, lower: boolean) {
     const n = 15
-    for (let i = 0; i < n; i++) {
+    for (let i = lower ? 2 : 0; i < n; i++) {
       const t = i / (n - 1)
       const x = 530 + 72 * t,
         z = 4 + 27 * t ** 0.95
@@ -523,10 +518,10 @@ function build(kit: Kit): Sculpt {
         const c = add(add(end, fall, 0.7), [rng() - 0.6, rng() * 0.9, rng() - 0.5], 0.28)
         const r = (0.011 + 0.026 * rng() ** 2) * age
         c[1] = Math.max(r, c[1])
-        thorn(out, [add(c, [0, 1, 0], -r), c, add(c, [0, 1, 0], r)], [0, r, 0], () => tint(0.8), {
+        thorn(out, [add(c, [0, 1, 0], -r), c, add(c, [0, 1, 0], r)], [0, 0.75 * r, r, 0.75 * r, 0], () => tint(0.8), {
           finish: 'water',
           sides: 7,
-          steps: 6,
+          steps: 8,
           anchor: p,
         })
       }
@@ -547,7 +542,8 @@ function build(kit: Kit): Sculpt {
     jaw,
     hinge: [640, 374],
     bite: 0.15,
-    eye: { at: [589, 358.5, 26.5], r: 8.8, tilt: 0.3, open: [0.52, 0.62], glow: 1.5, tint: hex('3f8fe8') },
+    shut: 0,
+    eye: { at: [589, 358.5, 26.5], r: 8.8, tilt: 0.3, open: [0.36, 0.56], glow: 1.5, tint: hex('3f8fe8') },
     coat,
     jawCoat,
     plate: {
@@ -585,7 +581,8 @@ function build(kit: Kit): Sculpt {
       ],
       wide: [0.8, 0.82, 0.86, 0.84, 0.74, 0.56, 0.7, 0.86, 0.9, 0.9, 0.85],
       bands: 40,
-      chevron: 2.3,
+      chevron: 2.9,
+      lift: 0.8,
     },
     spine: {
       path: [
@@ -690,4 +687,4 @@ function build(kit: Kit): Sculpt {
   }
 }
 
-export const tide = { sheet, palette, build, scale: 1, span: 78 }
+export const tide = { sheet, palette, build, scale: 1, span: 78, portrait: [618, 344, 112] }

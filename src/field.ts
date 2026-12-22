@@ -354,7 +354,7 @@ export class Field {
           const list: number[] = []
           for (let n = 0; n < this.count; n++) {
             const cut = this.data[n * STRIDE + 16] < 0
-            const reach = this.data[n * STRIDE + 8] + 2 * R + 0.12
+            const reach = this.data[n * STRIDE + 8] + 2 * R + 0.02
             if (ds[n] < (cut ? reach : best + reach)) list.push(n)
           }
           this.blocks.set(i + this.dims[0] * (j + this.dims[1] * k), Uint16Array.from(list))

@@ -977,9 +977,12 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   const c = style(d)
   if (sculpted(d)) {
     const { torso, wings, ...model } = sculptAdult(d, c, materials, preview)
-    void torso
-    void wings
-    return { ...model, sparkles: new T.Points(), accents: [] as T.Points[] }
+    const sparks = accents(d, materials, torso, model.head, wings, 0.3)
+    const pose = (t: number, gaze?: GazeInput) => {
+      model.pose(t, gaze)
+      sparks.update(t)
+    }
+    return { ...model, pose, sparkles: new T.Points(), accents: sparks.all }
   }
   const age = maturity(d)
   const plan = adultPlan(d)
@@ -1120,5 +1123,5 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   }
   pose(0)
   if (!preview) shadeCreases(root)
-  return { root, head, age, pose, c, sparkles: fx.points, accents: sparks.all }
+  return { root, head, age, pose, c, sparkles: fx.points, accents: sparks.all, portrait: undefined }
 }

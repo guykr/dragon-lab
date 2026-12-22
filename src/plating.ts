@@ -4,7 +4,7 @@ import type { Materials, V } from './mesh.ts'
 
 export type Rgb = [number, number, number]
 export type Finish = 'crust' | 'slick' | 'claw' | 'sail' | 'water' | 'light'
-type Binding = (p: V) => number[] // four bones, then four weights
+type Binding = (p: V, part?: number) => number[] // four bones, then four weights
 
 export const add = (a: V, b: V, s = 1): V => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s]
 export const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -52,7 +52,7 @@ export class Hide {
     pos: ArrayLike<number>,
     idx: ArrayLike<number>,
     col: (i: number) => Rgb,
-    extra: { nor?: ArrayLike<number>; uv?: ArrayLike<number>; anchor?: V } = {},
+    extra: { nor?: ArrayLike<number>; uv?: ArrayLike<number>; parts?: number[]; anchor?: V } = {},
   ) {
     if (!this.batches.has(finish))
       this.batches.set(finish, { pos: [], nor: [], col: [], uv: [], idx: [], bone: [], weight: [] })
@@ -67,7 +67,7 @@ export class Hide {
       b.nor.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2])
       b.col.push(...col(i))
       b.uv.push(extra.uv?.[i * 2] ?? 0, extra.uv?.[i * 2 + 1] ?? 0)
-      const w = fixed ?? this.bind([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]])
+      const w = fixed ?? this.bind([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], extra.parts?.[i])
       b.bone.push(w[0], w[1], w[2], w[3])
       b.weight.push(w[4], w[5], w[6], w[7])
     }
@@ -422,19 +422,20 @@ export function spiker(rng: () => number, base: (t: number) => Rgb) {
     ink: (t: number) => Rgb = base,
     flat = 0.6,
   ) => {
+    r = Math.min(r, len * 0.4)
     const o = f.settle(p)
     const n = f.normal(...o)
     let a = unit(dir)
     // Lift points that would lie flat, and start them below the skin.
     a = unit(add(a, n, Math.max(0, 0.4 - dot(a, n))))
-    const root = add(add(o, n, -0.9 * r), a, -0.7 * r)
+    const root = add(add(o, n, -1.05 * r), a, -0.8 * r)
     const L = len * (0.9 + 0.2 * rng()) + 1.2 * r
     thorn(
       out,
       [root, add(add(root, a, L * 0.5 + 0.5 * r), lean, L * 0.1), add(add(root, a, L), lean, L * 0.42)],
-      [r * 1.75, r * 1.02, 0],
+      [r * 1.15, r * 1.42, r * 0.98, r * 0.5, 0],
       ink,
-      { flat, keel: 0.3, steps: 6, sides: 8, anchor: o },
+      { flat, keel: 0.3, steps: 8, sides: 8, anchor: o },
     )
   }
 }

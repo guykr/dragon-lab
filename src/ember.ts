@@ -1,4 +1,4 @@
-import { PART, hex, rgb, type Coating, type Kit, type Palette, type Sculpt, type Sheet } from './adult.ts'
+import { PART, hex, rgb, settle, type Coating, type Kit, type Palette, type Sculpt, type Sheet } from './adult.ts'
 import type { Style } from './dragon.ts'
 import type { DNA } from './dna.ts'
 import type { Field } from './field.ts'
@@ -28,26 +28,20 @@ function palette(d: DNA, c: Style, age: number): Palette {
     glow: rgb(c.accent),
   }
   if (!fire) return base
-  const native: Palette = {
-    skin: hex('783425'),
-    deep: hex('35180f'),
-    warm: hex('b45530'),
-    belly: hex('b08a5c'),
-    shade: hex('4a3222'),
-    horn: hex('8b7a62'),
-    tip: hex('c98658'),
-    claw: hex('40372f'),
-    web: hex('953c1c'),
-    bone: hex('6a3022'),
-    glow: hex('ff7a1c'),
+  const tones = {
+    skin: '783425',
+    deep: '35180f',
+    warm: 'b45530',
+    belly: 'b08a5c',
+    shade: '4a3222',
+    horn: '8b7a62',
+    tip: 'c98658',
+    claw: '40372f',
+    web: '953c1c',
+    bone: '6a3022',
+    glow: 'ff7a1c',
   }
-  // Keep inherited hue shifts and echoes readable on the native colors.
-  return Object.fromEntries(
-    Object.entries(native).map(([key, v]) => [
-      key,
-      mixC(base[key as keyof Palette], v, (d.echo === undefined ? 1 : 0.55) * (0.5 + 0.5 * age)),
-    ]),
-  ) as unknown as Palette
+  return settle(base, tones, 6, d, age)
 }
 
 function build(kit: Kit): Sculpt {
@@ -170,7 +164,7 @@ function build(kit: Kit): Sculpt {
       f.cone(hj(516, 536, z(14), 3.6), hj(543, 533, z(31), 5.4), { ...face, blend: 0.022 })
       f.cone(hj(543, 533, z(31), 5.4), hj(574, 526, z(42), 8), { ...face, blend: 0.03 })
       // Heavy brow, plunging toward the nose.
-      f.cone(hj(536, 511, z(15), 9), hj(562, 497, z(28), 12), { ...face, blend: 0.045 })
+      f.cone(hj(534, 512, z(15), 10.5), hj(562, 497, z(28), 13), { ...face, blend: 0.045 })
       f.cone(hj(513, 526.5, z(8), 3.6), hj(528, 516, z(24), 6.2), { ...face, blend: 0.025 })
       f.cone(hj(528, 516, z(24), 6.2), hj(552, 499, z(38), 3.4), { ...face, blend: 0.035 })
       // Narrow eye slit between brow and cheekbone.
@@ -471,6 +465,7 @@ function build(kit: Kit): Sculpt {
     jaw,
     hinge: [586, 545],
     bite: 0.2,
+    shut: 0.3,
     eye: { at: [532.5, 526, 23.5], r: 6.8, tilt: 0.4, open: [0.5, 0.6], glow: fire ? 2 : 1.1, tint: fire ? [1, 0.2, 0.012] : undefined, age: fire ? 1.2 : 1 },
     coat,
     jawCoat,
@@ -508,7 +503,8 @@ function build(kit: Kit): Sculpt {
       ],
       wide: [0.95, 0.95, 0.86, 0.78, 0.74, 0.8, 0.9, 0.95, 0.95, 0.9],
       bands: 34,
-      chevron: 2.1,
+      chevron: 2.6,
+      lift: 0.66,
     },
     spine: {
       path: [
@@ -526,7 +522,7 @@ function build(kit: Kit): Sculpt {
       count: 19,
       size: (t) => {
         const w = 0.3 * (1 - step(t, 0.55, 1)) + 0.06
-        return { width: (0.3 + 0.55 * step(t, 0, 0.3)) * w + 0.04, length: 0.36 - 0.17 * t, height: 0.05 }
+        return { width: (0.3 + 0.55 * step(t, 0, 0.3) + 0.5 * step(t, 0.5, 0.62)) * w + 0.04, length: 0.36 - 0.17 * t, height: 0.05 }
       },
       blade: (t) => {
         const under = Math.exp(-(((t - 0.36) / 0.09) ** 2)) // low between the wings
@@ -536,7 +532,7 @@ function build(kit: Kit): Sculpt {
       flanks: [
         { angle: 0.62, from: 0.02, to: 0.27, count: 7, size: 0.17 },
         { angle: 1.15, from: 0.05, to: 0.24, count: 5, size: 0.15 },
-        { angle: 0.8, from: 0.55, to: 0.95, count: 9, size: 0.21 },
+        { angle: 1.12, from: 0.52, to: 0.93, count: 12, size: 0.2, rise: 0.32 },
       ],
     },
     tail: [at(860, 655), at(935, 706, -12), at(985, 750, -38), at(1030, 777, -76), at(1068, 790, -122), at(1098, 796, -176)],
@@ -618,4 +614,4 @@ function build(kit: Kit): Sculpt {
   }
 }
 
-export const ember = { sheet, palette, build, scale: 1, span: 84 }
+export const ember = { sheet, palette, build, scale: 1, span: 84, portrait: [562, 508, 112] }

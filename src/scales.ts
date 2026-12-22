@@ -92,7 +92,9 @@ export function plated(kind: 'crust' | 'slick' | 'claw') {
           tilt-=normal*dot(normal,tilt);
           normal=normalize(normal-tilt*smoothstep(.0,.3,dot(normal,eyeward)));
         }
-        roughnessFactor=clamp(roughnessFactor+(broad-.5)*.3+(pore-.5)*.22,.42,.92);
+        float tone=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
+        // Creases stay matte, or warm key light would muddy them.
+        roughnessFactor=clamp(roughnessFactor+.45*(1.-smoothstep(.0,.16,tone))+(broad-.5)*.3+(pore-.5)*.22,.42,1.);
         float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);
         totalEmissiveRadiance+=heat+sqrt(diffuseColor.rgb)*rim*${wet ? 'vec3(.05,.085,.11)' : 'vec3(.06,.04,.03)'};
       `,

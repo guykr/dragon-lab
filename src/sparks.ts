@@ -4,7 +4,14 @@ import type { Materials } from './mesh.ts'
 
 // Local-space particles pick their anchors on the actual appendage. A
 // silhouette or a missing wing can never leave a floating emitter behind.
-export function accents(d: DNA, mat: Materials, torso: T.Group, head: T.Group, wings: T.Group[]) {
+export function accents(
+  d: DNA,
+  mat: Materials,
+  torso: T.Group,
+  head: T.Group,
+  wings: T.Group[],
+  density = 1,
+) {
   const strength = T.MathUtils.smoothstep(maturity(d), 0.29, 1)
   const clock = { value: 0 },
     pixels = { value: 1 },
@@ -19,8 +26,8 @@ export function accents(d: DNA, mat: Materials, torso: T.Group, head: T.Group, w
         (jaw
           ? m.material === mat.light
           : wing
-            ? m.material === mat.web || m.material === mat.plume || m.material === mat.satin
-            : m.material === mat.armor),
+            ? m.material === mat.web || m.material === mat.sail || m.material === mat.plume || m.material === mat.satin
+            : m.material === mat.armor || m.material === mat.crust || m.material === mat.slick),
     )
     if (!surface) return
     const { position, normal } = surface.geometry.attributes
@@ -28,7 +35,7 @@ export function accents(d: DNA, mat: Materials, torso: T.Group, head: T.Group, w
     const start: number[] = [],
       shift: number[] = [],
       settings: number[] = []
-    const total = jaw ? 44 : wing ? 84 : 195
+    const total = Math.round((jaw ? 44 : wing ? 84 : 195) * density)
     const a = new T.Vector3(),
       n = new T.Vector3(),
       delta = new T.Vector3()

@@ -42,6 +42,7 @@ import {
   valid,
   type DNA,
 } from './dna.ts'
+import { sculpted } from './adult.ts'
 import { comparison } from './comparison.ts'
 import { studio } from './stage.ts'
 
@@ -303,7 +304,11 @@ for (const k of menus)
 for (const k of ranges) {
   get(k).oninput = () => {
     d[k] = Number(get(k).value)
-    update(false)
+    // Sculpted adults take longer to build, so wait for the drag to pause.
+    update(false, sculpted(project(ages.valueAsNumber)))
+  }
+  get(k).onchange = () => {
+    if (pendingAge) update(false)
   }
 }
 const cache = new Map<string, string>()
