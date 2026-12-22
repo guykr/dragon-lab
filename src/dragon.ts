@@ -8,6 +8,7 @@ import { anatomy, skull } from './anatomy.ts'
 import { accents } from './sparks.ts'
 import { fluke, lure, lureRoot, plumed } from './breeds.ts'
 import { sculptAdult, sculpted } from './adult.ts'
+import { fasten, legwork } from './legs.ts'
 import { moveBody, moveHead, type Motion } from './gestures.ts'
 import * as T from 'three'
 import { flipper, muzzle as stretch, raise, turn, youngStance } from './shape.ts'
@@ -756,7 +757,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   const hy = frame.hy + rise(hx, frame.hy) + 0.45 * (big - 1)
   const socket = plus(frame.socket, [0, rise(frame.socket[0], frame.socket[1]), 0])
   coat(body, d, false, preview)
-  const { advance, glow } = features(body, d, c, frame, materials, root)
+  const { advance, glow, nails, slide } = features(body, d, c, frame, materials, root)
   const size = 0.86 * growth(d)
   root.scale.setScalar(size)
   raise(root, rise)
@@ -834,13 +835,50 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   const torso = body.finish(materials)
   raise(new T.Group().add(torso), rise)
   if (d.body === 7) for (const m of torso.children) flipper((m as T.Mesh).geometry, knob(d, 'arms') / 100)
-  root.add(torso, head, ...wings)
+  // Legs, standing as high as the trunk was raised.
+  const lift = ([x, y, z]: V): V => [
+    x,
+    y + rise(x, y),
+    d.body === 7 ? z * (1 + (knob(d, 'arms') / 100 - 1) * T.MathUtils.smoothstep(Math.abs(z), 0.5, 1.1)) : z,
+  ]
+  const limbs = frame.limbs.map((l) => ({ ...l, joints: l.joints.map(lift) }))
+  const masses = frame.masses.map((m) => ({ ...m, a: lift(m.a), b: lift(m.b) }))
+  raise(new T.Group().add(nails), rise)
+  const ground = new T.Bone(),
+    legs = legwork(limbs, masses, ground, true)
+  // Fins and flowers on the tail hang lower than the tail itself.
+  if (legs.stand.stiff) {
+    const behind = Math.max(...limbs.map((l) => l.joints[3][0])) + 0.35,
+      lowest = new Map<number, V>()
+    for (const m of torso.children) {
+      const { position } = (m as T.Mesh).geometry.attributes
+      for (let i = 0; i < position.count; i++) {
+        const x = position.getX(i)
+        if (x < behind) continue
+        const k = Math.round(4 * x),
+          y = position.getY(i)
+        if (y < (lowest.get(k)?.[1] ?? Infinity)) lowest.set(k, [x, y, 0])
+      }
+    }
+    for (const p of lowest.values()) legs.stand.stiff.push([...p, 0])
+  }
+  // Each sheath rides on the toes of its foot.
+  const sheaths = limbs.map((_, i) => {
+    const b = new T.Bone()
+    legs.bones[4 * i + 3].add(b)
+    return b
+  })
+  const sheathed = legs.bones.map((b, i) => (i % 4 === 3 ? sheaths[(i - 3) / 4] : b))
+  root.add(torso, nails, ground, head, ...wings)
   const sparks = accents(d, materials, torso, head, wings)
+  const standing = new T.Matrix4().makeScale(size, size, size)
   const follow = cursorGaze(head, d)
   const sweep = (knob(d, 'sweep') * PI) / 180
   function pose(t: number, gaze?: GazeInput, motion?: Motion) {
     moveBody(root, undefined, size)
+    legs.solve(root, standing)
     advance(t)
+    for (const b of sheaths) b.position.x = slide.value
     fx.tick(t)
     sparks.update(t)
     const b = sin(t * 1.83)
@@ -852,7 +890,8 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
       mood.pitch + (d.body >= 10 ? 0.086 : 0) + 0.021 * b - 0.033,
     )
     follow(mood, gaze)
-    moveBody(root, motion, size)
+    moveBody(root, motion, size, legs.stand)
+    if (motion) legs.solve(root, standing, motion)
     moveHead(head, mood, motion)
     emote(mood)
     lamp.rotation.set(0.07 * sin(t * 1.21), 0, 0.09 * sin(t * 0.97))
@@ -866,7 +905,15 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   lamp.visible = false
   if (!preview) shadeCreases(root)
   lamp.visible = true
+  // Bind the shaded meshes last, where they stand.
+  if (limbs.length) {
+    root.updateMatrixWorld(true)
+    const still = (bones: T.Bone[]) =>
+      new T.Skeleton(bones, bones.map((b) => b.matrixWorld.clone().invert().multiply(root.matrixWorld)))
+    fasten(torso, limbs, masses, still([ground, ...legs.bones]))
+    fasten(nails, limbs, masses, still([ground, ...sheathed]), true)
+  }
   const tail = spine.at(-1)!
   const tip: V = plus(tail, [0, rise(tail[0], tail[1]), 0])
-  return { root, head, torso, tip, age: 0, pose, c, sparkles: fx.points, accents: sparks.all, glows: [...glow, ...halo], portrait: undefined }
+  return { root, head, torso, tip, legs, age: 0, pose, c, sparkles: fx.points, accents: sparks.all, glows: [...glow, ...halo], portrait: undefined }
 }

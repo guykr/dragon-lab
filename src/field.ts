@@ -68,6 +68,13 @@ export class Field {
       r[o + 8] = blend
     }
   }
+  // The capsules themselves, for whatever has to know where the flesh is.
+  masses() {
+    return Array.from({ length: this.count }, (_, i) => {
+      const r = this.rows.slice(i * STRIDE, (i + 1) * STRIDE)
+      return { a: r.slice(0, 3) as V, b: r.slice(4, 7) as V, ra: r[3], rb: r[7], part: r[17] }
+    }).filter((m) => m.part >= 0)
+  }
   // Draw every mass toward the midline and lift it.
   tuck(narrow: number, lift: number) {
     for (let i = 0; i < this.count; i++)

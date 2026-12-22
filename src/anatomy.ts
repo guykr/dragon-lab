@@ -1,12 +1,13 @@
 import { paw as sculptPaw, forelimb } from './limbs.ts'
 import { sockets } from './eyes.ts'
-import { mantis, paddles, swimmer } from './breeds.ts'
+import { mantis, paddles, paddling, swimmer } from './breeds.ts'
 import { MathUtils } from 'three'
 import { Sculpt } from './sculpt.ts'
 import { type V, Part, plus, lerp, grad } from './mesh.ts'
 import { mass } from './shape.ts'
 import { type DNA, knob, random } from './dna.ts'
 import type { Style } from './dragon.ts'
+import type { Limb, Mass, Slot } from './legs.ts'
 const { sin, cos, abs, max } = Math
 const clamp = (t: number) => MathUtils.clamp(t, 0, 1)
 
@@ -257,11 +258,28 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     preview ? 0.071 : pup ? 0.036 : 0.044,
   )
   field.stroke(spine, radii, 0.076)
+  // Where the legs bend and how thick they are, for the rig. The rest is trunk.
+  const limbs: Limb[] = [],
+    masses: Mass[] = spine.slice(1).map((b, i) => ({ a: spine[i], b, ra: radii[i], rb: radii[i + 1] }))
+  const ball = (p: V, r: number) => masses.push({ a: p, b: p, ra: r, rb: r })
+  function limb(slot: Slot, joints: V[], widths: number[]) {
+    for (let i = 1; i < joints.length; i++)
+      masses.push({ a: joints[i - 1], b: joints[i], ra: widths[i - 1], rb: widths[i], limb: limbs.length })
+    limbs.push({ slot, side: Math.sign(joints[3][2]), joints })
+  }
+  const both = (list: [Slot, V[]][], widths: number[]) => {
+    for (const [slot, joints] of list) for (const s of [1, -1]) limb(slot, joints.map(([x, y, z]): V => [x, y, z * s]), widths)
+  }
   const { ink, dark, skin, light, belly, accent, gold } = c
-  if (insect) mantis(p, c, h)
-  if (sea) paddles(field, bulk)
+  if (insect) both(mantis(p, c, h), [0.13, 0.09, 0.07, 0.05, 0.02])
+  if (sea) {
+    paddles(field, bulk)
+    ball([-0.56, 0.93, 0], 0.66 * bulk)
+    both(paddling, [0.34, 0.25, 0.22, 0.17, 0.05])
+  }
   if (upright) {
     field.oval([-0.13, 1.14, 0], [0.79, 0.951, 0.78], 0.23)
+    ball([-0.13, 1.14, 0], 0.78)
     for (const s of [-1, 1]) {
       const Q = (x: number, y: number, z: number): V => [x, y, z * s]
       // Fan the thigh across the flank before turning the shin back to
@@ -274,12 +292,15 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
       field.stroke([thigh, knee, hock, pad], [0.351, 0.281, 0.189, 0.173], 0.085)
 
       sculptPaw(field, p, c, pad, d.body, true)
-      forelimb(field, p, c, s, knob(d, 'arms') / 100)
+      limb('hind', [thigh, knee, hock, pad, plus(pad, [-0.42, -0.06, 0])], [0.38, 0.281, 0.189, 0.18, 0.14])
+      limb('arm', forelimb(field, p, c, s, knob(d, 'arms') / 100), [0.27, 0.192, 0.12, 0.14, 0.07])
     }
   }
   if (!wyrm && !coil && !sea && !insect && !upright) {
     field.oval([-0.365, h + 0.068, 0], [0.825 * bulk, 0.714 * bulk, 0.664 * bulk], 0.273)
     field.oval([0.649, h, 0], [0.686 * bulk, 0.56 * bulk, 0.57 * bulk], 0.24)
+    ball([-0.365, h + 0.068, 0], 0.69 * bulk)
+    ball([0.649, h, 0], 0.57 * bulk)
     for (const s of [-1, 1])
       for (const slot of wyvern ? [1] : [-1, 1]) {
         const back = slot === 1
@@ -296,6 +317,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
         const knee = A(back ? -0.191 : 0.144, h * 0.65, 0.097)
         const heel = A((back ? 0.152 : -0.053) + lead, 0.321, 0.137)
         const paw = A((back ? -0.049 : -0.239) + lead, pup ? 0.178 : 0.191, 0.177)
+        limb(back ? 'hind' : 'fore', [hip, knee, heel, paw, plus(paw, [-0.34, -0.06, 0])], [w * 1.08, w * 0.8, w * 0.46, 0.2, 0.15])
         if (pup) {
           // A long shoulder blade slopes toward the spine. The thigh is
           // deeper and rounds back to the pelvis above the bent knee.
@@ -445,7 +467,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     : wyrm || coil
       ? [spine[2][0], spine[2][1], radii[2] * 0.5]
       : [-0.441, h + 0.361 * bulk, 0.312 * bulk]
-  return { spine, radii, hx, hy, headSize, socket, claws, h, bulk }
+  return { spine, radii, hx, hy, headSize, socket, claws, h, bulk, limbs, masses }
 }
 
 export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean) {

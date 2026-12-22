@@ -58,7 +58,7 @@ export function paw(
 
 // The swimmer holds its hands in front of the belly. Rotate the wrist
 // inward and stagger the bent fingers so the palm reads in profile.
-export function forelimb(field: Sculpt, part: Part, c: Style, side: number, reach: number) {
+export function forelimb(field: Sculpt, part: Part, c: Style, side: number, reach: number): V[] {
   const local = (x: number, y: number, z: number): V => [x, y, z * side]
   // Everything past the shoulder moves away from it as the arm lengthens.
   const out = (x: number, y: number, z: number) =>
@@ -97,4 +97,5 @@ export function forelimb(field: Sculpt, part: Part, c: Style, side: number, reac
       11,
     )
   }
+  return [shoulder, elbow, wrist, hand, plus(hand, local(-0.15, -0.25, 0))]
 }

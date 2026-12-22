@@ -6,6 +6,7 @@ import { growth, knob, maturity, random, type DNA } from './dna.ts'
 import { cursorGaze, expression, type GazeInput } from './eyes.ts'
 import { Field, type Sample } from './field.ts'
 import { moveBody, moveHead, type Motion } from './gestures.ts'
+import { drape, legwork, mingle, owner, weigher, type Limb } from './legs.ts'
 import type { Materials, V } from './mesh.ts'
 import { crown } from './adult/crowns.ts'
 import { flourish } from './adult/flourish.ts'
@@ -146,9 +147,6 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     tailJoints.forEach((p, i) =>
       twins.push(joint(flipZ(p), twins[i - 1], i ? flipZ(tailJoints[i - 1]) : undefined)),
     )
-  root.updateMatrixWorld(true)
-  const skeleton = new T.Skeleton([base, chest, head as unknown as T.Bone, jaw, ...tails, ...twins])
-
   const neckAxis = sub(nape, chestAt),
     neckLength = dot(neckAxis, neckAxis)
   const tailPoints = tailLine.getSpacedPoints(48).map((p) => p.toArray() as V)
@@ -169,7 +167,20 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   skull.ears?.(field)
   skull.jaw(jawField)
   babyJaw(jawField, kit, skull)
-  const bind = (p: V, part = field.sample(...p).part): number[] => {
+  const limbs = (body.limbs ?? []).flatMap(([slot, px]) =>
+    [1, -1].map((side): Limb => ({ slot, side, joints: px.map(([x, y, z]) => at(x, y, z * side)) })),
+  )
+  const masses = field.masses().map(({ part, ...m }) =>
+    limbs.length && (part === PART.limb || part === PART.paw) ? { ...m, limb: owner(limbs, m.a, m.b) } : m,
+  )
+  const legs = legwork(limbs, masses, rig)
+  root.updateMatrixWorld(true)
+  const trunkBones = [base, chest, head as unknown as T.Bone, jaw, ...tails, ...twins]
+  const skeleton = new T.Skeleton([...trunkBones, ...legs.bones])
+  const follows = limbs.length ? weigher(limbs, masses) : () => undefined
+  const bind = (p: V, part = field.sample(...p).part): number[] =>
+    part === PART.head ? hold(p, part) : mingle(hold(p, part), follows(p), trunkBones.length)
+  const hold = (p: V, part: number): number[] => {
     if (part === PART.head) return [2, 0, 0, 0, 1, 0, 0, 0]
     if (part === PART.tail) {
       // Follow the nearest tail. A coil can cross the midline on its way out.
@@ -703,7 +714,8 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
 
   const emotion = expression(d),
     follow = cursorGaze(head, d)
-  const still = body.still
+  const still = body.still,
+    standing = new T.Matrix4()
   // Tails lie in any direction, so find the one that lifts each joint's tip.
   const tailEnd = tailLine.getPoint(1)
   const rises = tailJoints.map(([x, , z]) => {
@@ -712,6 +724,10 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       reach = Math.hypot(dx, dz) || 1
     return [dx / reach, dz / reach]
   })
+  // Where each joint of the tail ends, and how high that lies at rest.
+  const stops = [...tailJoints.slice(1), tailEnd.toArray() as V]
+  const lengths = stops.map((p, i) => sub(p, tailJoints[i])),
+    heights = stops.map((p) => p[1])
   // The widest a jaw opens before its corners tear.
   // A cub's jaw starts from shut, and would swing into its chest.
   const gape = 0.42 - 0.36 * skull.shut * shut
@@ -720,6 +736,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     const mood = emotion(t)
     // The gaze aims from the resting pose, so a gesture never feeds into it.
     moveBody(rig)
+    legs.solve(rig, standing)
     materials.flame.userData.clock.value = t
     chest.scale.set(1 + 0.014 * breath, 1 + 0.018 * breath, 1 + 0.026 * breath)
     head.position.copy(seat)
@@ -730,7 +747,8 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       still.pitch + mood.pitch * 0.7 + 0.014 * breath,
     )
     follow(mood, gaze)
-    moveBody(rig, motion)
+    moveBody(rig, motion, 1, legs.stand)
+    if (motion) legs.solve(rig, standing, motion)
     moveHead(head, mood, motion)
     look(mood)
     glows.forEach((g) => g.tick(t))
@@ -749,6 +767,11 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         b.rotation.x = -rises[i][1] * (q ? -1 : 1) * lift
         b.rotation.z = rises[i][0] * lift
       })
+    if (motion && (motion.crouch || motion.rear || motion.lift)) {
+      rig.updateMatrix()
+      drape(tails, lengths, heights, rig.matrix)
+      if (twin) drape(twins, lengths.map(flipZ), heights, rig.matrix)
+    }
     if (ring) ring.rotation.x = 0.12 * t
     wings.forEach((g, i) => {
       const s = i % 2 ? 1 : -1,
@@ -771,5 +794,5 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     at: [(middle[0] - seat.x) / hs, (middle[1] - seat.y) / hs, 0] as V,
     half: (half * hk) / hs,
   }
-  return { root, head, age, pose, c, torso: flesh, tip: end.tip, wings, portrait, glows: glows.map((g) => g.points) }
+  return { root, head, age, pose, c, torso: flesh, tip: end.tip, legs, wings, portrait, glows: glows.map((g) => g.points) }
 }

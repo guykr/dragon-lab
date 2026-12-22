@@ -5,7 +5,9 @@ import * as T from 'three'
 // The guide colors already include local occlusion and coat markings.
 export function strandGeometry(source: T.BufferGeometry, down = false) {
   const tip = down ? 2 : 4
-  const { uv, position, normal, color } = source.attributes
+  const { uv, position, normal, color, skinIndex, skinWeight } = source.attributes
+  const bones: number[] | undefined = skinIndex && [],
+    weights: number[] | undefined = skinIndex && []
   const starts: number[] = [],
     bends: number[] = [],
     tips: number[] = [],
@@ -25,9 +27,13 @@ export function strandGeometry(source: T.BufferGeometry, down = false) {
     bends.push(...middle.toArray())
     normals.push(...v.fromBufferAttribute(normal, i + 2).toArray())
     pigment.push(...v.fromBufferAttribute(color, i + 2).toArray())
+    for (let k = 0; k < 4; k++) {
+      bones?.push(skinIndex.getComponent(i, k))
+      weights?.push(skinWeight.getComponent(i, k))
+    }
     i += tip
   }
-  return instances({ starts, bends, tips, normals, pigment })
+  return instances({ starts, bends, tips, normals, pigment, bones, weights })
 }
 
 type Guides = Record<'starts' | 'bends' | 'tips' | 'normals' | 'pigment', number[]> & {

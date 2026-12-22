@@ -1,6 +1,7 @@
 import type { DNA } from '../dna.ts'
 import type { Field, Joint, Sample } from '../field.ts'
 import type { V } from '../mesh.ts'
+import type { Slot } from '../legs.ts'
 import type { Hide, Rgb, spiker } from '../plating.ts'
 
 export const PART = { body: 0, head: 1, neck: 2, limb: 3, tail: 4, paw: 5, wing: 6 }
@@ -109,6 +110,9 @@ export interface Body {
     flanks: { angle: number; from: number; to: number; count: number; size: number; rise?: number }[]
   }
   tail: V[] // from the root to the tip
+  // Joints of the arms and legs on the near side, in body pixels: hip, knee,
+  // hock, ball of the foot and tip of the toes. See `src/legs.ts`.
+  limbs?: [Slot, V[]][]
   tip: number // radius of the tail where its ornament grows
   bareTail?: number[] // tail genes this body already expresses on its own
   ornaments: (out: Hide, f: Field, head: Head) => void

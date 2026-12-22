@@ -121,28 +121,30 @@ export function gazers(
   const poise = (rng() < 0.5 ? -1 : 1) * (0.08 + 0.12 * rng()) * kit.age
   let last = ''
   return (mood: ReturnType<ReturnType<typeof expression>>) => {
-    const { x, y, closed, squint, raise } = mood
-    const asym = mood.asym + poise * (1 - 0.38 * closed)
+    const { x, y, wink, squint, raise } = mood
+    const asym = mood.asym + poise * (1 - 0.38 * mood.closed)
     const half = aim.count / 2
     for (let i = 0; i < aim.count; i++) aim.setXY(i, -0.06 + (i < half ? -x : x), y - 0.02)
     aim.needsUpdate = true
-    const key = [closed, squint, raise, asym].join()
+    const key = [mood.closed, wink, squint, raise, asym].join()
     if (key === last) return
     last = key
     // A shut eye sinks back into the cheek instead of bulging through it.
-    const flat = dome * (1 - 0.3 * closed * soft)
+    const shut = (s: number) => (s > 0 ? Math.max(mood.closed, wink) : mood.closed)
+    const flat = (s: number) => dome * (1 - 0.3 * shut(s) * soft)
     if (soft) {
       const ball = lens.attributes.position as T.BufferAttribute
       let at = 0
       for (const s of [-1, 1])
         for (let i = 0; i <= cols; i++)
           for (let j = 0; j <= rows; j++)
-            ball.setXYZ(at++, ...surface(s, ((i / cols) * 2 - 1) * 1.35, ((j / rows) * 2 - 1) * 1.35, R, flat))
+            ball.setXYZ(at++, ...surface(s, ((i / cols) * 2 - 1) * 1.35, ((j / rows) * 2 - 1) * 1.35, R, flat(s)))
       ball.needsUpdate = true
     }
     for (let q = 0; q < 4; q++) {
       const s = q < 2 ? -1 : 1,
-        upper = q % 2 === 0
+        upper = q % 2 === 0,
+        closed = shut(s)
       const mood = upper ? raise * 0.5 + s * asym * 0.4 - squint * 0.8 : -squint * 0.5
       const rest = open[upper ? 0 : 1] * (1 + mood)
       const edge = upper ? rest + (-0.12 - rest) * closed : -rest + (rest - 0.14) * closed
@@ -162,7 +164,7 @@ export function gazers(
             b = j < 3 ? from + (rim * j) / 2 : from + rim + (end - from - rim) * ((j - 2) / (B - 2)) ** 1.2
           }
           const r = R * (1.045 + 0.07 * Math.sin(Math.min(1, j / 2) * 1.57))
-          lp.setXYZ(q * (C + 1) * (B + 1) + i * (B + 1) + j, ...surface(s, a, b, r, flat))
+          lp.setXYZ(q * (C + 1) * (B + 1) + i * (B + 1) + j, ...surface(s, a, b, r, flat(s)))
         }
     }
     lp.needsUpdate = true

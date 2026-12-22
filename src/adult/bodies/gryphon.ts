@@ -1,7 +1,7 @@
 import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
 import { add, cross, dim, mixC, step, unit, vane, type Hide, type Rgb } from '../../plating.ts'
-import { claws, foreleg, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
+import { claws, forejoints, hindjoints, foreleg, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
 import { mane } from '../mane.ts'
 import { PART, type Body, type Kit, type Plan } from '../types.ts'
 
@@ -132,6 +132,7 @@ function build(kit: Kit): Body {
       length: 2.7,
     },
     tail: tail.map(([x, y, z]) => at(x, y, z)),
+    limbs: [['fore', forejoints(fore)], ['hind', hindjoints(hind)]],
     tip: 0.15,
     ornaments,
     still: { yaw: 0.06, pitch: 0, roll: 0 },

@@ -2,8 +2,9 @@ import * as T from 'three'
 import { createRefiner, samples } from './fidelity.ts'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { dragon } from './dragon.ts'
-import { performer, stillness, taps, touched, type Motion } from './gestures.ts'
-import { hold, type PoseName } from './poses.ts'
+import { pace, walk } from './gait.ts'
+import { blend, performer, stillness, taps, touched, type Motion } from './gestures.ts'
+import { closeOf, hold, type PoseName } from './poses.ts'
 import { paint, ratio, shapes, type Scene, type Shape } from './backdrop.ts'
 import { auras, bursts } from './sparks.ts'
 import { random, maturity, type DNA } from './dna.ts'
@@ -11,6 +12,7 @@ import { Part, dispose, finishes, type V } from './mesh.ts'
 import { builder } from './builder.ts'
 import { egg } from './egg.ts'
 import { replay } from './tape.ts'
+import { trail } from './trail.ts'
 
 export function lighting(scene: T.Scene) {
   scene.add(new T.HemisphereLight(0xfff8ee, 0xe6c5a3, 0.674))
@@ -71,6 +73,30 @@ function frame(camera: T.OrthographicCamera, root: T.Group, aspect: number, stag
   })
   camera.updateProjectionMatrix()
   return target
+}
+// Point `at` the face, and return half the height that frames it.
+export function spot({ head, portrait, age }: ReturnType<typeof dragon>, aspect: number, at: T.Vector3) {
+  head.updateWorldMatrix(true, false)
+  at
+    .set(...(portrait?.at ?? ([-0.28, 0.012 + 0.507 * age, 0] as const)))
+    .applyMatrix4(head.matrixWorld)
+  const scale = head.getWorldScale(new T.Vector3())
+  // Account for a high vault and horns even when the cheeks are narrow.
+  const extent = Math.max(scale.z, scale.y * (1 + 0.12 * age))
+  return portrait
+    ? portrait.half * scale.y * Math.max(1, 1.02 / aspect)
+    : Math.max((1.35 + 0.65 * age) * extent, ((1.55 + 0.43 * age) * scale.x) / aspect)
+}
+// Aim a camera at the head, `close` times as wide as the face, with room for horns.
+export function closeup(camera: T.OrthographicCamera, model: ReturnType<typeof dragon>, aspect: number, close: number, from = direction) {
+  const at = new T.Vector3(),
+    half = close * spot(model, aspect, at)
+  at.y += 0.1 * half
+  camera.position.copy(from).multiplyScalar(18).add(at)
+  camera.lookAt(at)
+  Object.assign(camera, { top: half, bottom: -half, left: -half * aspect, right: half * aspect, zoom: 1 })
+  camera.updateProjectionMatrix()
+  return at
 }
 function dais(m: ReturnType<typeof finishes>, c: ReturnType<typeof dragon>['c']) {
   const part = new Part(),
@@ -261,7 +287,7 @@ export function studio(
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let last = 0,
     t = 0,
-    closeup = false,
+    faced = false,
     day = false,
     mono = false
   let quality = false,
@@ -275,6 +301,13 @@ export function studio(
     glide = 1,
     plain = false,
     exposing = false
+  // A walk eases in and out. The ground passes as fast as the feet push it back.
+  let walking = false,
+    going = 0,
+    phase = 0.79
+  const path = trail()
+  stage.add(path.group)
+  const gait = () => (going && !shot && !closed() ? walk(shown, phase, T.MathUtils.smoothstep(going, 0, 1)) : undefined)
   const podium = () => !mono && (shot ? shot.scene === 'stage' : !day)
   const ground = () => !mono && (shot ? shot.scene === 'light' || shot.scene === 'color' : day)
   function held(): Motion | undefined {
@@ -358,28 +391,19 @@ export function studio(
   // and half the height that frames it.
   const home = new T.Vector3(),
     visage = new T.Vector3(),
+    stood = new T.Vector3(),
+    headed = new T.Vector3(),
     probe = cam.clone()
   let wide = 1,
     tight = 1,
     focus: Focus | undefined,
     fitting = false
   function locate() {
+    // Walking may carry the head somewhere else, as when a sitting dragon stands.
+    if (!shot) current.pose(0, undefined, walking ? walk(shown, 0.25) : undefined)
     const inner = crop()
     // The camera covers the whole viewer, and its subject fits the frame.
     tight = (spot(current, inner.w / inner.h, visage) * host.clientHeight) / inner.h
-  }
-  // Point `at` the face, and return half the height that frames it.
-  function spot({ head, portrait, age }: ReturnType<typeof dragon>, aspect: number, at: T.Vector3) {
-    head.updateWorldMatrix(true, false)
-    at
-      .set(...(portrait?.at ?? ([-0.28, 0.012 + 0.507 * age, 0] as const)))
-      .applyMatrix4(head.matrixWorld)
-    const scale = head.getWorldScale(new T.Vector3())
-    // Account for a high vault and horns even when the cheeks are narrow.
-    const extent = Math.max(scale.z, scale.y * (1 + 0.12 * age))
-    return portrait
-      ? portrait.half * scale.y * Math.max(1, 1.02 / aspect)
-      : Math.max((1.35 + 0.65 * age) * extent, ((1.55 + 0.43 * age) * scale.x) / aspect)
   }
   const shift = new T.Vector3()
   function follow() {
@@ -397,7 +421,7 @@ export function studio(
     const next = half < middle * 0.94 ? 'face' : half > middle * 1.06 ? 'body' : (focus ?? 'body')
     if (next === focus) return
     focus = next
-    closeup = next === 'face'
+    faced = next === 'face'
     attend(next)
   }
   controls.addEventListener('change', () => {
@@ -429,8 +453,12 @@ export function studio(
     old.top = cam.top
     old.home.copy(home)
     current.pose(0, undefined, hold(shot.pose, shown))
+    const close = closeOf(shot.pose),
+      aspect = inner.w / inner.h
     goal.home.copy(
-      frame(probe, current.root, inner.w / inner.h, false, { from, base: podium() ? base : undefined }),
+      close
+        ? closeup(probe, current, aspect, close, from)
+        : frame(probe, current.root, aspect, false, { from, base: podium() ? base : undefined }),
     )
     goal.top = (probe.top * host.clientHeight) / inner.h
     glide = gliding ? 0 : 1
@@ -441,7 +469,7 @@ export function studio(
     if (!current) return
     mount()
     if (shot) {
-      const face = closeup
+      const face = faced
       fitting = true
       controls.reset()
       controls.target.set(0, 0, 0)
@@ -463,12 +491,13 @@ export function studio(
     controls.reset()
     const aspect = host.clientWidth / host.clientHeight
     locate()
-    const lens = closeup ? probe : cam
+    current.pose(0)
+    const lens = faced ? probe : cam
     home.copy(frame(lens, current.root, aspect, podium()))
     wide = lens.top
-    controls.minZoom = closeup ? Math.min(0.56, (0.9 * tight) / wide) : 0.56
-    controls.maxZoom = closeup ? 3.2 : Math.max(3.2, (1.6 * wide) / tight)
-    if (closeup) {
+    controls.minZoom = faced ? Math.min(0.56, (0.9 * tight) / wide) : 0.56
+    controls.maxZoom = faced ? 3.2 : Math.max(3.2, (1.6 * wide) / tight)
+    if (faced) {
       const half = tight
       cam.position
         .set(-0.64 + 0.13 * current.age, 0.11, 0.785)
@@ -539,7 +568,7 @@ export function studio(
     act.play('celebrate')
     const crown = current.head.getWorldPosition(new T.Vector3())
     // Center it over the shoulders, or on the face when the camera is close.
-    if (!closeup) crown.x *= 0.6
+    if (!faced) crown.x *= 0.6
     burst.celebrate(shown.element, shown.seed, crown, size * Math.min(1.35, (0.36 * cam.top) / cam.zoom))
   }
   taps(canvas, (x, y, touch) => {
@@ -578,7 +607,7 @@ export function studio(
   // Resolves once the dragon is on screen. Close-ups and still modes skip the egg.
   async function hatch(d: DNA, crack: () => void) {
     discard()
-    if (current && !resting() && !closeup && !document.hidden) {
+    if (current && !resting() && !faced && !document.hidden) {
       let ready = () => {}
       const due = new Promise<void>((done) => (ready = done))
       burst.clear()
@@ -586,6 +615,7 @@ export function studio(
       shell.egg.group.position.x = 0.13
       stage.add(shell.egg.group)
       current.root.visible = false
+      going = 0
     }
     show(d, true, true)
     const mine = request
@@ -624,6 +654,7 @@ export function studio(
     current = next
     base = dais(mat, current.c)
     base.scale.setScalar(1 + 0.176 * maturity(d))
+    path.tint(current.c.skin, current.c.dark, current.c.light)
     contact.update(current.root)
     stage.add(current.root, base)
     particles.material.color.copy(current.c.light)
@@ -644,8 +675,14 @@ export function studio(
     current.sparkles.visible = !mono
     for (const spark of [...current.accents, ...current.glows]) spark.visible = !mono
     floor.visible = ground()
-    contact.mesh.visible = floor.visible && !closed()
+    const paved = podium() && !shot && !closed()
+    contact.mesh.visible = (floor.visible || (paved && going > 0)) && !closed()
     particles.visible = base.visible = podium()
+    // The pedestal sinks out of sight while the path fades in over it.
+    const ease = shot || closed() ? 0 : T.MathUtils.smoothstep(going, 0, 1)
+    base.position.y = -2.6 * T.MathUtils.smoothstep(ease, 0.25, 1) ** 2
+    base.visible &&= ease < 1
+    path.update(0, mono ? 0 : ease, paved, base.scale.x)
     stage.overrideMaterial = mono ? flat : null
     // Hold a neutral, open-eyed pose during a photograph. Never blend
     // different poses, cameras, models or canvas sizes into one image.
@@ -653,9 +690,11 @@ export function studio(
     act.hold(!live)
     if (!live && burst.active) burst.clear()
     burst.points.visible = live && !still
-    const gesture = shot ? held() : still ? undefined : act.motion()
+    // A walk caught in a still stops midway through the step.
+    const gesture = shot ? held() : blend(gait(), still ? undefined : act.motion())
     // The painted contact shadow softens while the feet leave the ground.
-    contact.mesh.material.opacity = 1 - Math.min(0.55, 2.6 * Math.max(0, gesture?.lift ?? 0))
+    // While walking, the feet are no longer where it was painted.
+    contact.mesh.material.opacity = (1 - Math.min(0.55, 2.6 * Math.max(0, gesture?.lift ?? 0))) * (1 - 0.45 * ease)
     current.pose(
       quality || motion.matches || shot ? 0 : t,
       live ? { camera: cam, pointer: hovering ? pointer : null, dt } : undefined,
@@ -688,6 +727,20 @@ export function studio(
     // Browser tests watch this attribute.
     const doing = act.current ?? ''
     if (host.dataset.gesture !== doing) host.dataset.gesture = doing
+    if (going !== +walking && !quality && !closed()) {
+      going = motion.matches ? +walking : T.MathUtils.clamp(going + (walking ? dt : -dt) / 0.7, 0, 1)
+      if (faced) {
+        visage.lerpVectors(stood, headed, T.MathUtils.smoothstep(walking ? going : 1 - going, 0, 1))
+        follow()
+      }
+      invalidate()
+    }
+    // Reduced motion holds one moment of the stride.
+    if (going && !quality && !motion.matches && !shot && !closed()) {
+      const { period, speed } = pace(shown)
+      phase = (phase + (dt * going) / period) % 1
+      path.update(dt * going * speed * current.legs.stand.height * current.root.scale.x, 0, false, base.scale.x)
+    }
     if (glide < 1) {
       glide = Math.min(1, glide + dt / 0.42)
       compose(T.MathUtils.smootherstep(glide, 0, 1))
@@ -752,9 +805,13 @@ export function studio(
     for (const name of names) {
       model.pose(0, undefined, hold(name, d))
       scene.add(model.root)
-      frame(lens, model.root, 320 / 232, false, {})
-      lens.zoom = 1.12
-      lens.updateProjectionMatrix()
+      const close = closeOf(name)
+      if (close) closeup(lens, model, 320 / 232, close)
+      else {
+        frame(lens, model.root, 320 / 232, false, {})
+        lens.zoom = 1.12
+        lens.updateProjectionMatrix()
+      }
       small.render(scene, lens)
       scene.remove(model.root)
       if (!ready(name, small.domElement.toDataURL('image/webp', 0.93))) break
@@ -915,13 +972,13 @@ export function studio(
         burst.clear()
         before = stillness()
         plain = !quality
-        closeup = false
+        faced = false
         quality = true
         cam.zoom = 1
       }
       shot = next
       if (!next && last) {
-        closeup = false
+        faced = false
         if (plain) {
           quality = false
           refiner?.release()
@@ -937,8 +994,17 @@ export function studio(
       }
     },
     portrait(on: boolean) {
-      closeup = on
+      faced = on
       fit()
+    },
+    walk(on: boolean) {
+      walking = on
+      if (!current) return
+      stood.copy(visage)
+      locate()
+      headed.copy(visage)
+      if (faced) visage.copy(stood)
+      invalidate()
     },
     rotate(on: boolean) {
       controls.autoRotate = on

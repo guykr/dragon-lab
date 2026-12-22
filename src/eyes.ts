@@ -118,6 +118,7 @@ export function expression(d: DNA) {
     const squint = fierce ? 0.193 * focus : proud ? 0.21 * after : wise ? 0.22 * focus : 0.095 * after
     return {
       closed,
+      wink: 0,
       squint,
       raise: (curious ? 0.18 : proud ? 0.159 : wise ? 0.083 : -0.022) * focus,
       asym:
@@ -424,13 +425,14 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
     lastSquint = 0,
     lastRaise = 0,
     lastAsym = 0,
+    lastWink = 0,
     lastX = Infinity,
     lastY = Infinity
   // Tuck the outer folds of larger eyes under the brow.
   const spare = 0.7 * Math.max(0, eyeWidth(d) - 1)
   const radial = [0, 0.04, 0.077, 0.137, 0.21, 0.31, 0.44, 0.62, 0.82]
   const relief = [0.011, 0.019, 0.022, 0.023, 0.022, 0.019, 0.011, -0.018, -0.115]
-  return ({ closed, x, y, squint, raise, asym }: ReturnType<ReturnType<typeof expression>>) => {
+  return ({ closed, wink, x, y, squint, raise, asym }: ReturnType<ReturnType<typeof expression>>) => {
     if (x !== lastX || y !== lastY) {
       lastX = x
       lastY = y
@@ -442,11 +444,12 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
         )
       look.needsUpdate = true
     }
-    if (prev === closed && squint === lastSquint && raise === lastRaise && asym === lastAsym) return
+    if (prev === closed && wink === lastWink && squint === lastSquint && raise === lastRaise && asym === lastAsym) return
     lastSquint = squint
     lastRaise = raise
     lastAsym = asym
     prev = closed
+    lastWink = wink
     for (let i = 0; i < coords.length; i++) {
       const [s, u, v, j] = coords[i]
       const upper = i % (skin.length * 2) < skin.length
@@ -459,7 +462,8 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
         : [0.776, 0.852, 0.84, 0.817][d.face] - 0.077 * u + 0.106 * u * u
       const gesture = upper ? raise + asym * s * (1 - 0.45 * u) - squint : -0.56 * squint + 0.33 * raise
       const aperture = Math.min(0.977, rest + (juvenile - rest) * young + gesture * (1 - j / 8))
-      const fold = closed * (1 - (j / 8) ** 1.85)
+      const shut = s > 0 ? Math.max(closed, wink) : closed
+      const fold = shut * (1 - (j / 8) ** 1.85)
       const r = radial[j] * (1 - young * (0.15 + abs(v) * (upper ? -0.1 : 0.11)))
       const px = u * (1 + r)
       const py = v * ((aperture + r) * (1 - fold) + (upper ? -0.23 : 0.205) * fold)
@@ -470,8 +474,8 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
         young * (1 - fold) * abs(v) * (upper ? 0.011 : 0.004) * Math.exp(-(((j - 4.5) / 1.8) ** 2)) +
         0.02 * r * (1 - fold) -
         spare * smooth(j, 3, 8) -
-        young * (upper ? 0 : 0.019 * abs(v)) * smooth(j, 2, 5) * (1 - closed) +
-        closed * 0.044 * smooth(j, 4, 7)
+        young * (upper ? 0 : 0.019 * abs(v)) * smooth(j, 2, 5) * (1 - shut) +
+        shut * 0.044 * smooth(j, 4, 7)
       lids.setXYZ(i, ...lens(s, px, py, z))
     }
     lids.needsUpdate = true

@@ -5,7 +5,7 @@ import { wolf } from '../heads/wolf.ts'
 import { foxwolf, gryphwolf, guardian } from '../heads/wolves.ts'
 import { mane } from '../mane.ts'
 import { lock } from '../pelt.ts'
-import { claws, foreleg, hindleg, muscle, type Foreleg, type Hindleg } from '../limbs.ts'
+import { claws, forejoints, hindjoints, foreleg, hindleg, muscle, type Foreleg, type Hindleg } from '../limbs.ts'
 import { hex } from '../tones.ts'
 import { PART, type Body, type Kit, type Pelt, type Plan } from '../types.ts'
 
@@ -188,6 +188,7 @@ function build(kit: Kit): Body {
       flanks: [],
     },
     tail,
+    limbs: [['fore', forejoints(fore)], ['hind', hindjoints(hind)]],
     tip: 0.08,
     bareTail: [0],
     ornaments,

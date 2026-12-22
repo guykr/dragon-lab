@@ -41,6 +41,7 @@ import {
   Clock,
   TrendingUp,
   ArrowDownAZ,
+  Footprints,
   createIcons,
 } from 'lucide'
 import {
@@ -87,7 +88,7 @@ import { link, linked, open, pack, unpack } from './share.ts'
 import { chime, knock, sound, sounding } from './sound.ts'
 import { studio, type Detail, type Focus, type Shot } from './stage.ts'
 import { scenes, shapes, type Scene, type Shape } from './backdrop.ts'
-import { poses, posesOf, type PoseName } from './poses.ts'
+import { closeOf, poses, posesOf, type PoseName } from './poses.ts'
 
 const el = (id: string) => document.getElementById(id)!
 let timer: number
@@ -199,6 +200,7 @@ function icons() {
       Heart,
       Download,
       Rotate3d,
+      Footprints,
       Sparkles,
       Scan,
       ZoomIn,
@@ -1083,7 +1085,7 @@ el('download').onclick = () => {
   void view.exportPNG(called(d).replace(/[^\p{L}\p{N} _-]/gu, '') + '-' + d.seed)
 }
 el('portrait').onclick = () => view.portrait(el('portrait').getAttribute('aria-pressed') !== 'true')
-for (const k of ['rotate', 'silhouette', 'light', 'fidelity'] as const)
+for (const k of ['walk', 'rotate', 'silhouette', 'light', 'fidelity'] as const)
   el(k).onclick = () => {
     const enabled = el(k).getAttribute('aria-pressed') !== 'true'
     if (enabled) {
@@ -1212,10 +1214,22 @@ function choices(id: string, list: [string, string][], key: 'scene' | 'shape') {
 }
 choices('shapes', Object.entries(shapes).map(([k, v]) => [k, v.title]), 'shape')
 choices('scenes', Object.entries(scenes), 'scene')
+// Poses of the whole body and close-ups of the head take turns in the list.
+const kindOf = (name: PoseName): Focus => (closeOf(name) ? 'face' : 'body')
+for (const b of el('pose-kinds').querySelectorAll('button'))
+  b.onclick = () => {
+    const kind = b.dataset.value as Focus
+    if (shooting || kind === kindOf(shot.pose)) return
+    shot.pose = kind === 'face' ? 'gaze' : 'regal'
+    showShot()
+    el('pose-list').scrollLeft = 0
+  }
 function showShot() {
   view.photo({ ...shot })
-  for (const [id, value] of [['pose-list', shot.pose], ['shapes', shot.shape], ['scenes', shot.scene]])
+  for (const [id, value] of [['pose-list', shot.pose], ['pose-kinds', kindOf(shot.pose)], ['shapes', shot.shape], ['scenes', shot.scene]])
     for (const b of el(id).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.value === value))
+  for (const b of el('pose-list').querySelectorAll('button'))
+    b.hidden = kindOf(b.dataset.value as PoseName) !== kindOf(shot.pose)
   const [w, h] = shapes[shot.shape].size
   el('shoot').title = w + ' × ' + h + ' pixels'
 }
@@ -1224,7 +1238,7 @@ let sitting = 0,
 function startPhoto() {
   if (posing || document.body.classList.contains('hatching')) return
   // These modes show something other than a posed dragon.
-  for (const id of ['silhouette', 'rotate']) if (el(id).getAttribute('aria-pressed') === 'true') el(id).click()
+  for (const id of ['silhouette', 'rotate', 'walk']) if (el(id).getAttribute('aria-pressed') === 'true') el(id).click()
   slide(false)
   posing = true
   const id = ++sitting,
@@ -1237,6 +1251,7 @@ function startPhoto() {
       const b = document.createElement('button'),
         img = new Image()
       b.dataset.value = name
+      b.classList.toggle('near', !!closeOf(name))
       b.style.setProperty('--tone', colors[model.element])
       img.alt = ''
       img.style.visibility = 'hidden'

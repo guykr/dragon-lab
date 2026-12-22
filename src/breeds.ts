@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { fan } from './hatchling.ts'
 import { lights } from './elements.ts'
-import { Part, grad, plus, times, vec, type V } from './mesh.ts'
+import { Part, grad, lerp, plus, times, vec, type V } from './mesh.ts'
 import type { Sculpt } from './sculpt.ts'
 import type { Style } from './dragon.ts'
+import type { Slot } from './legs.ts'
 const { sin, cos, PI, abs, max, min } = Math
 
 // Hatchling anatomy that belongs to one lineage and foreshadows its grown body
@@ -78,6 +79,11 @@ export const swimmer = {
   ] as V[],
   radii: [0.5, 0.52, 0.62, 0.73, 0.68, 0.52, 0.36, 0.25, 0.17, 0.1],
 }
+// Hip to toe on the near side, as in `src/legs.ts`.
+export const paddling: [Slot, V[]][] = [
+  ['fore', fore],
+  ['hind', [...hind.slice(0, 3), lerp(hind[2], hind[3], 0.5), hind[3]]],
+]
 export function paddles(field: Sculpt, bulk: number) {
   field.oval([-0.56, 0.93, 0], [0.72 * bulk, 0.66 * bulk, 0.68 * bulk], 0.26)
   for (const s of [-1, 1])
@@ -283,6 +289,7 @@ export function plumed(p: Part, path: V[], width: number, reach: number, c: T.Co
 
 // ---- Prismantis: a big-eyed mantis nymph with folded arms and an opal shell.
 export function mantis(p: Part, c: Style, h: number) {
+  const limbs: [Slot, V[]][] = []
   const { ink, dark, skin, light, gold } = c
   for (const s of [-1, 1]) {
     const Q = (x: number, y: number, z: number): V => [x, y, z * s]
@@ -291,6 +298,10 @@ export function mantis(p: Part, c: Style, h: number) {
       [Q(-0.18, h, 0.24), Q(-0.36, 1.5, 1.0), Q(-0.72, 0.05, 1.32)],
       [Q(0.32, h + 0.02, 0.2), Q(0.86, 1.56, 0.92), Q(1.32, 0.05, 1.22)],
     ]) {
+      if (s > 0) {
+        const shin = plus(plus(times(knee, 0.45), times(foot, 0.55)), Q(0, 0.1, 0.09))
+        limbs.push([foot[0] < 0 ? 'fore' : 'hind', [root, knee, shin, foot, plus(foot, Q(-0.2, -0.025, 0.04))]])
+      }
       p.tube(
         [root, plus(root, times(plus(knee, times(root, -1)), 0.5)), knee],
         [0.13, 0.135, 0.062],
@@ -316,6 +327,7 @@ export function mantis(p: Part, c: Style, h: number) {
       elbow = Q(-1.12, 0.98, 0.74),
       wrist = Q(-1.62, 1.42, 0.5),
       tip = Q(-1.42, 0.84, 0.34)
+    if (s > 0) limbs.push(['arm', [shoulder, elbow, wrist, Q(-1.6, 1.08, 0.41), tip]])
     p.tube([shoulder, Q(-0.86, 1.2, 0.62), elbow], [0.13, 0.12, 0.085], [dark, skin, skin], 1, [0, 0, 1], 'pearl', 14)
     p.tube([elbow, Q(-1.34, 1.14, 0.7), wrist], [0.09, 0.15, 0.07], [skin, light, skin], 0.72, [0, 0, 1], 'pearl', 16)
     p.tube([wrist, Q(-1.68, 1.16, 0.42), tip], [0.07, 0.062, 0.002], [skin, dark, gold], 0.8, [0, 0, 1], 'pearl', 12)
@@ -325,6 +337,7 @@ export function mantis(p: Part, c: Style, h: number) {
       p.tube([o, plus(o, Q(-0.05, -0.1, -0.02)), plus(o, Q(-0.05, -0.18, -0.03))], [0.03, 0.02, 0.001], [ink, gold], 1, [0, 0, 1], 'satin', 7, 5)
     }
   }
+  return limbs
 }
 // Overlapping plates over the abdomen. Each turns a little further through the
 // colors of mother of pearl.

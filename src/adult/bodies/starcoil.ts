@@ -1,7 +1,7 @@
 import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
 import { add, crystal, dim, mixC, ridge, step, thorn, type Hide } from '../../plating.ts'
-import { claws, foreleg, muscle, tailMass, type Foreleg } from '../limbs.ts'
+import { claws, forejoints, foreleg, muscle, tailMass, type Foreleg } from '../limbs.ts'
 import { mane } from '../mane.ts'
 import { PART, type Body, type Kit, type Plan } from '../types.ts'
 
@@ -92,6 +92,7 @@ function build(kit: Kit): Body {
       lift: 0.6,
     },
     tail: px(tail),
+    limbs: limbs.map((l) => ['arm', forejoints(l)]),
     tip: 0.075,
     ornaments(out: Hide, f: Field) {
       const path = [near(0, -6), ...px(whole.slice(1))]

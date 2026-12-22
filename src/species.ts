@@ -659,18 +659,20 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
     mallet = hammer.finish(materials),
     disk = halo.finish(materials),
     nails = claws.finish(materials)
-  root.add(bob, mallet, disk, nails)
+  root.add(bob, mallet, disk)
   if (lamps) root.add(lamps.points)
   mallet.position.set(...tail)
   disk.position.set(f.hx + 0.57, f.hy + 0.78, -0.55)
   disk.rotation.y = -0.56
+  // Claws slide in their sheaths.
+  const slide = { value: 0 }
   const advance = (t: number) => {
     lamps?.tick(t)
     mallet.rotation.x = 0.62 * sin(t * 1.72)
     mallet.rotation.z = -0.32 + 0.32 * cos(t * 1.72)
     bob.position.y = 0.13 * sin(t * 1.47)
     disk.rotation.z = t * 0.24
-    nails.position.x = 0.147 * (1 - cos(1.79 * t))
+    slide.value = 0.147 * (1 - cos(1.79 * t))
   }
-  return { advance, glow: lamps ? [lamps.points] : [] }
+  return { advance, nails, slide, glow: lamps ? [lamps.points] : [] }
 }

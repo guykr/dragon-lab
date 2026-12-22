@@ -109,6 +109,7 @@ function build(kit: Kit): Body {
       lift: 0.9,
     },
     tail: tail.map(([x, y, z]) => at(x, y, z)),
+    limbs: [['fore', front], ['hind', [rear[0], rear[1], rear[2], mixV(rear[2], rear[3], 0.5), rear[3]]]],
     tip: 0.1,
     ornaments(out: Hide, f: Field) {
       // The hatchling's lure, grown long.

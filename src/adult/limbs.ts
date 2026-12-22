@@ -90,6 +90,10 @@ export function toe([x, y, z]: V, i: number, s: number, { size, toes = 4, reach 
     [x - (43 + lead) * size * reach, y + 6 * size, (z + wide * 25) * s],
   ]
 }
+// Where the shared legs bend.
+const tiptoe = (ball: V, shape: Paw) => toe(ball, ((shape.toes ?? 4) - 1) / 2, 1, shape)[2]
+export const forejoints = ({ shoulder, elbow, wrist, ball, paw }: Foreleg): V[] => [shoulder, elbow, wrist, ball, tiptoe(ball, paw)]
+export const hindjoints = ({ hip, knee, hock, ball, paw }: Hindleg): V[] => [hip, knee, hock, ball, tiptoe(ball, paw)]
 export function paw(f: Field, kit: Kit, s: number, wrist: V, ball: V, shape: Paw) {
   const palm = { part: PART.paw, scale: 0.05 }
   const { size, toes = 4 } = shape
