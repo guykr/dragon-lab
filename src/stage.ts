@@ -2,7 +2,9 @@ import * as T from 'three'
 import { createRefiner, samples } from './fidelity.ts'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { dragon } from './dragon.ts'
-import { performer, taps, touched } from './gestures.ts'
+import { performer, stillness, taps, touched, type Motion } from './gestures.ts'
+import { hold, type PoseName } from './poses.ts'
+import { paint, ratio, shapes, type Scene, type Shape } from './backdrop.ts'
 import { auras, bursts } from './sparks.ts'
 import { random, maturity, type DNA } from './dna.ts'
 import { Part, dispose, finishes, type V } from './mesh.ts'
@@ -31,21 +33,27 @@ export function lighting(scene: T.Scene) {
   return key
 }
 const direction = new T.Vector3(-0.533, 0.184, 0.846).normalize()
-function frame(camera: T.OrthographicCamera, root: T.Group, aspect: number, stage: boolean) {
-  camera.position.copy(direction).multiplyScalar(18)
+// A held pose bends the skin, so `posed` measures it as drawn, from any side.
+// Its picture may include the pedestal.
+type Posed = { from?: T.Vector3; base?: T.Group }
+function frame(camera: T.OrthographicCamera, root: T.Group, aspect: number, stage: boolean, posed?: Posed) {
+  camera.position.copy(posed?.from ?? direction).multiplyScalar(18)
   camera.lookAt(0, 0, 0)
   camera.updateMatrixWorld()
   root.updateMatrixWorld()
   const v = new T.Vector3(),
     bounds = new T.Box3()
   const modelView = new T.Matrix4()
-  root.traverseVisible((o) => {
+  const measure = (o: T.Object3D) => {
     if (!(o instanceof T.Mesh)) return
     modelView.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld)
     const pos = o.geometry.attributes.position
-    for (let i = 0; i < pos.count; i++)
-      bounds.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(modelView))
-  })
+    for (let i = 0; i < pos.count; i += posed ? 5 : 1)
+      bounds.expandByPoint((posed ? o.getVertexPosition(i, v) : v.fromBufferAttribute(pos, i)).applyMatrix4(modelView))
+  }
+  root.traverseVisible(measure)
+  posed?.base?.updateMatrixWorld()
+  posed?.base?.traverse(measure)
   const mid = bounds.getCenter(v)
   const y = stage ? Math.max(1.55, mid.y - 0.36) : mid.y
   const x = stage ? mid.x * 0.61 : mid.x
@@ -53,7 +61,7 @@ function frame(camera: T.OrthographicCamera, root: T.Group, aspect: number, stag
   camera.position.add(target)
   const w = 2 * Math.max(bounds.max.x - x, x - bounds.min.x, stage ? 3.49 + Math.abs(x - 0.13) : 0)
   const h = 2 * Math.max(bounds.max.y - y, stage ? y + 1.217 : y - bounds.min.y)
-  const size = Math.max(w / aspect, h, stage ? 5.97 : 0) * (stage ? 1.065 : 1.218)
+  const size = Math.max(w / aspect, h, stage ? 5.97 : 0) * (stage ? 1.065 : posed?.base ? 1.1 : 1.218)
   Object.assign(camera, {
     left: (-size * aspect) / 2,
     right: (size * aspect) / 2,
@@ -206,6 +214,7 @@ export function contactShadow() {
   return { mesh, update }
 }
 export type Focus = 'body' | 'face'
+export type Shot = { pose: PoseName; scene: Scene; shape: Shape }
 export function studio(
   host: HTMLElement,
   progress: (completed: number, total: number) => void,
@@ -258,6 +267,56 @@ export function studio(
     settleAt = 0,
     dirty = false
   let refiner: ReturnType<typeof createRefiner> | undefined
+  // Photo mode holds one pose in a frame. A change of pose glides from `before`.
+  let shot: Shot | undefined,
+    before: Motion | undefined,
+    glide = 1,
+    plain = false,
+    exposing = false
+  const podium = () => !mono && (shot ? shot.scene === 'stage' : !day)
+  const ground = () => !mono && (shot ? shot.scene === 'light' || shot.scene === 'color' : day)
+  function held(): Motion | undefined {
+    if (!shot) return
+    const next = hold(shot.pose, shown)
+    if (!before || glide >= 1) return next
+    const at = T.MathUtils.smootherstep(glide, 0, 1)
+    for (const k of Object.keys(next) as (keyof Motion)[]) next[k] = before[k] + (next[k] - before[k]) * at
+    return next
+  }
+  // The part of the viewer that a picture shows, in page pixels.
+  function crop() {
+    const w = host.clientWidth,
+      h = host.clientHeight
+    if (!shot) return { w, h }
+    const pad = Math.min(26, 0.045 * h),
+      wide = ratio(shot.shape)
+    const tall = Math.min(h - 2 * pad, (w - 2 * pad) / wide)
+    return { w: tall * wide, h: tall }
+  }
+  const board = document.createElement('canvas'),
+    mask = document.createElement('div')
+  board.className = 'board'
+  mask.className = 'mask'
+  const backdrop = (target: HTMLCanvasElement) =>
+    paint(target.getContext('2d')!, target.width, target.height, shot!.scene, '#' + current.c.skin.getHexString(), auras[shown.element])
+  function mount() {
+    host.classList.toggle('shooting', !!shot)
+    if (!shot || !current) {
+      board.remove()
+      mask.remove()
+      return
+    }
+    const { w, h } = crop()
+    for (const o of [board, mask]) Object.assign(o.style, { width: w + 'px', height: h + 'px' })
+    board.classList.toggle('clear', shot.scene === 'none')
+    board.width = Math.round(w)
+    board.height = Math.round(h)
+    backdrop(board)
+    if (!board.isConnected) {
+      canvas.before(board)
+      canvas.after(mask)
+    }
+  }
   function invalidate() {
     if (quality && !dirty) progress(0, samples)
     dirty = true
@@ -302,8 +361,10 @@ export function studio(
     tight = 1,
     focus: Focus | undefined,
     fitting = false
-  function locate(aspect: number) {
-    const { head, portrait, age } = current
+  function locate() {
+    const { head, portrait, age } = current,
+      inner = crop(),
+      aspect = inner.w / inner.h
     head.updateWorldMatrix(true, false)
     visage
       .set(...(portrait?.at ?? ([-0.28, 0.012 + 0.507 * age, 0] as const)))
@@ -314,6 +375,8 @@ export function studio(
     tight = portrait
       ? portrait.half * scale.y * Math.max(1, 1.02 / aspect)
       : Math.max((1.35 + 0.65 * age) * extent, ((1.55 + 0.43 * age) * scale.x) / aspect)
+    // The camera covers the whole viewer, and its subject fits the frame.
+    tight *= host.clientHeight / inner.h
   }
   const shift = new T.Vector3()
   function follow() {
@@ -338,16 +401,67 @@ export function studio(
     follow()
     invalidate()
   })
+  // Photo mode frames the held pose from the angle the player chose. The camera
+  // glides along with a change of pose.
+  const old = { top: 1, home: new T.Vector3() },
+    goal = { top: 1, home: new T.Vector3() }
+  function compose(at: number) {
+    const half = T.MathUtils.lerp(old.top, goal.top, at),
+      aspect = host.clientWidth / host.clientHeight
+    Object.assign(cam, { top: half, bottom: -half, left: -half * aspect, right: half * aspect })
+    locate()
+    wide = half
+    controls.minZoom = 0.56
+    controls.maxZoom = Math.max(3.2, (1.6 * wide) / tight)
+    cam.zoom = T.MathUtils.clamp(cam.zoom, controls.minZoom, controls.maxZoom)
+    cam.updateProjectionMatrix()
+    home.lerpVectors(old.home, goal.home, at)
+    follow()
+  }
+  function reframe(gliding = false) {
+    if (!shot || !current) return
+    mount()
+    const inner = crop(),
+      from = cam.position.clone().sub(controls.target).normalize()
+    old.top = cam.top
+    old.home.copy(home)
+    current.pose(0, undefined, hold(shot.pose, shown))
+    goal.home.copy(
+      frame(probe, current.root, inner.w / inner.h, false, { from, base: podium() ? base : undefined }),
+    )
+    goal.top = (probe.top * host.clientHeight) / inner.h
+    glide = gliding ? 0 : 1
+    compose(glide)
+    render()
+  }
   function fit() {
     if (!current) return
+    mount()
+    if (shot) {
+      const face = closeup
+      fitting = true
+      controls.reset()
+      controls.target.set(0, 0, 0)
+      if (face) cam.position.set(-0.64 + 0.13 * current.age, 0.11, 0.785)
+      else cam.position.copy(direction)
+      cam.position.normalize().multiplyScalar(18)
+      cam.zoom = 1
+      reframe()
+      if (face) cam.zoom = Math.min(controls.maxZoom, wide / tight)
+      cam.updateProjectionMatrix()
+      fitting = false
+      follow()
+      controls.update(0)
+      return render()
+    }
     current.pose(0)
     // Resetting passes through states that are not a choice of framing.
     fitting = true
     controls.reset()
     const aspect = host.clientWidth / host.clientHeight
-    locate(aspect)
+    locate()
     const lens = closeup ? probe : cam
-    home.copy(frame(lens, current.root, aspect, !day && !mono))
+    home.copy(frame(lens, current.root, aspect, podium()))
     wide = lens.top
     controls.minZoom = closeup ? Math.min(0.56, (0.9 * tight) / wide) : 0.56
     controls.maxZoom = closeup ? 3.2 : Math.max(3.2, (1.6 * wide) / tight)
@@ -376,17 +490,18 @@ export function studio(
   function resize() {
     const w = host.clientWidth,
       h = host.clientHeight
-    if (!w || !h) return
+    if (!w || !h || exposing) return
     renderer.setPixelRatio(Math.min(2, Math.max(1.35, devicePixelRatio)))
     renderer.setSize(w, h, false)
-    fit()
+    if (shot) reframe()
+    else fit()
   }
   resize()
   new ResizeObserver(resize).observe(host)
   // Stills, silhouettes and reduced motion hold the resting pose. A soft glow
   // around the canvas takes the place of a gesture there. It is drawn by the
   // page, so it neither restarts a still nor reaches an exported image.
-  const resting = () => quality || mono || motion.matches
+  const resting = () => quality || mono || motion.matches || !!shot
   function glow(power: number) {
     const color = auras[shown.element]
     const halo = (radius: number, strength: number) =>
@@ -425,7 +540,7 @@ export function studio(
     burst.celebrate(shown.element, shown.seed, crown, size * Math.min(1.35, (0.36 * cam.top) / cam.zoom))
   }
   taps(canvas, (x, y, touch) => {
-    if (!current || quality || mono) return
+    if (!current || quality || mono || shot) return
     const rect = canvas.getBoundingClientRect()
     const spot = new T.Vector2((2 * (x - rect.left)) / rect.width - 1, 1 - (2 * (y - rect.top)) / rect.height)
     const reach = (2 * (touch ? 18 : 9)) / rect.height
@@ -510,9 +625,9 @@ export function studio(
     stage.add(current.root, base)
     particles.material.color.copy(current.c.light)
     host.style.setProperty('--glow', '#' + current.c.skin.getHexString())
-    if (reset) fit()
+    if (reset || shot) fit()
     else {
-      locate(host.clientWidth / host.clientHeight)
+      locate()
       follow()
       render()
     }
@@ -525,9 +640,9 @@ export function studio(
     }
     current.sparkles.visible = !mono
     for (const spark of [...current.accents, ...current.glows]) spark.visible = !mono
-    floor.visible = day && !mono
+    floor.visible = ground()
     contact.mesh.visible = floor.visible && !closed()
-    particles.visible = base.visible = !mono && !day
+    particles.visible = base.visible = podium()
     stage.overrideMaterial = mono ? flat : null
     // Hold a neutral, open-eyed pose during a photograph. Never blend
     // different poses, cameras, models or canvas sizes into one image.
@@ -535,15 +650,15 @@ export function studio(
     act.hold(!live)
     if (!live && burst.active) burst.clear()
     burst.points.visible = live && !still
-    const gesture = still ? undefined : act.motion()
+    const gesture = shot ? held() : still ? undefined : act.motion()
     // The painted contact shadow softens while the feet leave the ground.
     contact.mesh.material.opacity = 1 - Math.min(0.55, 2.6 * Math.max(0, gesture?.lift ?? 0))
     current.pose(
-      quality || motion.matches ? 0 : t,
+      quality || motion.matches || shot ? 0 : t,
       live ? { camera: cam, pointer: hovering ? pointer : null, dt } : undefined,
       gesture,
     )
-    particles.rotation.y = (quality ? 0 : t) * 0.026
+    particles.rotation.y = (quality || shot ? 0 : t) * 0.026
     dirty = false
     completed = 0
     settleAt = performance.now() + 160
@@ -551,7 +666,7 @@ export function studio(
     renderer.render(stage, cam)
   }
   renderer.setAnimationLoop((now) => {
-    if (document.hidden || !current) return
+    if (document.hidden || !current || exposing) return
     const dt = Math.min(0.06, (now - last) / 1000)
     if (dt < 0.016) return
     last = now
@@ -570,8 +685,13 @@ export function studio(
     // Browser tests watch this attribute.
     const doing = act.current ?? ''
     if (host.dataset.gesture !== doing) host.dataset.gesture = doing
+    if (glide < 1) {
+      glide = Math.min(1, glide + dt / 0.42)
+      compose(T.MathUtils.smootherstep(glide, 0, 1))
+      invalidate()
+    }
     const moving = controls.update(dt)
-    if (moving || dirty || (!quality && !motion.matches)) render(dt)
+    if (moving || dirty || (!quality && !motion.matches && !shot)) render(dt)
     else if (quality && !waiting && completed < samples && now >= settleAt) {
       refiner ??= createRefiner(renderer, mat)
       refiner.sample(stage, cam, current.root, key, completed)
@@ -594,6 +714,82 @@ export function studio(
     const url = small.domElement.toDataURL('image/webp', 0.93)
     dispose(model.root)
     return url
+  }
+  // One picture per pose of the same dragon, handed over as each is drawn.
+  // The reader answers false once it has lost interest.
+  async function stances(d: DNA, names: PoseName[], ready: (name: PoseName, url: string) => boolean) {
+    const tape = await assistant.build(d, true)
+    const model = replay(tape, () => dragon(d, mat, true))
+    for (const name of names) {
+      model.pose(0, undefined, hold(name, d))
+      scene.add(model.root)
+      frame(lens, model.root, 320 / 232, false, {})
+      lens.zoom = 1.12
+      lens.updateProjectionMatrix()
+      small.render(scene, lens)
+      scene.remove(model.root)
+      if (!ready(name, small.domElement.toDataURL('image/webp', 0.93))) break
+      await new Promise((done) => setTimeout(done))
+    }
+    dispose(model.root)
+  }
+  // Render the framed picture at its full size with the high fidelity samples.
+  async function photograph(name: string, step: (done: number) => void) {
+    await waiting
+    if (!shot || !current || exposing) return
+    if (glide < 1) compose((glide = 1))
+    render(0, true)
+    exposing = true
+    const framed = shot,
+      [w, h] = shapes[shot.shape].size,
+      model = current,
+      room = [host.clientWidth, host.clientHeight]
+    // The page keeps showing the last frame while the canvas is away.
+    const veil = document.createElement('canvas')
+    veil.className = 'veil'
+    veil.width = canvas.width
+    veil.height = canvas.height
+    veil.getContext('2d')!.drawImage(canvas, 0, 0)
+    canvas.after(veil)
+    const film = document.createElement('canvas')
+    film.width = w
+    film.height = h
+    try {
+      const eye = cam.clone()
+      eye.top = cam.top * (crop().h / host.clientHeight)
+      Object.assign(eye, { bottom: -eye.top, left: (-eye.top * w) / h, right: (eye.top * w) / h })
+      eye.updateProjectionMatrix()
+      renderer.setPixelRatio(1)
+      renderer.setSize(w, h, false)
+      refiner ??= createRefiner(renderer, mat)
+      for (let i = 0; i < samples; i++) {
+        refiner.sample(stage, eye, model.root, key, i)
+        step(i + 1)
+        // Copy the last sample before anything else can draw on the canvas.
+        if (i + 1 === samples) {
+          backdrop(film)
+          film.getContext('2d')!.drawImage(canvas, 0, 0)
+        }
+        await new Promise((done) => setTimeout(done))
+        if (current !== model || shot !== framed) return
+      }
+    } finally {
+      exposing = false
+      renderer.setPixelRatio(Math.min(2, Math.max(1.35, devicePixelRatio)))
+      renderer.setSize(host.clientWidth, host.clientHeight, false)
+      if (room[0] !== host.clientWidth || room[1] !== host.clientHeight) resize()
+      else render()
+      veil.remove()
+    }
+    const blob = await new Promise<Blob | null>((done) => film.toBlob(done, 'image/png'))
+    if (!blob) return
+    const link = document.createElement('a'),
+      url = URL.createObjectURL(blob)
+    link.download = name + '.png'
+    link.href = url
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 4000)
+    return true
   }
   function eggThumb(d: DNA) {
     const one = egg(d)
@@ -677,6 +873,39 @@ export function studio(
     celebrate,
     thumb,
     eggThumb,
+    stances,
+    photograph,
+    // Enter, adjust or leave photo mode. It previews in high fidelity.
+    photo(next?: Shot) {
+      const last = shot,
+        altar = podium()
+      before = held()
+      if (next && !last) {
+        releaseGaze()
+        burst.clear()
+        before = stillness()
+        plain = !quality
+        closeup = false
+        quality = true
+        cam.zoom = 1
+      }
+      shot = next
+      if (!next && last) {
+        closeup = false
+        if (plain) {
+          quality = false
+          refiner?.release()
+          progress(0, 0)
+        }
+      }
+      if (!next) return last && fit()
+      if (!last || next.shape !== last.shape) reframe()
+      else if (next.pose !== last.pose || altar !== podium()) reframe(!motion.matches)
+      else {
+        mount()
+        render()
+      }
+    },
     portrait(on: boolean) {
       closeup = on
       fit()

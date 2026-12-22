@@ -21,7 +21,8 @@ Start a new coding session in this repository with [AGENTS.md](AGENTS.md). The [
 - The family button beside a bred dragon's name shows its parents and grandparents. Choose an ancestor to follow its line. Dragons bred before families were recorded start their own line.
 - **Discoveries** in the Saved window is a book of 71 pages: every body in every element, and the six rare mutations. Dragons you hatch, generate or save fill it in.
 - The link button in the header copies a link that carries the displayed dragon’s full DNA (`#dragon=…`). Opening it shows the dragon without saving it. A link opens in the copy of Dragon Lab it was made in, so one from a local server or file works only where that address does.
-- Export PNG captures the current WebGL canvas with a transparent background, including the pedestal in studio mode. The seed drives procedural details. Recreating an edited specimen requires its full DNA.
+- **Photo** (`#photo`, the camera button on phones) holds the dragon on screen in a pose: Natural, Regal, Roar, Full display, Takeoff, Stalking, Facing you, Curious or Dreaming. Hatchlings have no jaw to open, so they get Joy in place of Roar. Drag to turn the dragon and zoom in on the face. The angle stays when the pose, shape or background changes. Shapes export at 2048 × 2048 (Square), 1640 × 2050 (Portrait), 2560 × 1440 (Wide) and 1440 × 2560 (Story), always in high fidelity. Backgrounds are Stage, Light, Color (the element's tint) and None (transparent). The file shows exactly what is inside the frame. Done or Escape returns to Studio or Combine. Poses are never saved with a dragon.
+- Outside Photo, Export PNG captures the current WebGL canvas with a transparent background, including the pedestal in studio mode. The seed drives procedural details. Recreating an edited specimen requires its full DNA.
 
 ## Adult face studies
 
@@ -86,6 +87,7 @@ Run individual scripts from the project root. They default to the Vite server on
 | `node test/growth-gallery.js` | All 39 body portraits, four views, selection and mobile layout |
 | `node test/collection.js` | Names, search, sorting, family tree, discoveries and backup |
 | `node test/bloodline.js` | Shelves of mates, lucky clutches and resuming a line |
+| `node test/photo.js` | Poses, frames, backgrounds, exported files and phones |
 | `node test/hatch.js` | Egg hatching with motion on, and Combine on phones |
 | `node test/fidelity.js` | Refinement, interruption, camera controls, Combine and transparent export |
 
