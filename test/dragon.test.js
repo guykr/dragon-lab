@@ -8,6 +8,7 @@ import {
   starters,
   generate,
   valid,
+  offered,
   traits,
 } from '../src/dna.ts'
 import { dragon } from '../src/dragon.ts'
@@ -32,8 +33,8 @@ test('seeded generation is stable and covers every trait family', () => {
   assert.ok(starters.every(valid))
   assert.deepEqual(generate(0), generate(0))
   assert.deepEqual(generate(162666), rows[126])
-  for (const [k, opts] of Object.entries(traits))
-    assert.equal(new Set(rows.map((d) => d[k])).size, opts.length)
+  for (const k of Object.keys(traits))
+    assert.equal(new Set(rows.map((d) => d[k])).size, offered(k).length)
   assert.ok(!valid({ ...rows[0], face: 4 }))
 })
 test('starter and extreme forms stay finite and within the stage budget', () => {

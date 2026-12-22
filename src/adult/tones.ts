@@ -1,6 +1,7 @@
 import * as T from 'three'
-import type { DNA } from '../dna.ts'
+import { knob, type DNA } from '../dna.ts'
 import { mixC, type Rgb } from '../plating.ts'
+import { turn } from '../shape.ts'
 import type { Style } from '../dragon.ts'
 import type { Palette, Plan, Tones } from './types.ts'
 import { nursery } from './youth.ts'
@@ -88,7 +89,7 @@ function pigments(tones: Tones, hue: number) {
   const out = {} as Palette & { eye: Rgb }
   for (const key of Object.keys(tones) as (keyof Tones)[])
     // Horn and claw stay neutral while an edited or inherited hue turns the rest.
-    out[key] = rgb(new T.Color('#' + tones[key]).offsetHSL(keratin.has(key) ? 0 : hue / 360, 0, 0))
+    out[key] = rgb(turn(new T.Color('#' + tones[key]), keratin.has(key) ? 0 : hue))
   return out
 }
 // Cubs keep the hatchling's colors and settle into their own with age. An echo
@@ -104,5 +105,7 @@ export function dye(d: DNA, plan: Plan, age: number, infant: Style) {
     own.tip = mixC(own.tip, other.tip, 0.35)
     own.eye = mixC(own.eye, other.eye, 0.8)
   }
-  return { palette: own as Palette, trim: trim as Palette, eye: own.eye }
+  const iris = knob(d, 'iris')
+  const eye = iris ? rgb(new T.Color(...own.eye).offsetHSL(iris / 360, 0, 0)) : own.eye
+  return { palette: own as Palette, trim: trim as Palette, eye }
 }

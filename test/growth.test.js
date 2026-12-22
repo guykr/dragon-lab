@@ -4,26 +4,31 @@ import * as T from 'three'
 import { heads, plans } from '../src/adult/index.ts'
 import { proportions } from '../src/adult/youth.ts'
 import { dragon } from '../src/dragon.ts'
+import { knobs } from '../src/dna.ts'
 import { dispose, finishes } from '../src/mesh.ts'
 import { bodies, grown, sound } from './adults.js'
 
 const near = (a, b, e) => a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < e, a + ' / ' + b))
 
 test('cub proportions fade out and head landmarks survive the round trip', () => {
-  for (const plan of plans)
+  const least = Object.fromEntries(Object.entries(knobs).map(([k, v]) => [k, v.min]))
+  const most = Object.fromEntries(Object.entries(knobs).map(([k, v]) => [k, v.max]))
+  for (const [body, plan] of plans.entries())
     for (const face of heads) {
-      const adult = proportions(plan, face, 0, 1)
+      const d = { body, build: 2, size: 100 }
+      const adult = proportions(d, plan, face, 0)
       assert.equal(adult.eyes, 1)
       let eyes = 9
       for (const youth of [0.81, 0.66, 0.38, 0.12, 0]) {
-        const p = proportions(plan, face, youth, 1)
+        const p = proportions(d, plan, face, youth)
         assert.ok(p.eyes < eyes)
         eyes = p.eyes
         const [left, right, top, bottom] = face.box
         for (let i = 0; i <= 6; i++)
           for (let j = 0; j <= 6; j++) {
             const q = [left + ((right - left) * i) / 6, top + ((bottom - top) * j) / 6, (i * 7 + j * 5) % 40]
-            near(p.unhead(p.h(...q)), q, 0.01)
+            for (const x of [p, ...[least, most].map((e) => proportions({ ...d, ...e }, plan, face, youth))])
+              near(x.unhead(x.h(...q)), q, 0.01)
           }
       }
     }

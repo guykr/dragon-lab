@@ -4,7 +4,8 @@ import { sockets } from './eyes.ts'
 import { MathUtils } from 'three'
 import { Sculpt } from './sculpt.ts'
 import { type V, Part, plus, lerp, grad } from './mesh.ts'
-import { type DNA, random } from './dna.ts'
+import { mass } from './shape.ts'
+import { type DNA, knob, random } from './dna.ts'
 import type { Style } from './dragon.ts'
 const { sin, cos, abs, max } = Math
 const clamp = (t: number) => MathUtils.clamp(t, 0, 1)
@@ -17,7 +18,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     wyvern = d.body === 1
   const titan = d.build === 0,
     low = d.build === 1
-  const bulk = (titan ? 1.19 : low ? 0.84 : 0.95) * Math.sqrt(d.size / 100)
+  const bulk = (titan ? 1.19 : low ? 0.84 : 0.95) * mass(d)
   const wolf = d.body === 10,
     bird = d.body === 12
   const insect = d.body === 5,
@@ -296,7 +297,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
       field.stroke([thigh, knee, hock, pad], [0.351, 0.281, 0.189, 0.173], 0.085)
 
       sculptPaw(field, p, c, pad, d.body, true)
-      forelimb(field, p, c, s)
+      forelimb(field, p, c, s, knob(d, 'arms') / 100)
     }
   }
   if (!wyrm && !coil && !sea && !insect && !upright) {
@@ -435,8 +436,12 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     const pale = clamp((0.34 - tummy) * 6)
     if (d.pattern === 0) {
       const spot = sin(1.19 * wave + 2.32 * ny) * cos(1.6 * wave + 7.9 * y + 2 * nz)
-      base.lerp(cos(wave) > 0.18 ? accent : belly, clamp((spot - 0.685) * 4.6) * flank)
-    } else if (d.pattern === 1) base.lerp(ink, clamp((stripe + ny * 0.54 - 0.467) * 3.96) * (1 - pale))
+      base.lerp(
+        cos(wave) > 0.18 ? accent : belly,
+        clamp((spot - 0.56) * 6) * clamp(1.5 - abs(ny) * 1.2),
+      )
+    } else if (d.pattern === 1)
+      base.lerp(ink, clamp((stripe + ny * 0.54 - 0.467) * 3.96) * (1 - pale))
     else if (d.pattern === 2) {
       base.lerp(ink, 0.69 * (1 - pale))
       base.lerp(light, clamp((sin(wave * 1.7 + 7 * ny) * cos(15 * z + 8 * y) - 0.749) * 4))

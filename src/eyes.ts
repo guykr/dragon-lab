@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { maturity, random, type DNA } from './dna.ts'
+import { knob, maturity, random, type DNA } from './dna.ts'
 import type { Style } from './dragon.ts'
 import { type Materials } from './mesh.ts'
 
@@ -145,13 +145,20 @@ export function expression(d: DNA) {
   }
 }
 
+// Larger eyes run out of room under the brow sooner than small ones look lost.
+export const eyeWidth = (d: DNA) => {
+  const n = knob(d, 'eyes') / 100 - 1
+  return 1 + (n > 0 ? 0.5 : 0.8) * n
+}
+
 // Use the very same slanted frame for the bony socket and the cornea.
 function eyeFrame(d: DNA) {
   const brow = d.face === 1 ? 0.102 : d.face === 2 ? -0.019 : 0.012
 
   const young = d.body >= 10 ? 1 : 0.71
-  const width = 0.269 + young * (d.face === 1 ? 0.014 : 0.009),
-    height = 0.273 - young * (d.face === 0 ? 0.009 : 0.003)
+  const wide = eyeWidth(d)
+  const width = (0.269 + young * (d.face === 1 ? 0.014 : 0.009)) * wide,
+    height = (0.273 - young * (d.face === 0 ? 0.009 : 0.003)) * wide
 
   const slope = d.face === 0 || d.face === 3 ? 0.062 : 0
   const matrix = new T.Matrix4().set(
@@ -419,6 +426,8 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
     lastAsym = 0,
     lastX = Infinity,
     lastY = Infinity
+  // Tuck the outer folds of larger eyes under the brow.
+  const spare = 0.7 * Math.max(0, eyeWidth(d) - 1)
   const radial = [0, 0.04, 0.077, 0.137, 0.21, 0.31, 0.44, 0.62, 0.82]
   const relief = [0.011, 0.019, 0.022, 0.023, 0.022, 0.019, 0.011, -0.018, -0.115]
   return ({ closed, x, y, squint, raise, asym }: ReturnType<ReturnType<typeof expression>>) => {
@@ -460,6 +469,7 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
         (1 - young * (0.34 + abs(v) * (upper ? -0.18 : 0.15))) * relief[j] * ridge +
         young * (1 - fold) * abs(v) * (upper ? 0.011 : 0.004) * Math.exp(-(((j - 4.5) / 1.8) ** 2)) +
         0.02 * r * (1 - fold) -
+        spare * smooth(j, 3, 8) -
         young * (upper ? 0 : 0.019 * abs(v)) * smooth(j, 2, 5) * (1 - closed) +
         closed * 0.044 * smooth(j, 4, 7)
       lids.setXYZ(i, ...lens(s, px, py, z))

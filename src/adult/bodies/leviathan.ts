@@ -7,11 +7,15 @@ import { fan } from '../webs.ts'
 
 // Leviathan: hauled ashore on four broad flippers, sail raised, with lights
 // from the deep along its flanks.
-const front: V[] = [[716, 660, 62], [676, 718, 124], [652, 766, 176], [672, 786, 232], [726, 792, 272]]
-const rear: V[] = [[898, 710, 54], [908, 754, 104], [930, 784, 150], [972, 796, 188]]
+const fore: V[] = [[716, 660, 62], [676, 718, 124], [652, 766, 176], [672, 786, 232], [726, 792, 272]]
+const hind: V[] = [[898, 710, 54], [908, 754, 104], [930, 784, 150], [972, 796, 188]]
 
 function build(kit: Kit): Body {
-  const { at, near, j, palette: P, trim, age, preview } = kit
+  const { at, near, j, palette: P, trim, age, preview, arms } = kit
+  // Flippers reach outward along the ground.
+  const [front, rear] = [fore, hind].map((row) =>
+    row.map(([x, y, z]): V => [row[0][0] + (x - row[0][0]) * arms, y, row[0][2] + (z - row[0][2]) * arms]),
+  )
   const tail: [number, number, number, number][] = [
     [940, 704, 0, 50],
     [1012, 738, 0, 37],

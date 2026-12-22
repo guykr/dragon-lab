@@ -32,20 +32,23 @@ const tail: Row[] = [
   [884, 734, 108, 9],
   [816, 712, 110, 4],
 ]
-const arm = (x: number, y: number, z: number): Foreleg => ({
-  blade: [x + 8, y - 24, z - 14],
-  shoulder: [x, y, z],
-  elbow: [x + 26, y + 40, z + 18],
-  wrist: [x - 14, y + 74, z + 22],
-  ball: [x - 30, y + 92, z + 22],
-  bulk: 0.6,
-  plates: 0.07,
-  paw: { size: 0.72, reach: 1.1, splay: 1.2 },
-})
-const limbs = [arm(650, 528, 26), arm(892, 596, 34)]
+const arm = (x: number, y: number, z: number, reach: number): Foreleg => {
+  const out = (dx: number, dy: number, dz: number): V => [x + dx * reach, y + dy * reach, z + dz]
+  return {
+    blade: [x + 8, y - 24, z - 14],
+    shoulder: [x, y, z],
+    elbow: out(26, 40, 18),
+    wrist: out(-14, 74, 22),
+    ball: out(-30, 92, 22),
+    bulk: 0.6,
+    plates: 0.07,
+    paw: { size: 0.72, reach: 1.1, splay: 1.2 },
+  }
+}
 
 function build(kit: Kit): Body {
-  const { at, near, j, palette: P, rng, age, preview } = kit
+  const { at, near, j, palette: P, rng, age, preview, arms } = kit
+  const limbs = [arm(650, 528, 26, arms), arm(892, 596, 34, arms)]
   const px = (rows: Row[]) => rows.map(([x, y, z]) => at(x, y, z))
   const whole = [...front, ...middle.slice(1), ...tail.slice(1)]
   function field(f: Field) {

@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { level, growth, mutations, specimens, starters, generate, valid } from '../src/dna.ts'
+import {
+  level,
+  growth,
+  knobs,
+  mutations,
+  offered,
+  retired,
+  specimens,
+  starters,
+  generate,
+  valid,
+} from '../src/dna.ts'
 import { combine, genes } from '../src/breeding.ts'
 test('the same cross is repeatable, recombines both lineages and labels all traits correctly', () => {
   const [a, b] = starters
@@ -72,4 +83,61 @@ test('mutations unlock on the third merge and can be inherited or lost', () => {
     assert.ok(line.some((x) => x.mutationFrom === side && x.child.mutation === m.mutation))
     assert.ok(line.some((x) => !x.child.mutation))
   }
+})
+
+test('an assigned trait comes whole from its parent and leaves the other rolls alone', () => {
+  const a = { ...starters[0], generation: 5 },
+    b = { ...generate(4242), generation: 5 }
+  const tied = {
+    face: ['muzzle', 'eyes', 'iris', 'skull'],
+    body: ['arms', 'legs'],
+    wings: ['span', 'sweep'],
+    crown: ['horns'],
+    build: ['size'],
+    pattern: ['hue'],
+    tail: [],
+  }
+  for (let i = 0; i < 24; i++) {
+    const free = combine(a, b, 2, i)
+    for (const gene of genes)
+      for (const [side, donor] of Object.entries({ A: a, B: b })) {
+        const { child, from, mutationFrom } = combine(a, b, 2, i, { [gene]: side })
+        assert.equal(from[gene], side)
+        assert.equal(child[gene], donor[gene])
+        for (const k of tied[gene]) assert.equal(child[k] ?? knobs[k].rest, donor[k] ?? knobs[k].rest)
+        assert.ok(valid(child))
+        assert.equal(child.seed, free.child.seed)
+        assert.equal(child.mutation, free.child.mutation)
+        assert.equal(mutationFrom, free.mutationFrom)
+        for (const other of genes) if (other !== gene) assert.equal(from[other], free.from[other])
+      }
+    for (const [side, donor] of Object.entries({ A: a, B: b }))
+      assert.equal(combine(a, b, 2, i, { echo: side }).child.echo, donor.element)
+  }
+})
+test('proportions pass down, stay optional and keep to their range', () => {
+  const [a, b] = starters
+  const plain = combine(a, b, 2, 0).child
+  for (const k of Object.keys(knobs)) assert.ok(!(k in plain))
+  let line = generate(77)
+  for (let i = 0; i < 60; i++) {
+    line = combine(line, { ...generate(i * 811), muzzle: 140, sweep: -45, iris: 180 }, i % 5, i).child
+    assert.ok(valid(line))
+  }
+  for (const [k, { min, max }] of Object.entries(knobs)) {
+    assert.ok(valid({ ...a, [k]: min }) && valid({ ...a, [k]: max }))
+    for (const bad of [min - 1, max + 1, 100.5, '100', null, NaN])
+      assert.ok(!valid({ ...a, [k]: bad }), k + bad)
+  }
+})
+test('retired shapes stay valid in saves but are never offered or rolled', () => {
+  const rows = Array.from({ length: 1500 }, (_, i) => generate(i * 331))
+  for (const [k, list] of Object.entries(retired))
+    for (const i of list) {
+      assert.ok(valid({ ...starters[0], [k]: i }))
+      assert.ok(!offered(k).includes(i))
+      assert.ok(rows.every((d) => d[k] !== i))
+    }
+  for (const k of ['wings', 'tail', 'pattern'])
+    assert.deepEqual(new Set(rows.map((d) => d[k])), new Set(offered(k)))
 })

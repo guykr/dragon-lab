@@ -21,10 +21,11 @@ const legs: V[][] = [
   [[768, 616, 32], [830, 512, 116], [884, 692, 160], [906, 796, 168], [932, 801, 176]],
 ]
 // Shoulder, elbow, wrist and the tip of the folded blade.
-const strike: V[] = [[646, 502, 26], [640, 592, 64], [560, 516, 62], [548, 612, 54], [560, 640, 50]]
+const raptorial: V[] = [[646, 502, 26], [640, 592, 64], [560, 516, 62], [548, 612, 54], [560, 640, 50]]
 
 function build(kit: Kit): Body {
-  const { at, near, j, palette: P, spikes, preview, age } = kit
+  const { at, near, j, palette: P, spikes, preview, age, arms } = kit
+  const strike = raptorial.map((p) => mixV(raptorial[0], p, arms))
   // Color turns with the surface, as on a beetle's back.
   const sheen = (c: Rgb, n: V, p: V, k: number): Rgb => {
     const a = 2.6 * n[1] + 1.6 * n[0] + 0.5 * p[0]

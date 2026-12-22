@@ -200,8 +200,17 @@ export function contactShadow() {
   }
   return { mesh, update }
 }
-export function studio(host: HTMLElement, progress: (completed: number, total: number) => void) {
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
+export type Focus = 'body' | 'face'
+export function studio(
+  host: HTMLElement,
+  progress: (completed: number, total: number) => void,
+  attend: (focus: Focus) => void,
+) {
+  const renderer = new T.WebGLRenderer({
+    alpha: true,
+    antialias: true,
+    preserveDrawingBuffer: true,
+  })
   const canvas = renderer.domElement
   host.append(canvas)
   renderer.shadowMap.enabled = true
@@ -275,28 +284,72 @@ export function studio(host: HTMLElement, progress: (completed: number, total: n
     releaseGaze()
     invalidate()
   })
-  controls.addEventListener('change', invalidate)
+  // Zooming glides between the whole body and the face. Remember where each is
+  // and half the height that frames it.
+  const home = new T.Vector3(),
+    visage = new T.Vector3(),
+    probe = cam.clone()
+  let wide = 1,
+    tight = 1,
+    focus: Focus | undefined,
+    fitting = false
+  function locate(aspect: number) {
+    const { head, portrait, age } = current
+    head.updateWorldMatrix(true, false)
+    visage
+      .set(...(portrait?.at ?? ([-0.28, 0.012 + 0.507 * age, 0] as const)))
+      .applyMatrix4(head.matrixWorld)
+    const scale = head.getWorldScale(new T.Vector3())
+    // Account for a high vault and horns even when the cheeks are narrow.
+    const extent = Math.max(scale.z, scale.y * (1 + 0.12 * age))
+    tight = portrait
+      ? portrait.half * scale.y * Math.max(1, 1.02 / aspect)
+      : Math.max((1.35 + 0.65 * age) * extent, ((1.55 + 0.43 * age) * scale.x) / aspect)
+  }
+  const shift = new T.Vector3()
+  function follow() {
+    if (!current || fitting) return
+    const half = cam.top / cam.zoom
+    const near = Math.log(tight * 1.15),
+      far = Math.max(near + 0.01, Math.log(wide * 0.92))
+    shift
+      .lerpVectors(visage, home, T.MathUtils.smoothstep(Math.log(half), near, far))
+      .sub(controls.target)
+    cam.position.add(shift)
+    controls.target.add(shift)
+    // Leave a margin around the switch, so the controls never flicker.
+    const middle = Math.sqrt(tight * wide)
+    const next = half < middle * 0.94 ? 'face' : half > middle * 1.06 ? 'body' : (focus ?? 'body')
+    if (next === focus) return
+    focus = next
+    closeup = next === 'face'
+    attend(next)
+  }
+  controls.addEventListener('change', () => {
+    follow()
+    invalidate()
+  })
   function fit() {
     if (!current) return
     current.pose(0)
+    // Resetting passes through states that are not a choice of framing.
+    fitting = true
     controls.reset()
     const aspect = host.clientWidth / host.clientHeight
+    locate(aspect)
+    const lens = closeup ? probe : cam
+    home.copy(frame(lens, current.root, aspect, !day && !mono))
+    wide = lens.top
+    controls.minZoom = closeup ? Math.min(0.56, (0.9 * tight) / wide) : 0.56
+    controls.maxZoom = closeup ? 3.2 : Math.max(3.2, (1.6 * wide) / tight)
     if (closeup) {
-      const { head, portrait } = current
-      const age = current.age
-      const target = head.localToWorld(new T.Vector3(...(portrait?.at ?? ([-0.28, 0.012 + 0.507 * age, 0] as const))))
-      const scale = head.getWorldScale(new T.Vector3())
-      // Account for a high vault and horns even when the cheeks are narrow.
-      const extent = Math.max(scale.z, scale.y * (1 + 0.12 * age))
-      const half = portrait
-        ? portrait.half * scale.y * Math.max(1, 1.02 / aspect)
-        : Math.max((1.35 + 0.65 * age) * extent, ((1.55 + 0.43 * age) * scale.x) / aspect)
+      const half = tight
       cam.position
-        .set(-0.64 + 0.13 * age, 0.11, 0.785)
+        .set(-0.64 + 0.13 * current.age, 0.11, 0.785)
         .normalize()
         .multiplyScalar(18)
-        .add(target)
-      controls.target.copy(target)
+        .add(visage)
+      controls.target.copy(visage)
       Object.assign(cam, {
         left: -half * aspect,
         right: half * aspect,
@@ -305,8 +358,10 @@ export function studio(host: HTMLElement, progress: (completed: number, total: n
         zoom: 1,
       })
       cam.updateProjectionMatrix()
-    } else controls.target.copy(frame(cam, current.root, aspect, !day && !mono))
+    } else controls.target.copy(home)
     controls.update(0)
+    fitting = false
+    follow()
     render()
   }
   function resize() {
@@ -332,7 +387,11 @@ export function studio(host: HTMLElement, progress: (completed: number, total: n
     particles.material.color.copy(current.c.light)
     host.style.setProperty('--glow', '#' + current.c.skin.getHexString())
     if (reset) fit()
-    else render()
+    else {
+      locate(host.clientWidth / host.clientHeight)
+      follow()
+      render()
+    }
   }
   function render(dt = 0) {
     if (!current) return

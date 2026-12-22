@@ -21,7 +21,7 @@ export const blaze = (glow: Rgb, element: number) => (t: number): Rgb => {
 // Heavy ends are part of the body field.
 export function tailField(f: Field, kit: Kit, { tip, dir, r }: TailEnd) {
   if (kit.d.tail !== 6) return
-  const R = Math.max(0.24, r * 2.7) * (0.6 + 0.4 * kit.age)
+  const R = Math.max(0.33, r * 2.9) * (0.6 + 0.4 * kit.age)
   const o = add(tip, dir, R * 0.35)
   o[1] = Math.max(R * 0.86, o[1])
   const knob = { part: PART.tail, blend: 0.1, scale: 0.13 }
@@ -36,7 +36,7 @@ export function tailTip(out: Hide, f: Field, kit: Kit, end: TailEnd) {
   const element = d.echo ?? d.element
   const { p, dir, r } = end
   const g = 0.5 + 0.5 * age
-  const size = g * Math.min(1.5, Math.max(0.75, r * 9))
+  const size = g * Math.min(1.6, Math.max(1.2, r * 14))
   let side = cross(dir, [0, 1, 0])
   side = unit(Math.hypot(...side) < 0.2 ? [0, 0, 1] : side)
   const up = unit(cross(side, dir))
@@ -176,7 +176,7 @@ export function tailTip(out: Hide, f: Field, kit: Kit, end: TailEnd) {
     }
   } else {
     // Studs over the club.
-    const R = Math.max(0.24, r * 2.7) * (0.6 + 0.4 * age)
+    const R = Math.max(0.33, r * 2.9) * (0.6 + 0.4 * age)
     const o = add(end.tip, dir, R * 0.35)
     o[1] = Math.max(R * 0.86, o[1])
     for (let i = 0; i < 26; i++) {

@@ -121,7 +121,9 @@ try {
   await click('#silhouette')
   await capture('adult-silhouette')
   await click('#silhouette')
+  assert.equal(await page.locator('#save span').textContent(), 'Save Lv 8')
   await click('#save')
+  assert.equal(await page.locator('#save span').textContent(), 'Saved Lv 8')
   await click('#combine')
   assert.equal(await page.locator('#level').innerText(), 'Level 2')
   await page.setViewportSize({ width: 390, height: 844 })
@@ -136,13 +138,15 @@ try {
   }
   await click('#saved')
   await click('#collection button')
-  assert.equal(await page.locator('#level').innerText(), 'Level 1')
-  assert.equal(await page.locator('#age').inputValue(), '1')
+  assert.equal(await page.locator('#level').innerText(), 'Level 8')
+  assert.equal(await page.locator('#age').inputValue(), '8')
   await page.setViewportSize({ width: 390, height: 844 })
   await click('#light')
   await capture('studio-phone-light', '#viewer')
   await click('#light')
   await page.setViewportSize({ width: 1360, height: 895 })
+  // Breed up from a hatchling again.
+  await page.locator('#lineup button').nth(1).click()
   await click('#combine')
   for (let n = 3; n <= 8; n++) {
     await click('#next-gen')
@@ -183,7 +187,7 @@ try {
     )
     assert.equal(await page.locator('#age').inputValue(), '8')
     assert.equal(await page.locator('#body').inputValue(), String(10 + i))
-    assert.match(await page.locator('#save span').textContent(), /^Saved? Lv 1$/)
+    assert.match(await page.locator('#save span').textContent(), /^Saved? Lv 8$/)
     await capture(element + '-study', 'body')
   }
   await page.locator('#lineup button').first().click()

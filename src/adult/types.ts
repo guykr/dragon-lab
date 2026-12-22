@@ -34,6 +34,7 @@ export interface Kit {
   eye: Rgb
   eyes: number // size of the eyes, one when grown
   spikes: number // spikes and spines grow in with age
+  arms: number // length of arms that hang free of the ground
   crown: number // inherited horn size, one at the lineage's usual size
   plan: Plan
   k: number

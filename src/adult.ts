@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Style } from './dragon.ts'
-import { growth, maturity, random, type DNA } from './dna.ts'
+import { growth, knob, maturity, random, type DNA } from './dna.ts'
 import { cursorGaze, expression, type GazeInput } from './eyes.ts'
 import { Field } from './field.ts'
 import type { Materials, V } from './mesh.ts'
@@ -49,8 +49,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const plan = plans[d.body],
     face = heads[d.face]
   const { k } = plan
-  const stout = 1 + (d.size - 100) / 420 + [0.045, -0.035, 0][d.build]
-  const { at, j, h, hj, hk, nape, unhead, near, eyes } = proportions(plan, face, youth, stout)
+  const { at, j, h, hj, hk, nape, unhead, near, eyes, stout } = proportions(d, plan, face, youth)
   const nx = face.nape[0],
     ny = face.nape[1]
   const { palette, trim, eye } = dye(d, plan, age, infant)
@@ -83,7 +82,8 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     eye,
     eyes,
     spikes: 0.12 + 0.88 * age,
-    crown: (d.horns / plan.horns) ** 0.6 * (0.14 + 0.86 * age),
+    arms: knob(d, 'arms') / 100,
+    crown: (d.horns / plan.horns) ** 0.95 * (0.14 + 0.86 * age),
     plan,
     k,
     at,
@@ -294,14 +294,16 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   // Inherited markings over the trunk, limbs and tail. Pearl is the plain coat.
   const marked = (top: Rgb, [x, y, z]: V, n: V, part: number): Rgb => {
     const { sin, cos } = Math
-    const flank = part === PART.head ? 0.3 : 1
+    const flank = part === PART.head ? 0.55 : 1
     if (d.pattern === 0) {
       const spot = sin(5.2 * x + 1.7 * sin(2.3 * y)) * cos(4.9 * y + 1.4 * sin(2.9 * x)) + 0.25 * cos(6 * z)
-      return mixC(top, palette.tip, 0.62 * flank * step(spot, 0.34, 0.62))
+      // Pale spots ringed in shadow.
+      const ring = mixC(top, palette.deep, 0.75 * flank * step(spot, -0.1, 0.3))
+      return mixC(ring, mixC(palette.tip, [1, 1, 1], 0.12), 0.95 * flank * step(spot, 0.32, 0.46))
     }
     if (d.pattern === 1) {
       const wave = sin(6.4 * x - 2.1 * y + 0.8 * sin(3.4 * y) + 0.5 * sin(5 * z))
-      return mixC(top, dim(palette.deep, 0.4), 0.95 * flank * step(wave + 0.3 * n[1], 0.02, 0.3))
+      return mixC(top, dim(palette.deep, 0.3), 0.97 * flank * step(wave + 0.3 * n[1], 0, 0.2))
     }
     if (d.pattern === 2) {
       const star = sin(11.3 * x + 3 * sin(4.1 * y)) * cos(12.7 * y + 3 * sin(3.7 * z)) * cos(9.1 * z + 2 * x)
@@ -346,7 +348,12 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   // away from the midline have nothing there.
   const doubled = ([x, y, z]: V) => Math.abs(z) > 0.05 && field.at(x, y, -z) < 0
   function bands({ bands, chevron, lift: height }: NonNullable<Body['belly']>, flip: number) {
-    const A = preview ? 9 : 17
+    const A = preview ? 9 : 17,
+      middle = (A - 1) / 2
+    const legged = (p: V) => {
+      const { part } = field.sample(...p)
+      return part === PART.limb || part === PART.paw
+    }
     const rows = [
       [-0.12, 0.012],
       [0.12, 0.02],
@@ -363,20 +370,39 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       const tint = 0.9 + rng() * 0.18
       if (flip < 0 && !doubled(bellyRow(i / bands).o)) continue
       rows.forEach(([u, lift], r) => {
-        for (let j = 0; j < A; j++) {
-          const v = (2 * j) / (A - 1) - 1,
-            s = Math.abs(v)
-          const t = clamp((i + u - chevron * s * s) / bands, 0, 1)
-          const { o, down, wide } = bellyRow(t)
+        const land = (j: number) => {
+          const v = (2 * j) / (A - 1) - 1
+          const { o, down, wide } = bellyRow(clamp((i + u - chevron * v * v) / bands, 0, 1))
           o[2] *= flip
           const angle = v * wide
-          const dir = add([down[0] * Math.cos(angle), down[1] * Math.cos(angle), 0], [0, 0, 1], Math.sin(angle))
-          const q = field.cast(o, dir)
+          return field.cast(
+            o,
+            add(
+              [down[0] * Math.cos(angle), down[1] * Math.cos(angle), 0],
+              [0, 0, 1],
+              Math.sin(angle),
+            ),
+          )
+        }
+        const line = Array.from({ length: A }, (_, j) => land(j)),
+          sunk = new Set<number>()
+        // Under a cub's low belly the shields end where the legs begin.
+        if (youth)
+          for (const side of [-1, 1])
+            for (let j = middle + side; line[j]; j += side)
+              if (sunk.has(j - side) || legged(line[j])) {
+                sunk.add(j)
+                line[j] = line[j - side]
+              }
+        for (let j = 0; j < A; j++) {
+          const s = Math.abs((2 * j) / (A - 1) - 1)
+          const q = line[j]
           const n = field.normal(...q)
           const edge = s > 0.97 ? 0.2 : 1
           // A low central keel and a slight cup in each half.
           const keel = 0.028 * Math.exp(-((s / 0.1) ** 2)) - 0.012 * Math.exp(-(((s - 0.45) / 0.3) ** 2))
-          pos.push(...add(q, n, (lift + keel * (lift > 0 ? 1 : 0)) * edge * k * 100 * height * (lift > 0 ? 1 - 0.75 * youth : 1)))
+          const thick = (lift + keel * (lift > 0 ? 1 : 0)) * edge * k * 100 * height
+          pos.push(...add(q, n, sunk.has(j) ? -0.02 : thick * (lift > 0 ? 1 - 0.75 * youth : 1)))
           const shade = field.open(q, n)
           const pale = mixC(palette.shade, palette.belly, clamp([-0.1, 0.3, 0.78, 1.2, 0.6, -0.1][r]))
           col.push(dim(mixC(pale, palette.warm, 0.55 * step(s, 0.62, 1)), shade * tint))
@@ -492,6 +518,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
           g.scale.setScalar(0.72)
           g.rotation.set(s * 0.42, 0, -0.5)
         }
+        g.rotation.z -= (knob(d, 'sweep') * Math.PI) / 180
         g.userData.rest = g.rotation.clone()
         wings.push(g)
       }

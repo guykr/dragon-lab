@@ -744,7 +744,7 @@ dialog {
   font-size: 12px;
   font-weight: 550;
   text-transform: capitalize;
-  min-height: clamp(26px, 3.56vh, 38px);
+  min-height: clamp(25px, 2.9vh, 36px);
 }
 #source span {
   color: var(--text);
@@ -934,10 +934,6 @@ dialog {
   background: #29263c;
   padding: 11px 14px;
   justify-content: flex-start;
-}
-#atlas svg:last-child {
-  margin-left: auto;
-  transform: rotate(-90deg);
 }
 #atlas:hover {
   background: #373051;
@@ -1281,10 +1277,6 @@ dialog {
 #growth-gallery:hover {
   background: #e5daff;
 }
-#growth-gallery span {
-  margin-left: auto;
-  font-size: 12px;
-}
 dialog.comparing {
   padding: 0;
   overflow: hidden;
@@ -1482,5 +1474,111 @@ dialog.comparing {
   .study-tools button {
     padding: 5px;
     font-size: clamp(9px, 2.8vw, 12px);
+  }
+}
+
+.tint {
+  border: 0;
+  padding-top: clamp(8px, 1.4vh, 16px);
+}
+.focus {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: clamp(10px, 1.6vh, 22px);
+  border-radius: 11px;
+  background: #101119;
+  border: 1px solid var(--border);
+}
+.focus button {
+  padding: 7px;
+  border-radius: 8px;
+  color: var(--text);
+}
+.focus button[aria-pressed='true'] {
+  background: #2c2d3d;
+  color: var(--lav);
+}
+.panel .menus {
+  border: 0;
+  padding: 0;
+}
+.panel .ranges {
+  border: 0;
+  padding-top: clamp(10px, 1.6vh, 22px);
+}
+.picks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--text);
+  font-size: 11px;
+}
+.picks span {
+  margin-right: auto;
+}
+.picks button {
+  padding: 5px 8px;
+  font-size: 11px;
+  border-radius: 7px;
+}
+.picks button[aria-pressed='true'] {
+  background: #2c2d3d;
+  color: var(--lav);
+}
+#source .pick {
+  display: flex;
+  gap: 4px;
+}
+#source .donor {
+  width: 26px;
+  height: 21px;
+  padding: 0;
+}
+#source .donor:not(.source) {
+  background: #21222e;
+  color: #7f8093;
+}
+#source .donor:hover {
+  color: #fff;
+}
+#source .donor[aria-pressed='true'] {
+  box-shadow: 0 0 0 1.5px currentColor;
+}
+@media (pointer: coarse) {
+  #source .donor {
+    width: 38px;
+    height: 34px;
+  }
+  .picks button {
+    padding: 9px 10px;
+  }
+}
+
+.library {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.library #growth-gallery,
+.library #atlas {
+  justify-content: center;
+  padding-inline: 6px;
+  gap: 7px;
+}
+.panels {
+  display: grid;
+}
+.panel {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+/* Beside the viewer, both panels share one height so switching never resizes it. */
+@media (min-width: 851px) {
+  .panel[hidden] {
+    display: block !important;
+    visibility: hidden;
   }
 }

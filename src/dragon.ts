@@ -1,6 +1,6 @@
 import { shadeCreases } from './occlusion.ts'
 import { hatchlingWing, flukes } from './hatchling.ts'
-import { cursorGaze, eyes, expression, type GazeInput } from './eyes.ts'
+import { cursorGaze, eyes, eyeWidth, expression, type GazeInput } from './eyes.ts'
 import { bill, deepJaw, muzzle, sweptHorn } from './face.ts'
 import { coat, headTraits, features, lacewings } from './species.ts'
 import { elemental, infuseWing } from './elements.ts'
@@ -8,8 +8,9 @@ import { anatomy, skull } from './anatomy.ts'
 import { accents } from './sparks.ts'
 import { sculptAdult, sculpted } from './adult.ts'
 import * as T from 'three'
+import { flipper, muzzle as stretch, raise, turn, youngStance } from './shape.ts'
 import { Part, grad, plus, times, lerp, type V, type Materials, type Tint } from './mesh.ts'
-import { growth, maturity, random, swatches, type DNA } from './dna.ts'
+import { growth, knob, maturity, random, swatches, type DNA } from './dna.ts'
 
 const { sin, cos, PI } = Math
 const sides = [-1, 1]
@@ -24,9 +25,7 @@ function style(d: DNA) {
         : d.body === 12 && d.element === 1
           ? ['6c3317', 'ad6628', 'e6a154', 'fff0cd', 'e1a74f', 'ffae21', '43211c']
           : swatches[d.element]
-  const [dark, skin, light, belly, accent, iris, ink] = coat.map((s) =>
-    hex(s).offsetHSL(d.hue / 360, 0, 0),
-  )
+  const [dark, skin, light, belly, accent, iris, ink] = coat.map((s) => turn(hex(s), d.hue))
   const gold = hex('ffbd54'),
     white = hex('fffbea'),
     black = hex('100c22')
@@ -62,6 +61,7 @@ function style(d: DNA) {
     accent.lerp(hex(echo[4]), 0.57)
     dark.lerp(hex(echo[0]), 0.44)
   }
+  iris.offsetHSL(knob(d, 'iris') / 360, 0, 0)
   return { dark, skin, light, belly, accent, iris, ink, gold, white, black }
 }
 export type Style = ReturnType<typeof style>
@@ -325,6 +325,8 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   // Local scale flow is shared by the moving and stationary facial skin.
   // Keratin, eyes and plumage retain their own separate materials.
   const finishes = materials
+  for (const batch of h.batches.values())
+    for (const g of batch) stretch(g, knob(d, 'muzzle') / 100, eyeWidth(d))
   const head = h.finish(finishes)
   if (d.body === 5) head.add(blink.finish(materials))
   const look = d.body === 5 ? () => {} : eyes(head, d, c, finishes, preview)
@@ -772,7 +774,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     const { torso, wings, ...model } = sculptAdult(
       d,
       c,
-      style({ ...d, generation: 0, echo: undefined }),
+      style({ ...d, generation: 0, echo: undefined, iris: undefined }),
       materials,
       preview,
     )
@@ -788,11 +790,26 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   const body = new Part(),
     root = new T.Group()
   const frame = anatomy(d, body, c, preview)
-  const { hx, hy, spine, radii, headSize, socket } = frame
+  const { hx, spine, radii } = frame
+  const big = 1 + 0.6 * (knob(d, 'skull') / 100 - 1),
+    headSize = frame.headSize * big
+  const rise = youngStance(d, frame.h) ?? (() => 0)
+  const hy = frame.hy + rise(hx, frame.hy) + 0.45 * (big - 1)
+  const socket = plus(frame.socket, [0, rise(frame.socket[0], frame.socket[1]), 0])
   coat(body, d, false, preview)
   const advance = features(body, d, c, frame, materials, root)
   root.scale.setScalar(0.86 * growth(d))
-  const fx = elemental(d, c, materials, spine, radii, hy, hx, headSize)
+  raise(root, rise)
+  const fx = elemental(
+    d,
+    c,
+    materials,
+    spine.map((p) => plus(p, [0, rise(p[0], p[1]), 0])),
+    radii,
+    hy,
+    hx,
+    headSize,
+  )
   root.add(fx.group)
   fx.group.visible = d.body < 10
   const secondary = d.echo === undefined ? c : style({ ...d, element: d.echo, hue: 0, echo: undefined })
@@ -855,9 +872,12 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     body.batches.delete('hide')
   }
   const torso = body.finish(materials)
+  raise(new T.Group().add(torso), rise)
+  if (d.body === 7) for (const m of torso.children) flipper((m as T.Mesh).geometry, knob(d, 'arms') / 100)
   root.add(torso, head, ...wings)
   const sparks = accents(d, materials, torso, head, wings)
   const follow = cursorGaze(head, d)
+  const sweep = (knob(d, 'sweep') * PI) / 180
   function pose(t: number, gaze?: GazeInput) {
     advance(t)
     fx.tick(t)
@@ -874,7 +894,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     emote(mood)
     wings.forEach((g, i) => {
       g.rotation.x = sides[i] * b * 0.034
-      g.rotation.z = (d.build === 1 ? 0.033 : d.build === 0 ? -0.084 : 0.049) + 0.033 * b
+      g.rotation.z = (d.build === 1 ? 0.033 : d.build === 0 ? -0.084 : 0.049) + 0.033 * b - sweep
     })
   }
   pose(0)

@@ -7,7 +7,13 @@ import { PART, type Body, type Kit, type Plan } from '../types.ts'
 // Skipper, grown: an upright, long-necked wader with capable hands.
 // Landmarks come from docs/references/adult-tide-turnaround.png.
 function build(kit: Kit): Body {
-  const { at, near, j, d, age, palette: P, rng, spike, spikes } = kit
+  const { at, near, j, d, age, palette: P, rng, spike, spikes, arms } = kit
+  // Arms hang from the shoulder and lengthen away from it.
+  const A = (x: number, y: number, z: number): [number, number, number] => [
+    684 + (x - 684) * arms,
+    536 + (y - 536) * arms,
+    z,
+  ]
   function field(f: Field) {
     const neck = { part: PART.neck, blend: 0.14, scale: 0.08 }
     const trunk = { part: PART.body, scale: 0.082 }
@@ -48,10 +54,10 @@ function build(kit: Kit): Body {
         scale: 0.13,
         flow: [0.2, -1, 0],
       })
-      f.cone(j(678, 556, 80 * s, 26), j(706, 620, 92 * s, 18), { ...limb, blend: 0.04, scale: 0.085 })
-      f.cone(j(696, 556, 80 * s, 19), j(712, 612, 92 * s, 15), { ...limb, blend: 0.035, scale: 0.07 })
-      f.cone(j(706, 624, 94 * s, 19), j(638, 682, 97 * s, 11.5), { ...limb, blend: 0.045, scale: 0.072 })
-      f.cone(j(696, 638, 100 * s, 15), j(664, 662, 101 * s, 11), { ...limb, blend: 0.03, scale: 0.072 })
+      f.cone(j(...A(678, 556, 80 * s), 26), j(...A(706, 620, 92 * s), 18), { ...limb, blend: 0.04, scale: 0.085 })
+      f.cone(j(...A(696, 556, 80 * s), 19), j(...A(712, 612, 92 * s), 15), { ...limb, blend: 0.035, scale: 0.07 })
+      f.cone(j(...A(706, 624, 94 * s), 19), j(...A(638, 682, 97 * s), 11.5), { ...limb, blend: 0.045, scale: 0.072 })
+      f.cone(j(...A(696, 638, 100 * s), 15), j(...A(664, 662, 101 * s), 11), { ...limb, blend: 0.03, scale: 0.072 })
       hand(f, s)
       // Haunch, thigh and knee.
       f.cone(j(768, 690, 38 * s, 58), j(722, 742, 74 * s, 40), {
@@ -74,21 +80,21 @@ function build(kit: Kit): Body {
   function finger(i: number, s: number): V[] {
     if (i === 3)
       return [
-        [634, 692, 84 * s],
-        [628, 714, 74 * s],
-        [632, 733, 69 * s],
+        A(634, 692, 84 * s),
+        A(628, 714, 74 * s),
+        A(632, 733, 69 * s),
       ]
     const z = (108 - 12 * i) * s
     return [
-      [626 - 2 * i, 700, z],
-      [608 - 4 * i + 3 * i * i, 722 + 3 * i, z + 2 * s],
-      [612 - 4 * i + 3 * i * i, 746 + 2 * i, z - 5 * s],
+      A(626 - 2 * i, 700, z),
+      A(608 - 4 * i + 3 * i * i, 722 + 3 * i, z + 2 * s),
+      A(612 - 4 * i + 3 * i * i, 746 + 2 * i, z - 5 * s),
     ]
   }
   function hand(f: Field, s: number) {
     const palm = { part: PART.paw, scale: 0.04 }
-    f.cone(j(640, 681, 97 * s, 11.5), j(626, 700, 98 * s, 12), { ...palm, blend: 0.05 })
-    f.cone(j(627, 700, 88 * s, 8.5), j(624, 701, 107 * s, 8.5), { ...palm, blend: 0.04 })
+    f.cone(j(...A(640, 681, 97 * s), 11.5), j(...A(626, 700, 98 * s), 12), { ...palm, blend: 0.05 })
+    f.cone(j(...A(627, 700, 88 * s), 8.5), j(...A(624, 701, 107 * s), 8.5), { ...palm, blend: 0.04 })
     for (let i = 0; i < 4; i++) {
       const [a, b, c] = finger(i, s)
       f.cone(j(a[0], a[1], a[2], 7.6), j(b[0], b[1], b[2], 6.8), { ...palm, blend: 0.025 })
@@ -144,7 +150,7 @@ function build(kit: Kit): Body {
         spike(
           out,
           f,
-          at(714 - 11 * i, 628 + 11 * i, 99 * s),
+          at(...A(714 - 11 * i, 628 + 11 * i, 99 * s)),
           [0.86, 0.5 - 0.14 * i, 0.28 * s],
           (0.27 - 0.05 * i) * spikes,
           0.056 - 0.007 * i,

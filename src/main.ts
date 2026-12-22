@@ -1,4 +1,4 @@
-import { combine, genes, type Source, type Cross } from './breeding.ts'
+import { combine, genes, type Picks, type Source, type Cross } from './breeding.ts'
 import '@fontsource-variable/manrope/index.css'
 import './style.css'
 import {
@@ -38,13 +38,18 @@ import {
   mutationChance,
   inheritanceChance,
   mutationLevel,
+  knob,
+  knobs,
+  offered,
+  type Knob,
   starters,
   valid,
   type DNA,
 } from './dna.ts'
 import { sculpted } from './adult.ts'
 import { comparison } from './comparison.ts'
-import { studio } from './stage.ts'
+import { adjusts } from './shape.ts'
+import { studio, type Focus } from './stage.ts'
 
 const el = (id: string) => document.getElementById(id)!
 let timer: number
@@ -55,17 +60,21 @@ function notify(text: string) {
 }
 function setup() {
   try {
-    return studio(el('stage'), (done, total) => {
-      const button = el('fidelity')
-      const busy = done < total
-      button.setAttribute('aria-busy', String(busy))
-      button.style.setProperty('--progress', (total ? (100 * done) / total : 0) + '%')
-      button.querySelector('span')!.textContent =
-        busy && done ? 'Refining ' + done + '/' + total : 'High fidelity'
-      const download = el('download') as HTMLButtonElement
-      download.disabled = busy
-      download.title = busy ? 'Finishing high fidelity render' : 'Download transparent PNG'
-    })
+    return studio(
+      el('stage'),
+      (done, total) => {
+        const button = el('fidelity')
+        const busy = done < total
+        button.setAttribute('aria-busy', String(busy))
+        button.style.setProperty('--progress', (total ? (100 * done) / total : 0) + '%')
+        button.querySelector('span')!.textContent =
+          busy && done ? 'Refining ' + done + '/' + total : 'High fidelity'
+        const download = el('download') as HTMLButtonElement
+        download.disabled = busy
+        download.title = busy ? 'Finishing high fidelity render' : 'Download transparent PNG'
+      },
+      attend,
+    )
   } catch (e) {
     el('stage').textContent = 'The 3D viewer needs WebGL 2. Enable hardware acceleration and reload.'
     throw e
@@ -85,10 +94,10 @@ try {
 }
 const secondRow: DNA[] = [
   [71237, 2, 1, 3, 0, 5, 1, 3, -4],
-  [84516, 0, 2, 0, 4, 1, 3, 0, 19],
-  [61877, 1, 3, 1, 2, 0, 5, 2, 13],
+  [84516, 0, 2, 0, 4, 1, 4, 0, 19],
+  [61877, 1, 3, 1, 2, 0, 6, 1, 13],
   [5670, 2, 0, 3, 3, 3, 0, 1, -19],
-  [68225, 0, 4, 2, 5, 2, 2, 2, -44],
+  [68225, 0, 4, 2, 5, 2, 2, 0, -44],
   [34195, 1, 1, 0, 1, 1, 4, 1, 18],
 ].map(([seed, body, element, face, crown, wings, tail, pattern, hue]) => ({
   ...generate(seed),
@@ -139,8 +148,37 @@ function icons() {
   })
 }
 const menus = ['body', 'build', 'face', 'crown', 'wings', 'tail', 'pattern'] as const
-const sliders = { size: 'Body mass', horns: 'Crown size', span: 'Wingspan', hue: 'Hue shift' }
-const ranges = Object.keys(sliders) as (keyof typeof sliders)[]
+type Slider = Knob | 'size' | 'horns' | 'span' | 'hue'
+const sliders: Record<Slider, { title: string; min: number; max: number }> = {
+  size: { title: 'Body mass', min: 60, max: 140 },
+  horns: { title: 'Crown size', min: 60, max: 140 },
+  span: { title: 'Wingspan', min: 60, max: 140 },
+  hue: { title: 'Hue shift', min: -60, max: 60 },
+  ...knobs,
+}
+const ranges = Object.keys(sliders) as Slider[]
+const optional = (k: Slider): k is Knob => k in knobs
+const amount = (k: Slider) => (optional(k) ? knob(d, k) : d[k])
+// Each framing of the dragon brings its own controls.
+const panels: Record<Focus, { menus: readonly (typeof menus)[number][]; ranges: Slider[] }> = {
+  body: {
+    menus: ['body', 'build', 'wings', 'tail', 'pattern'],
+    ranges: ['size', 'arms', 'legs', 'span', 'sweep'],
+  },
+  face: { menus: ['face', 'crown'], ranges: ['horns', 'muzzle', 'eyes', 'iris', 'skull'] },
+}
+const rangeField = (k: Slider) =>
+  '<label>' +
+  sliders[k].title +
+  '<output id="' +
+  k +
+  'Val"></output><input type="range" id="' +
+  k +
+  '" min="' +
+  sliders[k].min +
+  '" max="' +
+  sliders[k].max +
+  '"></label>'
 el('fields').innerHTML =
   '<div><h3>Element</h3><div class="opts element">' +
   traits.element
@@ -156,51 +194,68 @@ el('fields').innerHTML =
         '</button>',
     )
     .join('') +
-  '</div></div>' +
-  '<div class="menus">' +
-  menus
+  '</div><div class="ranges tint">' +
+  rangeField('hue') +
+  '</div></div><div><div class="focus" role="group" aria-label="Controls for">' +
+  '<button id="focus-body" title="Zoom out to the whole body">Body</button>' +
+  '<button id="focus-face" title="Zoom in on the face">Face</button></div><div class="panels">' +
+  (Object.keys(panels) as Focus[])
     .map(
-      (k) =>
-        '<label>' +
-        k +
-        '<span><select id="' +
-        k +
-        '">' +
-        traits[k].map((t, i) => '<option value="' + i + '">' + t + '</option>').join('') +
-        '</select>' +
-        icon('chevron-down') +
-        '</span></label>',
+      (part) =>
+        '<div class="panel" id="panel-' +
+        part +
+        '"><div class="menus">' +
+        panels[part].menus
+          .map(
+            (k) =>
+              '<label>' +
+              k +
+              '<span><select id="' +
+              k +
+              '"></select>' +
+              icon('chevron-down') +
+              '</span></label>',
+          )
+          .join('') +
+        '</div><div class="ranges">' +
+        panels[part].ranges.map(rangeField).join('') +
+        '</div></div>',
     )
     .join('') +
-  '</div>' +
-  '<div class="ranges">' +
-  ranges
-    .map(
-      (k) =>
-        '<label>' +
-        sliders[k] +
-        '<output id="' +
-        k +
-        'Val"></output><input type="range" id="' +
-        k +
-        '" min="' +
-        (k === 'hue' ? -60 : 60) +
-        '" max="' +
-        (k === 'hue' ? 60 : 140) +
-        '"></label>',
-    )
-    .join('') +
-  '</div>'
+  '</div></div>'
+// The view reports whether it frames the body or the face, by zoom or button.
+function attend(focus: Focus) {
+  for (const part of Object.keys(panels) as Focus[]) {
+    el('panel-' + part).hidden = part !== focus
+    el('focus-' + part).setAttribute('aria-pressed', String(part === focus))
+  }
+  el('portrait').setAttribute('aria-pressed', String(focus === 'face'))
+}
+attend('body')
+el('focus-body').onclick = () => view.portrait(false)
+el('focus-face').onclick = () => view.portrait(true)
+// List what is on offer, plus a retired shape this dragon already has.
+function options(k: (typeof menus)[number]) {
+  const list = traits[k].map((_, i) => i).filter((i) => offered(k).includes(i) || i === d[k])
+  const field = get(k) as unknown as HTMLSelectElement
+  if (field.dataset.list !== list.join()) {
+    field.dataset.list = list.join()
+    field.replaceChildren(...list.map((i) => new Option(traits[k][i], String(i))))
+  }
+  field.value = String(d[k])
+}
 const get = (k: string) => el(k) as HTMLInputElement
 const updateSaved = () => {
-  const active = saved.some((v) => key(v) === key(d))
+  const shown = project(ages.valueAsNumber)
+  const active = saved.some((v) => key(v) === key(shown))
   el('save').classList.toggle('active', active)
   el('save').setAttribute('aria-label', active ? 'Unsave dragon' : 'Save dragon')
   el('save').querySelector('span')!.textContent =
-    (active ? 'Saved' : 'Save') + (project(Number(ages.value)) !== d ? ' Lv ' + level(d) : '')
+    (active ? 'Saved' : 'Save') + (shown === d ? '' : ' Lv ' + level(shown))
   el('count').textContent = String(saved.length)
 }
-// Age previews are render-only. Saving and recombining always use the original DNA.
+// The level slider shows a copy. Save keeps that copy as displayed, while
+// breeding starts from the original DNA.
 const ages = el('age') as HTMLInputElement
 const stageNames = [
   'Hatchling',
@@ -251,16 +306,15 @@ function update(reset = true, scrubbing = false) {
       String(d[b.dataset.key as 'body' | 'element'] === Number(b.dataset.i)),
     )
   })
-  for (const k of menus) get(k).value = String(d[k])
+  menus.forEach(options)
   for (const k of ranges) {
     const field = get(k)
-    field.value = String(d[k])
-    field.disabled = k === 'span' && d.wings === 5
-    field.style.setProperty(
-      '--percent',
-      ((d[k] - Number(field.min)) / (Number(field.max) - Number(field.min))) * 100 + '%',
-    )
-    el(k + 'Val').textContent = field.disabled ? '—' : d[k] + (k === 'hue' ? '°' : '%')
+    const n = amount(k),
+      { min, max } = sliders[k]
+    field.value = String(n)
+    field.disabled = (optional(k) || k === 'span') && !adjusts(model, k)
+    field.style.setProperty('--percent', ((n - min) / (max - min)) * 100 + '%')
+    el(k + 'Val').textContent = field.disabled ? '—' : n + (min < 0 ? '°' : '%')
   }
   for (const b of el('lineup').querySelectorAll('button'))
     b.setAttribute('aria-pressed', String(b.dataset.key === key(original)))
@@ -287,7 +341,7 @@ function choose(v: DNA) {
   update()
 }
 el('fields')
-  .querySelectorAll<HTMLButtonElement>('button')
+  .querySelectorAll<HTMLButtonElement>('[data-key]')
   .forEach(
     (b) =>
       (b.onclick = () => {
@@ -299,11 +353,14 @@ el('fields')
 for (const k of menus)
   get(k).onchange = () => {
     d[k] = Number(get(k).value)
-    update()
+    // Keep the camera on a face that is being worked on.
+    update(!panels.face.menus.includes(k))
   }
 for (const k of ranges) {
   get(k).oninput = () => {
-    d[k] = Number(get(k).value)
+    const n = Number(get(k).value)
+    if (optional(k) && n === knobs[k].rest && original[k] === undefined) delete d[k]
+    else d[k] = n
     // Sculpted adults take longer to build, so wait for the drag to pause.
     update(false, sculpted(project(ages.valueAsNumber)))
   }
@@ -497,31 +554,30 @@ el('more').onclick = () => {
 el('close').onclick = () => dialog.close()
 el('tab').onclick = () => (crossing ? studioMode() : view.fit())
 el('save').onclick = () => {
-  const next = saved.some((v) => key(v) === key(d))
-    ? saved.filter((v) => key(v) !== key(d))
-    : [{ ...d }, ...saved]
+  const shown = project(ages.valueAsNumber)
+  const next = saved.some((v) => key(v) === key(shown))
+    ? saved.filter((v) => key(v) !== key(shown))
+    : [{ ...shown }, ...saved]
   try {
     localStorage.setItem(storage, JSON.stringify(next))
     saved = next
     updateSaved()
-    if (project(Number(ages.value)) !== d)
+    if (shown !== d)
       notify(
         (el('save').classList.contains('active') ? 'Saved ' : 'Removed ') +
           name(d) +
           ' at level ' +
-          level(d),
+          level(shown),
       )
   } catch {
     notify('Browser storage is unavailable or full.')
   }
 }
 el('reset').onclick = () => choose(original)
-el('fit').onclick = () => {
-  el('portrait').setAttribute('aria-pressed', 'false')
-  view.portrait(false)
-}
+el('fit').onclick = () => view.portrait(false)
 el('download').onclick = () => view.exportPNG(name(d) + '-' + d.seed)
-for (const k of ['rotate', 'silhouette', 'light', 'portrait', 'fidelity'] as const)
+el('portrait').onclick = () => view.portrait(el('portrait').getAttribute('aria-pressed') !== 'true')
+for (const k of ['rotate', 'silhouette', 'light', 'fidelity'] as const)
   el(k).onclick = () => {
     const enabled = el(k).getAttribute('aria-pressed') !== 'true'
     if (enabled) {
@@ -562,6 +618,8 @@ let crossing = false,
   round = 0,
   selected = 0
 let family: Cross[] = []
+// Traits assigned to a parent apply to every sibling.
+let picks: Picks = {}
 const previous: DNA[] = []
 const label = (v: DNA) => name(v) + ' · Lv ' + level(v) + (v.mutation ? ' · ' + v.mutation : '')
 const picture = (v: DNA) => {
@@ -639,19 +697,45 @@ function selectChild(i: number) {
           '% mutation'
   el('odds').classList.toggle('bright', !!mutationFrom)
   el('gen').textContent = 'Generation ' + d.generation
-  const row = (title: string, value: string, side: Source) =>
+  const row = (gene: keyof Picks, title: string, value: string, side: Source) =>
     '<div><span>' +
     title +
     '</span><strong>' +
     value +
-    '</strong><b class="donor ' +
-    side +
+    '</strong><b class="pick' +
+    (picks[gene] ? ' set' : '') +
     '">' +
-    side +
+    (['A', 'B'] as const)
+      .map(
+        (s) =>
+          '<button class="donor ' +
+          s +
+          (s === side ? ' source' : '') +
+          '" data-gene="' +
+          gene +
+          '" data-side="' +
+          s +
+          '" aria-pressed="' +
+          (picks[gene] === s) +
+          '" aria-label="' +
+          title +
+          ' from parent ' +
+          s +
+          '" title="' +
+          (picks[gene] === s ? 'Let the clutch decide' : 'Always take from parent ' + s) +
+          '">' +
+          s +
+          '</button>',
+      )
+      .join('') +
     '</b></div>'
   el('source').innerHTML =
-    genes.map((k) => row(k, traits[k][child[k]], from[k])).join('') +
-    row('Tail element', traits.element[child.echo!], echoFrom)
+    genes.map((k) => row(k, k, traits[k][child[k]], from[k])).join('') +
+    row('echo', 'Tail element', traits.element[child.echo!], echoFrom)
+  const all = [...genes, 'echo'] as const
+  el('pick-A').setAttribute('aria-pressed', String(all.every((k) => picks[k] === 'A')))
+  el('pick-B').setAttribute('aria-pressed', String(all.every((k) => picks[k] === 'B')))
+  el('pick-mix').setAttribute('aria-pressed', String(!all.some((k) => picks[k])))
   for (const [j, b] of [...el('siblings').querySelectorAll('button')].entries())
     b.setAttribute('aria-pressed', String(j === i))
 }
@@ -677,7 +761,9 @@ function clutch(which = 0) {
   }
   for (const [i, b] of [...el('catalysts').querySelectorAll('button')].entries())
     b.setAttribute('aria-pressed', String(i === element))
-  family = Array.from({ length: 6 }, (_, i) => combine(parents.A, parents.B, element, round * 6 + i))
+  family = Array.from({ length: 6 }, (_, i) =>
+    combine(parents.A, parents.B, element, round * 6 + i, picks),
+  )
   gallery(
     'siblings',
     family.map((x) => x.child),
@@ -707,6 +793,26 @@ el('catalysts')
         clutch(selected)
       }),
   )
+el('source').onclick = (event) => {
+  const button = (event.target as HTMLElement).closest('button')
+  if (!button) return
+  const gene = button.dataset.gene as keyof Picks,
+    side = button.dataset.side as Source
+  const { [gene]: before, ...rest } = picks
+  picks = before === side ? rest : { ...rest, [gene]: side }
+  clutch(selected)
+  // The rows were rebuilt, so hand the keyboard back its place.
+  el('source').querySelector<HTMLElement>(`[data-gene=${gene}][data-side=${side}]`)?.focus()
+}
+for (const side of ['A', 'B'] as const)
+  el('pick-' + side).onclick = () => {
+    picks = Object.fromEntries([...genes, 'echo'].map((k) => [k, side]))
+    clutch(selected)
+  }
+el('pick-mix').onclick = () => {
+  picks = {}
+  clutch(selected)
+}
 el('reroll').onclick = () => {
   round++
   clutch()

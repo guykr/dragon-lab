@@ -35,6 +35,27 @@ try {
   }
   await click('#siblings button:nth-child(2)')
   assert.notDeepEqual(await genes(), initial)
+  // Assign a parent per trait, let one go again, then take everything from B.
+  const donors = () =>
+    page.locator('#source .source').evaluateAll((list) => list.map((b) => b.dataset.side).join(''))
+  const mixed = await donors()
+  for (const side of ['A', 'B']) {
+    await click(`[data-gene=wings][data-side=${side}]`)
+    await wait()
+    assert.equal((await donors())[4], side)
+    for (let i = 1; i <= 6; i++) {
+      await click(`#siblings button:nth-child(${i})`)
+      assert.equal((await donors())[4], side)
+    }
+    await click('#siblings button:nth-child(2)')
+  }
+  await click('[data-gene=wings][data-side=B]')
+  assert.equal(await donors(), mixed)
+  await click('#pick-B')
+  assert.equal(await donors(), 'BBBBBBBB')
+  await capture('assigned')
+  await click('#pick-mix')
+  assert.equal(await donors(), mixed)
   await click('#parentB')
   await click('#collection button:nth-child(2)')
   await wait()

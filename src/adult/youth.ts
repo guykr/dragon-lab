@@ -3,6 +3,8 @@ import type { V } from '../mesh.ts'
 import { mixC, step, type Rgb } from '../plating.ts'
 import type { Style } from '../dragon.ts'
 import { rgb } from './tones.ts'
+import { knob, type DNA } from '../dna.ts'
+import { physique, stance } from '../shape.ts'
 import { PART, type HeadPlan, type Kit, type Palette, type Plan } from './types.ts'
 
 // Level two still has to read as the hatchling that was there a level ago.
@@ -12,9 +14,13 @@ import { PART, type HeadPlan, type Kit, type Palette, type Plan } from './types.
 const BIG = 1.15 // how much larger the eyes open at hatching
 const REACH = 27 // and how far around them the face makes room, in head pixels
 
-// Bend the landmarks of a grown body and head toward a cub's.
-export function proportions(plan: Plan, face: HeadPlan, youth: number, stout: number) {
+// Bend the landmarks of a grown body and head toward a cub's, and to the build
+// and proportions this dragon inherited.
+export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
   const { k } = plan
+  const { stout, neck, legs } = physique(d)
+  const rise = stance(d, plan.ground, legs)
+  const tuck = 0.52 * youth + neck
   const [ax, ay] = plan.chest,
     [bx, by] = plan.nape
   const nx0 = bx - ax,
@@ -28,10 +34,10 @@ export function proportions(plan: Plan, face: HeadPlan, youth: number, stout: nu
   }
   const at = (x: number, y: number, z = 0): V => {
     // Short neck, short legs and a compact trunk.
-    const pull = youth ? 0.52 * youth * along(x, y) : 0
+    const pull = tuck ? tuck * along(x, y) : 0
     return [
       (x - pull * nx0 - plan.x0) * k * (1 - 0.32 * youth),
-      (plan.ground - y + pull * ny0) * k * (1 - 0.38 * youth),
+      (plan.ground - y + pull * ny0 + rise(x, y)) * k * (1 - 0.38 * youth),
       z * k * (1 - 0.04 * youth),
     ]
   }
@@ -46,8 +52,9 @@ export function proportions(plan: Plan, face: HeadPlan, youth: number, stout: nu
     return [...p, R]
   }
 
+  const head = 1 + 0.7 * (knob(d, 'skull') / 100 - 1)
   // A borrowed head meets the neck it lands on halfway.
-  const fit = (plan.head ?? 1) * (plan.girth / face.girth) ** 0.6 * (1 + 0.78 * youth)
+  const fit = (plan.head ?? 1) * (plan.girth / face.girth) ** 0.6 * (1 + 0.78 * youth) * head
   const hk = face.k * fit
   const nape = at(...plan.nape)
   const [nx, ny] = face.nape,
@@ -57,13 +64,18 @@ export function proportions(plan: Plan, face: HeadPlan, youth: number, stout: nu
     skull = 1 - 0.12 * youth,
     dome = 1 + 0.3 * youth,
     broad = 1 + 0.12 * youth
+  // The muzzle stretches ahead of the eyes, before anything else bends it.
+  const muzzle = 1 + 1.4 * (knob(d, 'muzzle') / 100 - 1),
+    front = ex - 16
+  const large = BIG * youth + 0.95 * (knob(d, 'eyes') / 100 - 1)
   // The face opens up around each eye.
   const swell = (x: number, y: number, z: number) => {
-    if (!youth) return 0
-    const d = (x - ex) ** 2 + (y - ey) ** 2 + (Math.abs(z) - ez) ** 2
-    return BIG * youth * Math.exp(-d / REACH ** 2)
+    if (!large) return 0
+    const far = (x - ex) ** 2 + (y - ey) ** 2 + (Math.abs(z) - ez) ** 2
+    return large * Math.exp(-far / REACH ** 2)
   }
   const h = (x: number, y: number, z = 0): V => {
+    if (x < front) x = front + (x - front) * muzzle
     const m = swell(x, y, z)
     const u = x + (x - ex) * m,
       v = y + (y - ey) * m
@@ -80,26 +92,27 @@ export function proportions(plan: Plan, face: HeadPlan, youth: number, stout: nu
     const px = (p[0] - nape[0]) / hk,
       py = (p[1] - nape[1] - lift) / hk,
       z = p[2] / hk / broad
-    if (!youth) return [nx + px, ny - py, z]
+    const draw = (x: number) => (x < front ? front + (x - front) / muzzle : x)
+    if (!youth && !large) return [draw(nx + px), ny - py, z]
     const bridge = (ex - nx) * skull
     const u = px < bridge ? ex + (px - bridge) / snout : px < 0 ? nx + px / skull : nx + px
     const v = py > ny - ey ? ey - (py - ny + ey) / dome : ny - py
     // The swelling only pushes away from the eye, so undo it along that line.
     const far = (u - ex) ** 2 + (v - ey) ** 2,
-      side = Math.exp(-((Math.abs(z) - ez) ** 2) / REACH ** 2) * BIG * youth
+      side = Math.exp(-((Math.abs(z) - ez) ** 2) / REACH ** 2) * large
     let t = 1
     if (far < (3 * REACH) ** 2)
       for (let i = 0; i < 6; i++) {
         const q = side * Math.exp((-far * t * t) / REACH ** 2)
         t -= (t * (1 + q) - 1) / (1 + q * (1 - (2 * far * t * t) / REACH ** 2))
       }
-    return [ex + (u - ex) * t, ey + (v - ey) * t, z]
+    return [draw(ex + (u - ex) * t), ey + (v - ey) * t, z]
   }
   const near = (dx: number, dy: number, dz = 0): V => {
-    const u = k * (1 + 0.6 * youth)
+    const u = k * (1 + 0.6 * youth) * head
     return [nape[0] + (dx < 0 ? dx * skull : dx) * u, nape[1] - dy * u + lift, dz * u]
   }
-  return { at, j, h, hj, hk, nape, unhead, near, eyes: 1 + BIG * 0.8 * youth }
+  return { at, j, h, hj, hk, nape, unhead, near, stout, eyes: 1 + 0.8 * large }
 }
 
 // Melt the bones of a grown skull into a round forehead and full cheeks. Brows,
