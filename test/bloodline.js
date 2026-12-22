@@ -1,6 +1,6 @@
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
-// The breeding loop: shelves of mates, goals, lucky clutches and a line that lasts.
+// The breeding loop: shelves of mates, lucky clutches and a line that lasts.
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 const url = process.env.LAB_URL || 'http://127.0.0.1:5188/'
 const errors = []
@@ -87,47 +87,30 @@ async function shelves() {
   await page.click('#family-breed')
   assert.match(await text(page, '#dialog-title'), /mate for Ashling/)
 }
-async function goals() {
+async function luck() {
   const page = await open({ viewport: { width: 390, height: 844 } })
-  // Ask for a dragon the first mix can give, and for a rare one.
-  await page.evaluate(() =>
-    localStorage.setItem(
-      'dragon-lab:1:goals',
-      JSON.stringify({
-        goals: [
-          { kind: 'page', body: 6, element: 3 },
-          { kind: 'level', level: 3 },
-          { kind: 'rare', mutation: 'Gilded' },
-        ],
-        done: 0,
-        blends: 2,
-        luck: 0,
-      }),
-    ),
-  )
-  await page.reload()
   await page.click('#combine')
   await settled(page)
-  assert.ok(!(await page.locator('#lucky').isVisible()))
-  const goal = page.locator('#goals button')
-  assert.match(await goal.first().innerText(), /Hatch a Storm Sunmane/)
-  await goal.first().click()
-  // The mate that helps comes right after the last one, marked.
-  assert.match(await page.locator('#collection button').nth(1).innerText(), /Sunmane[\s\S]*Goal: Sunmane/)
-  await page.locator('#collection button').nth(1).click()
-  await settled(page)
-  // Both the page and the level are met by this clutch.
-  assert.match(await text(page, '#status'), /2 goals met/)
-  assert.ok(await page.locator('#siblings em', { hasText: 'Goal' }).count())
-  assert.match(await text(page, '#lucky'), /2/)
-  assert.doesNotMatch(await goal.first().innerText(), /Storm Sunmane/)
+  // The first is a gift, and spending it always brings something rare.
+  assert.match(await text(page, '#lucky'), /1/)
   await page.click('#lucky')
   await settled(page)
-  assert.match(await text(page, '#rare'), /Gilded/)
-  assert.doesNotMatch(await goal.nth(2).innerText(), /Gilded/)
-  // One spent, one earned.
-  assert.equal((await store(page, ':goals')).luck, 2)
-  assert.equal((await store(page, ':goals')).done, 3)
+  assert.ok(await page.locator('#siblings .mutant').count())
+  assert.ok(await text(page, '#rare'))
+  assert.ok(!(await page.locator('#lucky').isVisible()))
+  assert.equal((await store(page, ':line')).luck, 0)
+  // The third generation earns the next one.
+  for (let i = 1; i <= 3; i++) {
+    assert.ok(!(await page.locator('#lucky').isVisible()))
+    await page.click('#next-gen')
+    await page.click('#collection .again')
+    await settled(page)
+  }
+  assert.match(await text(page, '#status'), /You earned a lucky clutch/)
+  assert.equal((await store(page, ':line')).luck, 1)
+  await page.reload()
+  await settled(page)
+  assert.match(await text(page, '#lucky'), /1/)
   await page.screenshot({ path: 'previews/bloodline-phone.png' })
   await page.click('#next-gen')
   assert.ok(await page.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth))
@@ -135,9 +118,9 @@ async function goals() {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
 }
 try {
-  await Promise.all([shelves(), goals()])
+  await Promise.all([shelves(), luck()])
   assert.deepEqual(errors, [])
-  console.log('Shelves of mates, goals, lucky clutches and a lasting line passed')
+  console.log('Shelves of mates, lucky clutches and a lasting line passed')
 } finally {
   await browser.close()
 }

@@ -37,7 +37,7 @@ In Studio choose a starter, a saved dragon or your own edited design and press *
 
 **Continue with** the selected sibling keeps it as your dragon and asks for its next mate, with the last one offered first. That adds a generation. The row of portraits under the name shows the line so far, and each opens the family tree, where **Breed from here** goes back to an ancestor. The current pair and its ancestors are stored, so Combine resumes the line after a reload. Breed in Studio, or a new parent A, starts another line. The old one is added to Saved first if it had any offspring.
 
-Three goals sit above the dragon: a page of the discovery book, a level, and either a design whose parts come from different base breeds or a rare mutation. Select a goal to choose a mate for it. Dragons that help come first, and every card that carries a missing part says so. Only hatched dragons count. Each goal met earns a **Lucky clutch**, which skips ahead to a clutch of the same pair with at least one rare egg. It looks for the mutation a goal asks for, then for one missing from the book. You start with one.
+A **Lucky clutch** skips ahead to a clutch of the same pair with at least one rare egg, if possible a mutation missing from the discovery book. You start with one, and carrying a line on earns another every third generation.
 
 Click either parent portrait to pick a replacement. A new clutch arrives as six eggs in the style of their element. The first hatches by itself, tap the others or use Hatch all. Gold flecks mean something rare is inside. The speaker button turns on hatching sounds. Eggs are skipped when the system asks for reduced motion, and the 3D egg is skipped in close-ups, silhouette and high fidelity. Choose an elemental to compare the offspring, each with the source of its traits labeled A or B. Switch between elementals on the same sibling to keep its seed and proportions fixed. New clutch mixes the family again.
 
@@ -85,7 +85,7 @@ Run individual scripts from the project root. They default to the Vite server on
 | `node test/maturity.js` | Level slider, growth previews, actual breeding levels and adult links |
 | `node test/growth-gallery.js` | All 39 body portraits, four views, selection and mobile layout |
 | `node test/collection.js` | Names, search, sorting, family tree, discoveries and backup |
-| `node test/bloodline.js` | Shelves of mates, goals, lucky clutches and resuming a line |
+| `node test/bloodline.js` | Shelves of mates, lucky clutches and resuming a line |
 | `node test/hatch.js` | Egg hatching with motion on, and Combine on phones |
 | `node test/fidelity.js` | Refinement, interruption, camera controls, Combine and transparent export |
 
@@ -110,7 +110,7 @@ Four additional scripts import TypeScript modules directly and require a running
 - `src/comparison.ts` queues visible portraits, reuses their encoded images and aligns each row from the orthographic camera bounds.
 - `src/adult.ts` assembles every dragon from level 2 up: one body plan, one head, and the crown, wings, tail and mutation it inherited, then skins, plates and rigs them. The parts live in `src/adult/`. `bodies/` and `heads/` hold one file per gene with landmarks in sheet pixels, colors and ornaments. `types.ts` documents the coordinate helpers. `pelt.ts` decides where a furry lineage keeps its fur for life and shortens the locks toward the scales. A plan can wear a face in its own way through `heads`: Lynx is a wolf on Wolfkin and a dragon everywhere else. Wolfkin's body, Skipper and Gryphon follow their turnaround sheets. The other ten bodies are original designs. `youth.ts` bends the landmarks toward the hatchling at early levels, seats large young eyes in the face, rounds the cheeks and applies the build and proportions. `beak.ts` lofts both halves of a Griffin bill, golden on a chick and bronze on an adult, and `gaze.ts` shapes the lens and lids. Hatchlings use the modular model above.
 - `src/field.ts` blends tapered capsules into a distance field and extracts the skin. `src/plating.ts` grows plates, belly shields, blades and spikes on it and binds them to the skeleton. `src/scales.ts` shades the fine hide, horn, wing membranes and water. `test/adult.test.js` covers growth and budgets, `test/adult-breeds.test.js` crosses bodies with every inherited part and checks what a lineage keeps for life, `test/adult-motion.test.js` covers repeatability, motion and trait edits, `test/beaks.test.js` keeps the bill at every age, and `test/eyes.test.js` keeps young eyes from bulging.
-- `src/goals.ts` holds the goals, their rewards, the search behind a lucky clutch and the stored pair.
+- `src/line.ts` holds the search behind a lucky clutch and the stored pair.
 - `src/main.ts` manages controls and local saves.
 
 This is an appearance prototype. The modular surfaces can intersect at extreme proportions. The idle pose uses groups. A production rig, locomotion and combat are outside this version. Levels currently affect visual growth and mutation eligibility.

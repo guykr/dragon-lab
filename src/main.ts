@@ -30,9 +30,6 @@ import {
   Network,
   Egg,
   Volume2,
-  BookOpen,
-  TrendingUp,
-  Target,
   createIcons,
 } from 'lucide'
 import {
@@ -73,19 +70,7 @@ import {
   tidy,
   type Notes,
 } from './ledger.ts'
-import {
-  advance,
-  brings,
-  describe,
-  has,
-  keep,
-  lucky,
-  recall,
-  resume,
-  trait,
-  wanted,
-  type Goal,
-} from './goals.ts'
+import { earns, keep, lucky, recall } from './line.ts'
 import { link, linked, open, pack, unpack } from './share.ts'
 import { chime, knock, sound, sounding } from './sound.ts'
 import { studio, type Focus } from './stage.ts'
@@ -219,9 +204,6 @@ function icons() {
       Network,
       Egg,
       Volume2,
-      BookOpen,
-      TrendingUp,
-      Target,
     },
   })
 }
@@ -1005,24 +987,24 @@ let crossing = false,
   round = 0,
   selected = 0
 let family: Cross[] = []
-// A pair is under way. It returns after a reload, with the goals.
-let begun = false
+// A pair is under way. It returns after a reload.
+let begun = false,
+  luck = 1
 const kept = recall(stash(storage + ':line'))
 if (kept) {
   parents = { A: kept.a, B: kept.b }
   element = kept.element
   round = kept.round
+  luck = kept.luck
   begun = true
 }
 const dice = () => Math.floor(Math.random() * 1e6)
-let quest = resume(stash(storage + ':goals'), found, dice())
 function keepLine() {
   try {
     localStorage.setItem(
       storage + ':line',
-      JSON.stringify(keep({ a: parents.A, b: parents.B, element, round })),
+      JSON.stringify(keep({ a: parents.A, b: parents.B, element, round, luck })),
     )
-    localStorage.setItem(storage + ':goals', JSON.stringify(quest))
   } catch {
     return notify('Browser storage is unavailable or full.')
   }
@@ -1057,7 +1039,7 @@ function mode(on: boolean) {
   else if (on || location.hash) location.replace(on ? '#combine' : '#')
   el('tab').classList.toggle('chosen', !on)
   el('combine').classList.toggle('chosen', on)
-  el('brood').hidden = el('breeding').hidden = el('goals').hidden = el('line').hidden = !on
+  el('brood').hidden = el('breeding').hidden = el('line').hidden = !on
   el('explore').hidden = el('studio-controls').hidden = on
   document.body.classList.toggle('breeding', on)
 }
@@ -1080,7 +1062,7 @@ const about = (v: DNA) => traits.element[v.element] + ' ' + traits.body[v.body]
 const features = (v: DNA) =>
   (['crown', 'wings', 'tail'] as const)
     .filter((k) => traits[k][v[k]] !== 'None')
-    .map((k) => trait(k, v[k]))
+    .map((k) => traits[k][v[k]] + ' ' + k)
     .join(', ')
 
 // Parents come from four shelves. Base breeds take any element, and on the other
@@ -1092,7 +1074,6 @@ type Seat = {
   partner: DNA
   // Offer the mate of the last clutch first.
   same?: DNA
-  goal?: Goal
   done: (v: DNA) => void
 }
 const shelves: Record<Shelf, { title: string; empty: string; list: () => DNA[] }> = {
@@ -1134,7 +1115,7 @@ function seek(next: Seat) {
   stockShelf()
 }
 function stockShelf() {
-  const { partner, same, goal } = seat
+  const { partner, same } = seat
   const words = mateSearch.value.toLowerCase().split(/\s+/).filter(Boolean)
   el('mates').querySelector('.tabs')!.replaceChildren(
     ...(Object.keys(shelves) as Shelf[]).map((name) => {
@@ -1164,8 +1145,6 @@ function stockShelf() {
   else if (tint >= 0) list = list.filter((v) => v.element === tint)
   if (shelf === 'saved')
     list = list.filter((v) => words.every((w) => (called(v) + ' ' + about(v)).toLowerCase().includes(w)))
-  const aid = (v: DNA) => (goal ? brings(goal, v, partner).length : 0)
-  list = [...list].sort((a, b) => aid(b) - aid(a))
   const repeat = shelf === 'base' && same && tint < 0
   if (repeat) list = [same, ...list]
   gallery('collection', list, seat.done, undefined, (b, v, i) => {
@@ -1188,12 +1167,6 @@ function stockShelf() {
     b.setAttribute('aria-pressed', 'false')
     b.setAttribute('aria-label', title.textContent + ', ' + line.textContent)
     b.append(title, line)
-    const help = [...new Set(quest.goals.flatMap((g) => brings(g, v, partner)))]
-    if (help.length && !taken) {
-      const mark = document.createElement('em')
-      mark.textContent = 'Goal: ' + help.join(', ')
-      b.append(mark)
-    }
   })
   if (!list.length) el('collection').textContent = total ? 'No dragon matches.' : shelves[shelf].empty
 }
@@ -1231,27 +1204,27 @@ function pair(a: DNA, b: DNA) {
   round = 0
 }
 // Carry a line on: this dragon becomes parent A and a new mate joins it.
-function court(v: DNA, goal?: Goal) {
+function court(v: DNA) {
   const same = begun && key(parents.B) !== key(v) ? parents.B : undefined
   shelf = 'base'
   seek({
     title: 'Choose a mate for ' + called(v),
-    note: goal
-      ? hint(goal, v)
-      : 'Their young will be level ' + (level(v) + 1) + '. Mix in a base breed or one of your own dragons.',
+    note:
+      'Their young will be level ' + (level(v) + 1) + '. Mix in a base breed or one of your own dragons.',
     partner: v,
     same,
-    goal,
     done: (mate) => {
+      const earned = crossing && earns(v) && family.some((x) => key(x.child) === key(v))
+      if (earned) luck++
       pair(v, mate)
       // Donors were chosen for the last pair.
       picks = {}
-      if (goal?.kind === 'page') element = goal.element
       if (!crossing) {
         working = d
         mode(true)
       }
       clutch()
+      if (earned) notify('Three generations bred. You earned a lucky clutch ✦', 4200)
     },
   })
 }
@@ -1273,95 +1246,18 @@ function pickParent(side: Source) {
   })
 }
 
-// Three goals sit above the dragon. Selecting one opens the mates that help.
-function hint(goal: Goal, v: DNA) {
-  if (goal.kind === 'page')
-    return v.body === goal.body
-      ? 'Your line is already ' + traits.body[goal.body] + '. Any mate will do, and ' + traits.element[goal.element] + ' is set for you.'
-      : 'Mix in the ' + traits.body[goal.body] + '. The ' + traits.element[goal.element] + ' elemental is set for you.'
-  if (goal.kind === 'level') return 'Each generation adds one level. Any mate takes this line to level ' + (level(v) + 1) + '.'
-  if (goal.kind === 'rare')
-    return (
-      (unlocked(goal.mutation, level(v) + 1) ? 'It can turn up in any clutch.' : 'It can appear from level ' + mutationLevel + '.') +
-      ' A lucky clutch looks for it first.'
-    )
-  const missing = wanted(goal).filter(([part, value]) => !has(v, part, value))
-  return missing.length
-    ? 'Still missing: ' + missing.map(([part, value]) => trait(part, value)).join(', ') + '. Dragons that carry them come first.'
-    : 'This dragon has every part.'
-}
-const goalIcons = { page: 'book-open', level: 'trending-up', blend: 'target', rare: 'sparkles' }
-function showGoals(changed: number[] = []) {
-  el('goals').replaceChildren(
-    ...quest.goals.map((goal, i) => {
-      const b = document.createElement('button'),
-        text = document.createElement('span'),
-        title = document.createElement('strong'),
-        detail = document.createElement('small')
-      b.innerHTML = icon(goalIcons[goal.kind])
-      title.textContent = describe(goal)
-      if (goal.kind === 'blend')
-        // The parts this dragon already has light up.
-        detail.append(
-          ...wanted(goal).map(([part, value]) => {
-            const mark = document.createElement('span')
-            mark.textContent = trait(part, value)
-            mark.classList.toggle('got', !document.body.classList.contains('hatching') && has(d, part, value))
-            return mark
-          }),
-        )
-      else
-        detail.textContent =
-          goal.kind === 'page'
-            ? found.has(goal.body + '-' + goal.element) ? 'Once more, with style' : 'A new page for your book'
-            : goal.kind === 'level'
-              ? 'Now level ' + level(d) + (goal.level === mutationLevel ? ' · unlocks rare shapes' : goal.level === 8 ? ' · fully grown' : '')
-              : unlocked(goal.mutation, 1) ? 'A rare coat' : 'A rare shape, from level ' + mutationLevel
-      text.append(title, detail)
-      b.append(text)
-      b.title = 'Find a mate for this goal'
-      b.classList.toggle('fresh', changed.includes(i))
-      b.onclick = () => carryOn(goal)
-      return b
-    }),
-  )
-  el('lucky').hidden = !quest.luck
-  el('lucky').querySelector('b')!.textContent = String(quest.luck)
-  icons()
-}
-function carryOn(goal?: Goal) {
-  if (!document.body.classList.contains('hatching')) court(d, goal)
-}
 // What a sibling brought when it hatched.
-let marks = new Map<string, string>()
-// Hatched dragons fill the book and count toward the goals.
+let marks = new Set<string>()
+// Hatched dragons fill the book.
 function record(children: DNA[]) {
-  const reached: Goal[] = [],
-    news: string[] = [],
-    before = quest.goals
+  const news: string[] = []
   for (const v of children) {
     const pages = discover(v)
-    if (pages) {
-      marks.set(key(v), 'New')
-      news.push(about(v) + (v.mutation && pages.includes(v.mutation) ? ', ' + v.mutation : ''))
-    }
-    const step = advance(quest, v, found, dice())
-    if (!step.reached.length) continue
-    marks.set(key(v), 'Goal')
-    quest = step.quest
-    reached.push(...step.reached)
+    if (!pages) continue
+    marks.add(key(v))
+    news.push(about(v) + (v.mutation && pages.includes(v.mutation) ? ', ' + v.mutation : ''))
   }
-  showGoals(quest.goals.flatMap((goal, i) => (goal === before[i] ? [] : [i])))
-  if (reached.length) {
-    keepLine()
-    void view.celebrate()
-    const n = reached.length
-    notify(
-      (n > 1 ? n + ' goals met' : 'Goal met: ' + describe(reached[0])) +
-        '. You earned ' + (n > 1 ? n + ' lucky clutches' : 'a lucky clutch') + ' ✦',
-      4200,
-    )
-  } else if (news.length)
+  if (news.length)
     notify(news.length > 1 ? news.length + ' new discoveries.' : 'New discovery: ' + news[0] + '.')
 }
 // The bloodline so far, ending with the dragon on show.
@@ -1418,10 +1314,9 @@ function brood() {
   for (const [j, b] of [...el('siblings').querySelectorAll('button')].entries())
     b.setAttribute('aria-pressed', String(j === selected))
   for (const b of el('siblings').querySelectorAll('button')) {
-    const text = !b.classList.contains('egg') && marks.get(b.dataset.key!)
-    if (!text) continue
+    if (b.classList.contains('egg') || !marks.has(b.dataset.key!)) continue
     const mark = document.createElement('em')
-    mark.textContent = text
+    mark.textContent = 'New'
     b.append(mark)
   }
 }
@@ -1468,8 +1363,7 @@ function selectChild(i: number, onHatch?: () => void) {
   selected = i
   const { child, from, echoFrom, mutationFrom } = family[i]
   d = child
-  if (onHatch) showGoals()
-  else record([child])
+  if (!onHatch) record([child])
   resetAge()
   update(true, false, onHatch)
   if (!onHatch) showLine()
@@ -1554,6 +1448,8 @@ function clutch(which = 0) {
   }
   const led = notes[key(parents.A)]?.parents
   el('line-level').hidden = !led
+  el('lucky').hidden = !luck
+  el('lucky').querySelector('b')!.textContent = String(luck)
   el('line-level').textContent = 'Lv ' + level(parents.A)
   for (const [i, b] of [...el('catalysts').querySelectorAll('button')].entries())
     b.setAttribute('aria-pressed', String(i === element))
@@ -1573,7 +1469,7 @@ function clutch(which = 0) {
   }
   nest = eggs
   hatched = new Set()
-  marks = new Map()
+  marks = new Set()
   if (still.matches) hatchAll()
   brood()
   if (still.matches) selectChild(which)
@@ -1636,10 +1532,10 @@ el('pair-shuffle').onclick = () => {
 }
 // Spend a lucky clutch. The rare egg is left for the player to open.
 el('lucky').onclick = () => {
-  if (!quest.luck) return
-  const next = lucky(parents.A, parents.B, element, round, picks, quest, found)
+  if (!luck) return
+  const next = lucky(parents.A, parents.B, element, round, picks, found)
   if (next === undefined) return notify('This pair has nothing rare to give. Try another mate.')
-  quest = { ...quest, luck: quest.luck - 1 }
+  luck--
   round = next
   const rare = Array.from({ length: 6 }, (_, i) => !!combine(parents.A, parents.B, element, round * 6 + i, picks).child.mutation)
   clutch(Math.max(0, rare.indexOf(still.matches)))
@@ -1649,7 +1545,9 @@ function remember() {
   previous.unshift(d)
   if (previous.length > 30) previous.pop()
 }
-el('next-gen').onclick = () => carryOn()
+el('next-gen').onclick = () => {
+  if (!document.body.classList.contains('hatching')) court(d)
+}
 el('edit').onclick = () => {
   remember()
   mode(false)

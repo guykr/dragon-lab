@@ -1886,7 +1886,7 @@ dialog.comparing {
   color: var(--lav);
 }
 .breeding #status:not(:empty) {
-  top: 168px;
+  top: 88px;
   bottom: auto;
   left: 50%;
   transform: translateX(-50%);
@@ -1907,7 +1907,7 @@ dialog.comparing {
     padding-bottom: 172px;
   }
   .breeding #status:not(:empty) {
-    top: 162px;
+    top: 112px;
     width: max-content;
     max-width: 90vw;
   }
@@ -2073,81 +2073,6 @@ dialog.comparing {
   }
 }
 
-/* Goals run above the dragon in Combine. */
-#goals {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  padding: 12px var(--s);
-  background: #151620;
-  border-bottom: 1px solid var(--border);
-}
-#goals button {
-  justify-content: flex-start;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 9px 12px;
-  text-align: left;
-  border: 1px solid var(--border);
-  background: #20212e;
-}
-#goals button:hover {
-  border-color: var(--lav);
-}
-#goals svg {
-  flex: none;
-  color: #ffcf76;
-  margin-top: 1px;
-}
-#goals button > span {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-#goals strong {
-  font-size: 13px;
-  font-weight: 700;
-}
-#goals small {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 9px;
-  font-size: 11.5px;
-  font-weight: 550;
-  color: var(--text);
-}
-#goals small .got {
-  color: #83e4ce;
-}
-#goals small .got:before {
-  content: '✓ ';
-}
-#goals .fresh {
-  animation: arrive 0.45s cubic-bezier(0.2, 0.9, 0.3, 1);
-}
-@keyframes arrive {
-  from {
-    transform: translateY(-10px);
-    opacity: 0;
-    border-color: #ffcf76;
-  }
-}
-@media (min-width: 851px) {
-  .breeding #work {
-    grid-template-rows: auto minmax(400px, 1fr) auto;
-  }
-}
-@media (max-height: 875px) and (min-width: 851px) {
-  .breeding #work {
-    grid-template-rows: auto minmax(300px, 1fr) auto;
-  }
-  #goals {
-    padding-block: 8px;
-  }
-  #goals button {
-    padding-block: 6px;
-  }
-}
 /* The bloodline, oldest first. */
 #line {
   display: flex;
@@ -2337,12 +2262,6 @@ dialog.comparing {
   color: var(--text);
   text-wrap: balance;
 }
-.mating #collection em {
-  margin-top: 4px;
-  font-size: 11.5px;
-  font-style: normal;
-  color: #ffcf76;
-}
 .mating #collection .again {
   border-color: #c6b2ff88;
 }
@@ -2377,30 +2296,6 @@ dialog.comparing {
   #line-level {
     display: none;
   }
-  /* One row of goals to swipe through. */
-  #goals {
-    display: flex;
-    gap: 6px;
-    padding: 6px 12px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    scroll-snap-type: x proximity;
-    scroll-padding: 12px;
-  }
-  #goals button {
-    flex: none;
-    max-width: 84vw;
-    padding: 6px 10px;
-    scroll-snap-align: start;
-  }
-  #goals strong {
-    font-size: 12px;
-  }
-  #goals small {
-    font-size: 10.5px;
-    flex-wrap: nowrap;
-    white-space: nowrap;
-  }
   #brood .bar #lucky {
     margin-left: 2px;
     padding: 6px 8px;
@@ -2417,19 +2312,6 @@ dialog.comparing {
   .mates-bar .tabs button {
     gap: 5px;
     white-space: nowrap;
-  }
-}
-@media (max-width: 850px) and (min-height: 590px) {
-  .breeding:not(.sheet-open) #viewer {
-    height: calc(clamp(344px, 50svh, 470px) - 56px);
-  }
-  .sheet-open #goals {
-    display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #goals .fresh {
-    animation: none;
   }
 }
 @media (max-width: 510px) {
@@ -2460,16 +2342,6 @@ dialog.comparing {
   .parents button span {
     font-size: 11px;
     gap: 5px;
-  }
-  #goals {
-    gap: 7px;
-  }
-  #goals button {
-    padding-inline: 9px;
-    gap: 7px;
-  }
-  #goals strong {
-    font-size: 12px;
   }
 }
 @media (max-width: 510px) {
