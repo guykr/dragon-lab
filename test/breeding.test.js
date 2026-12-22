@@ -5,6 +5,8 @@ import {
   growth,
   knobs,
   mutations,
+  shapes,
+  coats,
   offered,
   retired,
   specimens,
@@ -63,17 +65,17 @@ test('all seven atlas bodies breed and grow on equal and unequal crosses', () =>
     assert.equal(level(combine(b, first, 1, 0).child), 3)
   }
 })
-test('mutations unlock on the third merge and can be inherited or lost', () => {
+test('rare shapes unlock on the third merge and can be inherited or lost', () => {
   let [a, b] = starters
   for (let n = 1; n < 3; n++) {
-    for (let i = 0; i < 256; i++) assert.equal(combine(a, b, 2, i).child.mutation, undefined)
+    for (let i = 0; i < 256; i++) assert.ok(!shapes.includes(combine(a, b, 2, i).child.mutation))
     a = combine(a, b, 2, 0).child
   }
   assert.ok(!valid({ ...a, mutation: mutations[0] }))
   const rolls = Array.from({ length: 2000 }, (_, i) => combine(a, b, 2, i))
-  const rare = rolls.filter((x) => x.mutationFrom === 'new')
+  const rare = rolls.filter((x) => x.mutationFrom === 'new' && shapes.includes(x.child.mutation))
   assert.ok(rare.length > 100 && rare.length < 220)
-  assert.deepEqual(new Set(rare.map((x) => x.child.mutation)), new Set(mutations))
+  assert.deepEqual(new Set(rare.map((x) => x.child.mutation)), new Set(shapes))
   for (const { child } of rare) assert.ok(valid(child))
   const m = rare[0].child
   for (const side of ['A', 'B']) {
@@ -85,6 +87,23 @@ test('mutations unlock on the third merge and can be inherited or lost', () => {
   }
 })
 
+test('rare coats appear in any clutch and pass down without moving a shape', () => {
+  const [a, b] = starters
+  const rolls = Array.from({ length: 2000 }, (_, i) => combine(a, b, 2, i))
+  const rare = rolls.filter((x) => x.child.mutation)
+  assert.ok(rare.length > 60 && rare.length < 140, String(rare.length))
+  assert.deepEqual(new Set(rare.map((x) => x.child.mutation)), new Set(coats))
+  for (const { child, mutationFrom } of rare) {
+    assert.equal(mutationFrom, 'new')
+    assert.ok(valid(child))
+  }
+  // A young parent hands its coat down about a third of the time.
+  const coated = rare[0].child
+  const line = Array.from({ length: 600 }, (_, i) => combine(b, coated, 1, i))
+  const kept = line.filter((x) => x.mutationFrom === 'B')
+  assert.ok(kept.length > 150 && kept.length < 270, String(kept.length))
+  for (const { child } of kept) assert.equal(child.mutation, coated.mutation)
+})
 test('an assigned trait comes whole from its parent and leaves the other rolls alone', () => {
   const a = { ...starters[0], generation: 5 },
     b = { ...generate(4242), generation: 5 }

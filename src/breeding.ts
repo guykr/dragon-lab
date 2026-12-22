@@ -1,5 +1,7 @@
 import {
-  mutations,
+  coats,
+  coatChance,
+  shapes,
   mutationChance,
   mutationLevel,
   inheritanceChance,
@@ -118,8 +120,24 @@ export function combine(
       child.mutation = parents[donor].mutation
       result.mutationFrom = donor
     } else if (rng() < mutationChance) {
-      const novel = mutations.filter((m) => m !== a.mutation && m !== b.mutation)
+      const novel = shapes.filter((m) => m !== a.mutation && m !== b.mutation)
       child.mutation = novel[Math.floor(rng() * novel.length)]
+      result.mutationFrom = 'new'
+    }
+  }
+  // Rare coats draw from a stream of their own, so they never move a shape.
+  if (!child.mutation) {
+    const dye = random((Math.imul(seed + 17, 40503) ^ 0x51ed) >>> 0)
+    dye()
+    const donors = (['A', 'B'] as const).filter(
+      (side) => level(child) < mutationLevel && parents[side].mutation,
+    )
+    if (donors.length && dye() < inheritanceChance) {
+      const donor = donors[Math.floor(dye() * donors.length)]
+      child.mutation = parents[donor].mutation
+      result.mutationFrom = donor
+    } else if (dye() < coatChance) {
+      child.mutation = coats[Math.floor(dye() * coats.length)]
       result.mutationFrom = 'new'
     }
   }
