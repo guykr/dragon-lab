@@ -31,7 +31,7 @@ const hind: Hindleg = {
 }
 
 function build(kit: Kit): Body {
-  const { at, near, j, palette: P, rng, spikes, k, preview } = kit
+  const { at, near, j, d, palette: P, rng, spikes, k, preview } = kit
   const tail: [number, number, number, number][] = [
     [885, 800, 0, 50],
     [940, 846, 20, 42],
@@ -67,6 +67,8 @@ function build(kit: Kit): Body {
       let { top, v } = tone(p, n, open, step(n[1], 0.4, 1))
       // The breast is paler, and every feather ends in light.
       if (s.part === PART.neck) top = mixC(top, P.warm, 0.35 * step(-n[0], -0.2, 0.8))
+      // The bib it hatched with stays. Storm keeps the even violet of its sheet.
+      if (s.part === PART.neck && d.element !== 3) top = mixC(top, mixC(P.belly, [1, 1, 1], 0.4), 0.85 * step(-n[0] - 0.3 * n[1], 0, 0.6))
       if (s.part === PART.wing) top = mixC(top, P.bone, 0.45)
       return { top: dim(top, 0.9 + 0.2 * v), groove: mixC(dim(P.deep, 0.8), top, 0.3), edge: mixC(top, P.tip, 0.42) }
     },

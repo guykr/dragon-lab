@@ -11,6 +11,7 @@ import { flourish } from './adult/flourish.ts'
 import { eyeSpace, gazers } from './adult/gaze.ts'
 import { heads, plans } from './adult/index.ts'
 import { membranes } from './adult/membranes.ts'
+import { coverage, furry } from './adult/pelt.ts'
 import { halo } from './adult/mutations.ts'
 import { tailField, tailTip, type TailEnd } from './adult/tails.ts'
 import { dye } from './adult/tones.ts'
@@ -58,6 +59,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const rng = random(Math.imul(d.seed + 311, 2654435761) >>> 0)
   const bone = (t: number): Rgb => mixC(mixC(palette.deep, palette.skin, 0.5), palette.tip, t ** 0.8)
   const spike = spiker(rng, bone)
+  const { pelt } = plan
   // Small spikes grow as feathers or tufts on soft-coated bodies.
   const tuft: typeof spike = (out, f, p, dir, len, r, lean = [0, 0, 0], ink = bone) => {
     const o = f.settle(p),
@@ -97,7 +99,9 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     near,
     bone,
     spike: plan.soft ? tuft : spike,
+    wool: () => -1,
   }
+  kit.wool = coverage(kit)
   const body = plan.build(kit),
     skull = face.build(kit)
   const finish: Finish = plan.skin ?? 'crust'
@@ -206,7 +210,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     x > corner[0] + m && x < opposite[0] - m && y > corner[1] + m && y < opposite[1] - m && Math.abs(z) < opposite[2] - m
 
   // Lineages that hatch in fur or feathers molt instead of going bare.
-  const downy = !!body.plate.shape || (!!plan.down && youth > 0)
+  const downy = !!body.plate.shape || !!pelt || (!!plan.down && youth > 0)
   const up: V = [0, 0.3, 0]
   function skin(out: Hide, f: Field, coat: Coating, mesh: { pos: number[]; idx: number[] }) {
     const nor: number[] = [],
@@ -250,7 +254,11 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       lift: plate.lift * thin,
       size: (p, n, s) =>
         !downy && unscaled(p, n, youth) ? 0 : coat.size(p, n, s, kit.unhead(p)) * grow * scale,
-      shape: downy && !plate.shape ? (p, s) => (s.part === PART.head || unscaled(p, up, youth) ? 'fur' : 'plate') : plate.shape,
+      shape:
+        downy && !plate.shape
+          ? (p, s) => (s.part === PART.head || (pelt ? kit.wool(p, s) > 0 : unscaled(p, up, youth)) ? 'fur' : 'plate')
+          : plate.shape,
+      length: pelt && !plate.length ? (p, s) => (s.part === PART.head ? 2 : 2.7 * furry(kit.wool(p, s))) : plate.length,
       paint: (p, n, s, open) => coat.paint(p, n, s, kit.unhead(p), open),
     })
   }
@@ -318,11 +326,12 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   // It thins from the muzzle backward as the hide or the grown plumage comes in.
   const fluff = (q: V) => {
     const [ex, ey, ez] = face.eye
-    const ahead = q[0] - (ex - (body.plate.shape ? 64 : 58) + (body.plate.shape ? 100 : 128) * age)
+    const ahead = q[0] - (ex - (body.plate.shape ? 64 : 58) + (body.plate.shape ? 100 : 128) * age * (1 - (pelt?.face ?? 0)))
+    if (skull.leather && skull.leather(q) > 0.3) return 0
     if (ahead < 0) return 0
     const lid = Math.hypot(q[0] - ex, q[1] - ey, Math.abs(q[2]) - ez) / skull.eye.r
     if (lid < 1.3) return 0
-    return 0.03 + 0.045 * step(q[0], ex - 20, ex + 38) * step(lid, 1.3, 4)
+    return (pelt ? 0.03 - 0.008 * age : 0.03) + 0.045 * step(q[0], ex - 20, ex + 38) * step(lid, 1.3, 4)
   }
   const coat: Coating = {
     base: (p, n, s, q) =>
@@ -342,28 +351,56 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         const close = marked(coat.top, [(q[0] - ex) / u, (ey - q[1]) / u, Math.abs(q[2]) / u], n, s.part)
         top = mixC(close, top, step(q[0], ex + 45, ex + 85))
       }
-      if (downy && youth && s.part === PART.head && fluff(q)) {
+      const thick = downy && s.part === PART.head && (youth || pelt) && fluff(q)
+      // The bare muzzle of a cub keeps the tone of the down around it.
+      if (thick || (downy && youth && s.part === PART.head && !skull.leather?.(q) && q[0] < face.eye[0] + 40)) {
         // Down is light to its roots.
-        top = dim(mixC(top, palette.tip, 0.42 * youth), 1 + 0.35 * youth)
-        coat.groove = mixC(coat.groove, top, 0.8 * youth)
+        const light = thick ? Math.max(youth, 0.5 * (pelt?.face ?? 0)) : youth
+        if (pelt) {
+          // A wolf's mask: dark crown and bridge, pale cheeks and muzzle.
+          const low = step(q[1] - face.eye[1], -4, 16) + 0.35 * step(Math.abs(q[2]), 16, 34)
+          const mask = mixC(mixC(top, palette.skin, 0.7), palette.belly, 0.5 * Math.min(1, low))
+          const crown = 0.34 * age * step(face.eye[1] - q[1], 4, 26) * (1 - step(Math.abs(q[2]), 6, 26))
+          top = mixC(top, mixC(mask, palette.deep, crown), Math.min(1, 3 * light))
+        }
+        top = dim(mixC(top, palette.tip, 0.42 * light), 1 + 0.35 * light)
+        // Dark rims, as at hatching.
+        if (pelt) {
+          const [ex, ey, ez] = face.eye
+          const rim = Math.hypot(q[0] - ex, (q[1] - ey) * 1.25, Math.abs(q[2]) - ez) / skull.eye.r
+          top = mixC(top, dim(palette.deep, 0.8), 0.75 * (1 - step(rim, 1.1, 1.9)))
+        }
+        coat.groove = mixC(coat.groove, top, 0.8 * light)
       }
       // A pale bib on cubs without belly shields.
       const bib = belly || s.part === PART.limb || s.part === PART.paw ? 0 : youth ** 0.6 * (s.part === PART.head ? step(-n[1], 0.2, 0.8) : step(-n[0] * 0.8 - n[1] * 0.6, 0.12, 0.62))
       return { ...coat, top: bib ? mixC(top, palette.belly, 0.95 * bib) : top }
     },
     size: (p, n, s, q) => {
-      if (s.part === PART.head) return downy && youth ? fluff(q) : 0
+      if (s.part === PART.head) return downy && (youth || pelt) ? fluff(q) : 0
       if (belly && s.part !== PART.limb && s.part !== PART.paw && underside(p) < 0.93) return 0
       return body.coat.size(p, n, s, q)
     },
   }
 
+  // The chin wears the fur of the muzzle. A bill stays bare.
+  const chinCoat: Coating = downy && d.face !== 1 && (youth || pelt)
+    ? {
+        ...skull.jawCoat,
+        size: (p, n, s, q) => (skull.jawCoat.base?.(p, n, s, q) || n[1] > 0.35 ? 0 : fluff(q)),
+        paint: (p, n, s, q, open) => {
+          const coat = skull.jawCoat.paint(p, n, s, q, open)
+          const top = fluff(q) ? mixC(coat.top, palette.belly, 0.5) : coat.top
+          return { ...coat, top, groove: mixC(coat.groove, top, 0.5) }
+        },
+      }
+    : skull.jawCoat
   const jawMesh = jawField.mesh(fine * 0.94)
   const front = field.mesh(fine, (x, y, z) => ahead(x, y, z) > -fine && boxed(x, y, z), [corner, opposite])
   skin(torso, field, coat, front)
   cover(torso, field, coat, front, 1)
-  skin(mouth, jawField, skull.jawCoat, jawMesh)
-  cover(mouth, jawField, skull.jawCoat, jawMesh, 1)
+  skin(mouth, jawField, chinCoat, jawMesh)
+  cover(mouth, jawField, chinCoat, jawMesh, 1)
   skull.jawOrnaments(mouth, jawField)
 
   const trunk = field.mesh(coarse, (x, y, z) => ahead(x, y, z) <= coarse * 0.5 || !boxed(x, y, z, fine * 2))
@@ -503,7 +540,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     if (body.spine) dorsal(body.spine, flip)
     if (dressed) tailTip(torso, field, kit, flip > 0 ? end : { ...end, p: flipZ(end.p), tip: flipZ(end.tip), dir: flipZ(end.dir) })
   }
-  body.ornaments(torso, field)
+  body.ornaments(torso, field, skull)
   if (d.body < 10 && body.spine) flourish(torso, field, kit, body.spine.path)
   skull.ornaments(torso, field)
   crown(torso, field, kit, skull)
@@ -582,7 +619,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       n = field.normal(...o)
     return coat.paint(o, n, field.sample(...o), kit.unhead(o), 1).top
   }
-  const look = gazers(head, skull.eye, kit, materials, plan.skin ?? 'crust', seat, hs, lidTone, downy ? age : 1)
+  const look = gazers(head, skull.eye, kit, materials, plan.skin ?? 'crust', seat, hs, lidTone, downy ? age * (1 - (pelt?.face ?? 0)) : 1)
   const ring = d.mutation === 'Solar halo' ? halo(kit, skull, materials) : undefined
   if (ring) {
     ring.position.set((ring.position.x - seat.x) / hs, (ring.position.y - seat.y) / hs, 0)

@@ -2,7 +2,8 @@ import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
 import { add, dim, mixC, ridge, step, thorn, unit, type Hide, type Rgb } from '../../plating.ts'
 import { claws, foreleg, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
-import { PART, type Body, type Kit, type Plan } from '../types.ts'
+import { hex } from '../tones.ts'
+import { PART, type Body, type Head, type Kit, type Plan } from '../types.ts'
 
 // Ironback: a walking fortress. Low, very broad, and roofed in horn from the
 // neck to the club, with great spikes along each flank.
@@ -108,8 +109,22 @@ function build(kit: Kit): Body {
     },
     tail: tail.map(([x, y, z]) => at(x, y, z)),
     tip: 0.17,
-    ornaments(out: Hide, f: Field) {
+    ornaments(out: Hide, f: Field, head: Head) {
       const frame = ridge(path)
+      // The golden nose horn it hatched with, on whatever face it wears.
+      const { h, hk, youth } = kit
+      const [ex, ey] = head.eye.at,
+        u = head.seat.u * hk * (1 - 0.36 * youth)
+      const root = f.cast(h(ex - 20 - 9 * youth, ey + 8), [-0.35, 1, 0])
+      const N = (x: number, y: number): V => add(root, [x * u, y * u, 0])
+      thorn(out, [N(3, -7), N(-1, 9), N(-5, 25), N(-3, 42)], [11, 9.4, 5.6, 0.3].map((r) => r * u), (t, a) => dim(mixC(mixC(hex('7a4a1c'), hex('d99a3c'), step(t, 0, 0.35)), hex('f0cf8e'), step(t, 0.5, 1)), 0.88 + 0.12 * Math.abs(Math.cos(a))), {
+        sides: preview ? 9 : 14,
+        steps: preview ? 10 : 26,
+        rings: 7,
+        ringDepth: 0.06,
+        keel: 0.15,
+        anchor: root,
+      })
       for (const s of [1, -1]) {
         for (const [angle, count, r, h, from, to] of [
           [0.5, 11, 0.17, 0.2, 0.02, 0.86],

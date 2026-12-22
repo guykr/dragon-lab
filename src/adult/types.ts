@@ -47,6 +47,7 @@ export interface Kit {
   near: (dx: number, dy: number, dz?: number) => V // beside the nape, in head-sized body pixels
   bone: (t: number) => Rgb
   spike: ReturnType<typeof spiker>
+  wool: (p: V, s: Sample) => number // where a pelt grows, see `coverage`
 }
 export type Paint = { top: Rgb; groove: Rgb; edge?: Rgb }
 export interface Coating {
@@ -74,9 +75,15 @@ export interface Plan {
   soft?: boolean // feathers or fur instead of small spikes
   fins?: boolean // webbed frill
   down?: boolean // cubs are furry and molt into scales
+  pelt?: Pelt // and what stays furry for life
   tones?: Partial<Record<number, Partial<Tones>>>
   wing: { at: V; size: number; yaw?: number; pitch?: number; roll?: number }
   build: (kit: Kit) => Body
+}
+// The coat of a furry lineage once grown.
+export interface Pelt {
+  grown: (x: number, y: number, s: Sample) => number // in body pixels, see `coverage`
+  face: number // how much of the face keeps its fur, from the nape forward
 }
 export interface Body {
   field: (f: Field) => void
@@ -103,7 +110,7 @@ export interface Body {
   tail: V[] // from the root to the tip
   tip: number // radius of the tail where its ornament grows
   bareTail?: number[] // tail genes this body already expresses on its own
-  ornaments: (out: Hide, f: Field) => void
+  ornaments: (out: Hide, f: Field, head: Head) => void
   // Soft halos around living lights, filled in while the ornaments grow.
   halos?: { at: V; size: number; head?: boolean }[]
   still: { yaw: number; pitch: number; roll: number }
@@ -124,6 +131,7 @@ export interface Head {
   hinge: [number, number]
   bite: number
   shut: number // how far cubs close a jaw sculpted open
+  leather?: (q: V) => number // a bare nose on a furry face, one at its middle
   cheek?: [number, number, number, number] // corner of the mouth, which a cub's round cheek covers
   eye: { at: V; r: number; tilt: number; open: [number, number]; glow: number; age?: number }
   paint: Coating['paint']
