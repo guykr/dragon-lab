@@ -14,7 +14,7 @@ const glow = [pink, hot, aqua, color(0x9e81ff), color(0x39fafa)]
 
 // A single point batch shades all the soft light pools and sparks. Point sizes
 // are measured in model units, so the aura follows camera zoom and PNG scale.
-function lights(centres: V[], radii: number[], colors: number[]) {
+export function lights(centres: V[], radii: number[], colors: number[]) {
   const geo = new T.BufferGeometry()
   const a = new T.Float32BufferAttribute(centres.flat(), 3)
   geo.setAttribute('position', a)
@@ -151,7 +151,8 @@ export function elemental(
   if (d.body >= 10) {
     if (element === 1) point([hx - 0.96 * scale, hy - 0.46 * scale, 0.28 * scale], 0.37, hot, 0.49)
   } else if (element === 1) {
-    flame(crown, 1.061 * scale, 0.184)
+    // A volcano burns in its crater instead of on its brow.
+    flame(d.body === 8 ? plus(spine[4], [-0.13, radii[4] + 0.38, 0]) : crown, 1.061 * scale, 0.184)
   } else if (element === 3) {
     const top: V = plus(crown, [0.215, 1.362, 0])
     for (const s of [-1, 1]) {
@@ -197,7 +198,7 @@ export function elemental(
   } else if (tailElement === 3) {
     bolt(plus(tail, [-0.623, 0.443, 0]), plus(tail, [0.018, 1.39, 0]), 8)
     bolt(plus(tail, [0.018, 1.39, 0]), plus(tail, [0.586, 0.44, 0]), 7)
-  } else if (tailElement === 4 && d.body !== 11) {
+  } else if (tailElement === 4 && d.body !== 11 && d.tail !== 2) {
     // Twin floating streamers roll away from the tail in opposite directions.
     for (const s of [-1, 1]) {
       const b = plus(tail, [0.22 * s, 0.24, 0])
@@ -217,6 +218,8 @@ export function elemental(
     }
   }
   for (let i = 2; i < spine.length - 1; i++) {
+    // The leviathan's sail already runs down its tail.
+    if (d.body === 7 && element === 4) continue
     if (d.body === 4 || (d.body >= 3 && d.body <= 9 && i < 6)) continue
     if (d.body === 2 && i >= 8 && i < 11) continue
     const a = spine[i],

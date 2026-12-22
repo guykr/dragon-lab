@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Style } from './dragon.ts'
+import { lights } from './elements.ts'
 import { growth, knob, maturity, random, type DNA } from './dna.ts'
 import { cursorGaze, expression, type GazeInput } from './eyes.ts'
 import { Field } from './field.ts'
@@ -555,6 +556,24 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const bite = mouth.finish(materials, skeleton)
   bite.name = 'Bite'
   rig.add(flesh, bite, ...wings)
+  // Halos follow the bone their light is seated on.
+  const halos = new Map<T.Object3D, { at: V; size: number }[]>()
+  for (const { at, size, head: worn } of body.halos ?? []) {
+    const [a, b, , , u, v] = bind(at)
+    const bone = worn ? head : skeleton.bones[v > u ? b : a]
+    const o = bone.worldToLocal(new T.Vector3(...at)).toArray() as V
+    halos.set(bone, [...(halos.get(bone) ?? []), { at: o, size }])
+  }
+  const glows = [...halos].map(([bone, list]) => {
+    const { points } = lights(list.map((q) => q.at), list.map((q) => q.size), list.flatMap(() => palette.glow))
+    bone.add(points)
+    const size = points.geometry.getAttribute('size')
+    const tick = (t: number) => {
+      list.forEach((q, i) => size.setX(i, q.size * (1 + 0.32 * Math.sin(t * 1.9 - i * 0.5))))
+      size.needsUpdate = true
+    }
+    return { points, tick }
+  })
   // The lids are cut from the skin around them.
   const lidTone = (p: V): Rgb => {
     const o = field.settle(p),
@@ -587,6 +606,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     )
     follow(mood, gaze)
     look(mood)
+    glows.forEach((g) => g.tick(t))
     jaw.rotation.z = skull.bite * (mood.bite - 0.12) - skull.shut * youth
     for (const [q, chain] of [tails, twins].entries())
       chain.forEach((b, i) => {
@@ -613,5 +633,5 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     at: [(middle[0] - seat.x) / hs, (middle[1] - seat.y) / hs, 0] as V,
     half: (half * hk) / hs,
   }
-  return { root, head, age, pose, c, torso: flesh, wings, portrait }
+  return { root, head, age, pose, c, torso: flesh, wings, portrait, glows: glows.map((g) => g.points) }
 }

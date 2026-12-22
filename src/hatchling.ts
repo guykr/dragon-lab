@@ -6,7 +6,7 @@ const { sin, cos, PI } = Math
 
 // Interpolate curved finger bones first so adjacent panels share an edge.
 // Draw the free edge back into the web between the tips.
-function fan(
+export function fan(
   p: Part,
   roots: V[],
   tips: V[],

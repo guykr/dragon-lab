@@ -5,10 +5,6 @@ import type { Style } from './dragon.ts'
 const { sin, cos, PI } = Math
 const sides = [-1, 1]
 
-// The lantern fish jaw is one matched upper/lower pair. Inherited bills
-// and whiskered muzzles must replace both halves, even on a hatchling.
-export const deepJaw = (d: DNA) => d.body === 7 && d.face === 0
-
 // Locate a pore on the actual sculpt, including combinations with unusually
 // long muzzles. A curled rim surrounds the shadowed interior of each naris.
 function nostril(

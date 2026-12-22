@@ -1,11 +1,12 @@
 import { shadeCreases } from './occlusion.ts'
 import { hatchlingWing, flukes } from './hatchling.ts'
 import { cursorGaze, eyes, eyeWidth, expression, type GazeInput } from './eyes.ts'
-import { bill, deepJaw, muzzle, sweptHorn } from './face.ts'
+import { bill, muzzle, sweptHorn } from './face.ts'
 import { coat, headTraits, features, lacewings } from './species.ts'
 import { elemental, infuseWing } from './elements.ts'
 import { anatomy, skull } from './anatomy.ts'
 import { accents } from './sparks.ts'
+import { fluke, lure, lureRoot, plumed } from './breeds.ts'
 import { sculptAdult, sculpted } from './adult.ts'
 import * as T from 'three'
 import { flipper, muzzle as stretch, raise, turn, youngStance } from './shape.ts'
@@ -15,6 +16,8 @@ import { growth, knob, maturity, random, swatches, type DNA } from './dna.ts'
 const { sin, cos, PI } = Math
 const sides = [-1, 1]
 const hex = (s: string) => new T.Color('#' + s)
+// Swimmers have wet, smooth skin.
+const sleek = (d: DNA) => d.body === 7 || d.body === 11
 const mix = (a: T.Color, b: T.Color, t: number) => a.clone().lerp(b, t)
 function style(d: DNA) {
   const coat =
@@ -85,7 +88,6 @@ function flower(p: Part, o: V, w: number, s: number, c: Style) {
 function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   const { dark, skin, light, belly, accent, iris, ink, gold, white } = c
   const h = new Part(),
-    blink = new Part(),
     rng = random(d.seed + 29)
 
   const long = d.face === 3,
@@ -100,65 +102,11 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   coat(h, d, true, preview)
   headTraits(h, d, c)
 
-  // Scooped lower jaw, dark lip and a soft muzzle.
-  if (deepJaw(d)) {
-    h.oval(
-      [-0.926, -0.19, 0],
-      [0.85, 0.31, 0.727],
-      [dark, skin, skin, light],
-      [0, 0, 0.08],
-      'pearl',
-      26,
-    )
-    for (const s of sides) {
-      h.oval([-1.631, -0.13, s * 0.25], [0.061, 0.027, 0.049], ink, [0, s * 0.51, 0.21], 'satin', 10)
-      for (let j = 0; j < 8; j++) {
-        const t = 0.18 + j * 0.184
-        const origin: V = [-0.928 - 0.795 * cos(t), -0.281 - 0.062 * cos(t), s * 0.672 * sin(t)]
-        h.tube(
-          [
-            origin,
-            plus(origin, [0.015, -0.083, 0]),
-            plus(origin, [0.034, -0.109 * (1 + 0.24 * cos(j * 3)), 0.012 * s]),
-          ],
-          [0.049, 0.031, 0.002],
-          [dark, light, belly],
-          1,
-          [0, 0, 1],
-          'satin',
-          7,
-          6,
-        )
-      }
-    }
-  } else if (beak) bill(h, c, true)
+  // Bill or soft muzzle.
+  if (beak) bill(h, c, true)
   else muzzle(h, d, c, nose)
   for (const s of sides) {
     const P = (x: number, y: number, z: number): V => [x, y, s * z]
-
-    const eye = P(-0.65, 0.022, 0.566)
-    const E = (x: number, y: number, z: number) => plus(eye, P(x, y, z))
-    if (d.body === 5) {
-      blink.oval(eye, [0.412, 0.439, 0.314], [ink, iris, ink], [0, -s * 0.76, 0], 'facet', 13)
-      for (let j = -3; j <= 3; j++)
-        for (let k = -3; k <= 3; k++) {
-          if (j * j + k * k > 10) continue
-          const a = 0.34 * j,
-            b = k * 0.365 + 0.14 * (j % 2)
-          blink.oval(
-            E(
-              -0.236 * cos(a) * cos(b) + 0.266 * sin(a),
-              0.419 * sin(b),
-              0.23 * cos(a) * cos(b) + 0.269 * sin(a),
-            ),
-            [0.066, 0.068, 0.062],
-            j % 2 ? [ink, iris] : [dark, accent],
-            [0, 0, 0],
-            'facet',
-            6,
-          )
-        }
-    }
 
     if (long) {
       h.blade(
@@ -280,11 +228,19 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
         }
         break
       case 3:
-        for (let j = 0; j < 5; j++) {
-          const a = P(0.074, 0.421 - j * 0.188, 0.652),
-            b = plus(a, times(P(0.48 + 0.135 * j, 0.88 - 0.356 * j, 0.746), M))
-          h.blade(a, b, 0.177 * M, [skin, accent, belly], P(-0.72, 0, 0.87), P(0.01, 0.1, 0), 0.53)
-          h.tube([a, lerp(a, b, 0.73), b], [0.046, 0.019, 0], belly)
+        // Soft gills in the colors of the coat, warming toward the tips.
+        for (let j = 0; j < 3; j++) {
+          const a = P(0.05, 0.42 - j * 0.2, 0.72),
+            t = [0.95, 0.42, -0.12][j]
+          const Q = (x: number, y: number, z: number) => plus(a, times(P(x, y, z), M))
+          plumed(
+            h,
+            [a, Q(0.24, 0.2 * t + 0.07, 0.36), Q(0.58, 0.62 * t + 0.1, 0.62), Q(1.02 - 0.12 * j, 1.05 * t + 0.02, 0.7)],
+            0.082 * M,
+            0.24 * M,
+            [skin, mix(skin, accent, 0.55), accent, belly],
+            P(-0.35, 1, -0.2),
+          )
         }
         break
       case 4:
@@ -317,7 +273,7 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
     h.batches.set('nap', [...h.batches.get('hide')!, ...(h.batches.get('nap') ?? [])])
     h.batches.delete('hide')
   }
-  if (d.body === 11) {
+  if (sleek(d)) {
     // Keep the pearl gill rays alongside the skull when batching.
     h.batches.set('pearl', [...h.batches.get('hide')!, ...(h.batches.get('pearl') ?? [])])
     h.batches.delete('hide')
@@ -328,9 +284,19 @@ function face(d: DNA, c: Style, materials: Materials, preview: boolean) {
   for (const batch of h.batches.values())
     for (const g of batch) stretch(g, knob(d, 'muzzle') / 100, eyeWidth(d))
   const head = h.finish(finishes)
-  if (d.body === 5) head.add(blink.finish(materials))
-  const look = d.body === 5 ? () => {} : eyes(head, d, c, finishes, preview)
-  return { head, emote: look }
+  const look = eyes(head, d, c, finishes, preview)
+  // A leviathan's lure hangs from a joint of its own.
+  const lamp = new T.Group(),
+    halo: T.Points[] = []
+  if (d.body === 7) {
+    const rod = new Part()
+    halo.push(lure(rod, c))
+    lamp.add(rod.finish(materials), ...halo)
+    lamp.traverse((o) => (o.castShadow = false))
+    lamp.position.set(...lureRoot)
+    head.add(lamp)
+  }
+  return { head, emote: look, lamp, halo }
 }
 
 // Curved, scalloped panels between finger bones, with pigment bands near the edge.
@@ -655,7 +621,7 @@ function wing(d: DNA, c: Style, s: number, materials: Materials) {
   return g
 }
 
-function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
+function tailTip(p: Part, d: DNA, c: Style, o: V, dir: V, preview: boolean) {
   const { dark, skin, light, belly, accent, gold, ink } = c
   const P = (x: number, y: number, z: number): V => plus(o, [x, y, z])
   if (d.body >= 10) {
@@ -706,6 +672,7 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
         return
     }
   }
+  if (d.tail === 2) return fluke(p, c, o, dir)
   p.oval(o, [0.151, 0.135, 0.148], gold, [0, 0, 0], 'gold')
   for (let i = -2; i <= 2; i++) {
     const a = i * 0.49,
@@ -722,17 +689,6 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
           [ink, skin, accent, belly],
           0.87,
         )
-        break
-      case 2:
-        if (i !== 0)
-          p.blade(
-            o,
-            P(i * 0.349, 0.247 + b * 0.29, 0.012),
-            0.181,
-            [skin, accent, belly],
-            [0, 0, 1],
-            [i * 0.1, -0.06, 0],
-          )
         break
       case 3:
         p.tube(
@@ -771,7 +727,7 @@ function tailTip(p: Part, d: DNA, c: Style, o: V, preview: boolean) {
 export function dragon(d: DNA, materials: Materials, preview = false) {
   const c = style(d)
   if (sculpted(d)) {
-    const { torso, wings, ...model } = sculptAdult(
+    const { torso, wings, glows, ...model } = sculptAdult(
       d,
       c,
       style({ ...d, generation: 0, echo: undefined, iris: undefined }),
@@ -783,7 +739,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
       model.pose(t, gaze)
       sparks.update(t)
     }
-    return { ...model, pose, sparkles: new T.Points(), accents: sparks.all }
+    return { ...model, pose, sparkles: new T.Points(), accents: sparks.all, glows }
   }
 
   const wyvern = d.body === 1
@@ -797,7 +753,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   const hy = frame.hy + rise(hx, frame.hy) + 0.45 * (big - 1)
   const socket = plus(frame.socket, [0, rise(frame.socket[0], frame.socket[1]), 0])
   coat(body, d, false, preview)
-  const advance = features(body, d, c, frame, materials, root)
+  const { advance, glow } = features(body, d, c, frame, materials, root)
   root.scale.setScalar(0.86 * growth(d))
   raise(root, rise)
   const fx = elemental(
@@ -813,9 +769,9 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   root.add(fx.group)
   fx.group.visible = d.body < 10
   const secondary = d.echo === undefined ? c : style({ ...d, element: d.echo, hue: 0, echo: undefined })
-  if (d.tail !== 6) tailTip(body, d, secondary, spine.at(-1)!, preview)
+  if (d.tail !== 6) tailTip(body, d, secondary, spine.at(-1)!, plus(spine.at(-1)!, times(spine.at(-2)!, -1)), preview)
   const emotion = expression(d)
-  const { head, emote } = face(d, c, materials, preview)
+  const { head, emote, lamp, halo } = face(d, c, materials, preview)
   head.position.set(hx, hy, 0)
   head.scale.setScalar(headSize)
   if (d.face === 3) head.scale.multiply(new T.Vector3(1.13, 0.91, 0.966))
@@ -867,7 +823,7 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     if (d.body === 12) g.rotation.y = 0
     return g
   })
-  if (d.body === 11) {
+  if (sleek(d)) {
     body.batches.set('pearl', body.batches.get('hide')!)
     body.batches.delete('hide')
   }
@@ -892,12 +848,16 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
     )
     follow(mood, gaze)
     emote(mood)
+    lamp.rotation.set(0.07 * sin(t * 1.21), 0, 0.09 * sin(t * 0.97))
     wings.forEach((g, i) => {
       g.rotation.x = sides[i] * b * 0.034
       g.rotation.z = (d.build === 1 ? 0.033 : d.build === 0 ? -0.084 : 0.049) + 0.033 * b - sweep
     })
   }
   pose(0)
+  // The swaying lure leaves no baked shadow on the brow.
+  lamp.visible = false
   if (!preview) shadeCreases(root)
-  return { root, head, age: 0, pose, c, sparkles: fx.points, accents: sparks.all, portrait: undefined }
+  lamp.visible = true
+  return { root, head, age: 0, pose, c, sparkles: fx.points, accents: sparks.all, glows: [...glow, ...halo], portrait: undefined }
 }

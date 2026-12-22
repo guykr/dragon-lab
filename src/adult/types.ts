@@ -104,6 +104,8 @@ export interface Body {
   tip: number // radius of the tail where its ornament grows
   bareTail?: number[] // tail genes this body already expresses on its own
   ornaments: (out: Hide, f: Field) => void
+  // Soft halos around living lights, filled in while the ornaments grow.
+  halos?: { at: V; size: number; head?: boolean }[]
   still: { yaw: number; pitch: number; roll: number }
 }
 

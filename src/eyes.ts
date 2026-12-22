@@ -415,7 +415,7 @@ export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boo
   lidGeo.setIndex(lidIdx)
   const rim = new T.Mesh(
     lidGeo,
-    d.body === 10 || d.body === 12 ? m.nap : d.body === 11 && !age ? m.pearl : m.satin,
+    d.body === 10 || d.body === 12 ? m.nap : (d.body === 11 || d.body === 7) && !age ? m.pearl : m.satin,
   )
   rim.receiveShadow = true
   rim.name = 'Eyelids'

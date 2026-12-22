@@ -450,10 +450,10 @@ const descriptions = [
   'Golden plumage · Crown',
   'Rhino armor · Stone hammer',
   'Sky serpent · Floating gems',
-  'Four wings · Faceted eyes',
+  'Striking arms · Opal shell',
   'Lion mane · Sliding claws',
-  'Lure · Luminous fins',
-  'Six legs · Molten core',
+  'Glass lure · Glowing flanks',
+  'Basalt crater · Lava',
   'Living forest · Mushrooms',
 ]
 el('growth').onclick = () => {

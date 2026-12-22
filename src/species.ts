@@ -1,5 +1,5 @@
 import { crown, plumage, gills } from './hatchling.ts'
-import { deepJaw } from './face.ts'
+import { grove, leviathan, opal, plumed, ruff, volcano } from './breeds.ts'
 import * as T from 'three'
 import { Part, grad, plus, lerp, type V, type Materials } from './mesh.ts'
 import { random, type DNA } from './dna.ts'
@@ -318,23 +318,6 @@ export function headTraits(p: Part, d: DNA, c: Style) {
         )
       }
   }
-  if (d.body === 7) {
-    p.tube(
-      [
-        [-0.16, 0.66, 0],
-        [-0.41, 1.56, 0],
-        [-1.37, 1.52, 0],
-        [-1.71, 0.88, 0],
-      ],
-      [0.118, 0.058, 0.047, 0.03],
-      [dark, light, white],
-    )
-    p.oval([-1.71, 0.87, 0], [0.145, 0.198, 0.145], color(0x87fff2), zero, 'light')
-    if (deepJaw(d)) {
-      p.oval([-0.89, -0.574, 0], [0.93, 0.32, 0.768], [ink, ink, dark], [0, 0, 0.12])
-      p.oval([-0.98, -0.723, 0], [1.018, 0.203, 0.808], [dark, light, belly], [0, 0, 0.13])
-    }
-  }
   if (d.body === 12) crown(p, c)
   for (const s of sides) {
     const Q = (x: number, y: number, z: number): V => [x, y, s * z]
@@ -356,28 +339,18 @@ export function headTraits(p: Part, d: DNA, c: Style) {
         )
       }
     if (d.body === 5) {
-      const tip = Q(-0.75, 1.64, 1.21)
-      p.tube(
-        [Q(-0.24, 0.59, 0.31), Q(-0.17, 1.14, 0.69), tip],
-        [0.088, 0.036, 0.016],
-        [dark, accent, light],
+      const curl = random(d.seed + 83)() * 0.2
+      plumed(
+        p,
+        [Q(-0.42, 0.66, 0.2), Q(-0.62, 1.16, 0.36), Q(-0.52, 1.66, 0.66), Q(-0.12, 1.98 + curl, 0.98)],
+        0.05,
+        0.17,
+        [skin, light, accent, belly],
+        Q(-0.3, 0.1, 1),
+        17,
       )
-      p.oval(tip, [0.077, 0.113, 0.084], accent, zero, 'light')
     }
-    if (deepJaw(d))
-      for (let j = 0; j < 9; j++) {
-        const a = 0.11 + j * 0.215
-        const root = Q(-0.98 - 0.935 * cos(a), -0.695 - 0.12 * cos(a), 0.762 * sin(a))
-        p.tube(
-          [
-            root,
-            plus(root, [0.012, 0.186, 0.019 * s]),
-            plus(root, [0.095, 0.145 + (j % 2 ? 0.082 : 0.193), 0]),
-          ],
-          [0.071, 0.044, 0],
-          [light, white],
-        )
-      }
+    if (d.body === 7) ruff(p, c, s)
     if (d.body === 11 && s === 1) {
       for (let j = 0; j < 7; j++) {
         const a = j * 0.312 + 0.032
@@ -523,8 +496,9 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
       }
     }
   }
-  if (d.body === 3 || d.body === 8) {
-    const lava = d.body === 8
+  if (d.body === 5) opal(body, c, spine, radii)
+  if (d.body === 8) volcano(body, c, h, bulk, rng)
+  if (d.body === 3) {
     for (let i = 0; i < 6; i++) {
       const x = -1.063 + 0.469 * i,
         y = h + (0.55 - 0.084 * i) * bulk
@@ -533,7 +507,7 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
         body.oval(
           a,
           [0.569, 0.489 * bulk, 0.471 * bulk],
-          lava ? [ink, color(0x2b2039), color(0x675070)] : [ink, dark, light],
+          [ink, dark, light],
           [0, -s * 0.15, -0.41],
           'armor',
           17,
@@ -542,53 +516,14 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
           a,
           plus(a, [0.545, 0.68 - i * 0.052, s * 0.2]),
           0.252,
-          [ink, dark, lava ? accent : belly],
+          [ink, dark, belly],
           [0, 0, 1],
           [0.04, 0.096, 0.045 * s],
           0.82,
           'horn',
         )
-
-        if (lava)
-          body.tube(
-            [
-              plus(a, [-0.18, 0.462 * bulk, s * 0.08]),
-              plus(a, [0.062, 0.209, s * 0.436 * bulk]),
-              plus(a, [0.21, -0.142, s * 0.424 * bulk]),
-            ],
-            [0.036, 0.041, 0.012],
-            [color(0xff5316), gold, color(0xff4811)],
-            1,
-            [0, 0, 1],
-            'light',
-            6,
-          )
       }
     }
-    if (lava)
-      for (const s of sides) {
-        const core: V = [-0.17, h + 0.27, s * (bulk * 0.84 + 0.14)]
-        body.oval(core, [0.473, 0.458, 0.193], [color(0xfa2210), gold, white], zero, 'light')
-        for (const r of [0.45, 0.53])
-          body.add(
-            new T.TorusGeometry(r, 0.061, 6, 10).translate(...core),
-            r === 0.45 ? gold : ink,
-            'facet',
-          )
-        for (let i = 0; i < 9; i++) {
-          const a = (i * PI * 2) / 9
-          body.blade(
-            plus(core, [0.45 * cos(a), 0.45 * sin(a), 0]),
-            plus(core, [0.24 * cos(a + 0.44), 0.24 * sin(a + 0.44), s * 0.231]),
-            0.13,
-            [ink, dark, ink],
-            [0, 0, 1],
-            zero,
-            0.6,
-            'facet',
-          )
-        }
-      }
   }
   if (d.body === 4)
     for (let i = 1; i < spine.length; i++) {
@@ -610,100 +545,8 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
         'gold',
       )
     }
-  if (d.body === 7) {
-    for (const s of sides) {
-      for (let j = 0; j < 9; j++) {
-        const a: V = plus(lerp(spine[2], spine[3], j / 8), [0, -0.097, s * 0.48]),
-          b: V = [0.21 + j * 0.33, 0.42 + 0.225 * j, s * (2.86 - 0.168 * j)]
-        body.blade(
-          a,
-          b,
-          0.358,
-          [ink, skin, light, accent],
-          [0, 1, 0.34 * s],
-          [0, 0.244, s * 0.25],
-          0.24,
-          'pearl',
-        )
-        body.tube(
-          [a, plus(lerp(a, b, 0.51), [0, 0.31, s * 0.29]), b],
-          [0.066, 0.042, 0.014],
-          [dark, light, white],
-        )
-      }
-      for (let i = 1; i < spine.length - 1; i++)
-        for (let j = 0; j < 5; j++) {
-          const t = j / 5,
-            r = T.MathUtils.lerp(radii[i], radii[i + 1], t)
-          const a = plus(lerp(spine[i], spine[i + 1], t), [0, 0.48 * r, s * r * 0.884])
-          body.oval(a, [0.05, 0.053, 0.059], j % 2 ? color(0x57ffed) : white, zero, 'light', 8)
-        }
-    }
-    for (let j = 0; j < 8; j++)
-      body.blade(
-        [-0.89 + 0.26 * j, 1.77, 0],
-        [0.06 + 0.36 * j, 3.46 - 0.188 * j, 0],
-        0.36,
-        [dark, skin, light],
-        [0, 0, 1],
-        [0.083, 0.048, 0.013],
-        0.28,
-        'pearl',
-      )
-  }
-  if (d.body === 9) {
-    const y = h + 0.63 * bulk,
-      moss = color(0x6caf41),
-      leaf = color(0xbcdc52),
-      bark = color(0x643527)
-    body.oval([0.43, y - 0.22, 0], [1.438, 0.71, 1.116], [bark, dark, moss, leaf], zero, 'satin', 28)
-    for (let j = 0; j < 13; j++) {
-      const a = (j * 2 * PI) / 13
-      const o: V = [0.426 + 1.18 * cos(a), y, 0.94 * sin(a)]
-      body.oval(o, [0.35, 0.197, 0.32], [dark, moss, leaf], zero, 'satin', 10)
-      const top = plus(o, [0, 0.28 + 0.135 * rng(), 0])
-      body.tube([o, top], [0.037, 0.06], belly)
-      body.oval(top, [0.141, 0.115, 0.141], [belly, accent, color(0xfa3a37)], zero, 'satin', 10)
-      body.oval(plus(top, [0, 0.082, 0.061]), [0.042, 0.032, 0.033], white, zero, 'satin', 7)
-    }
-    for (const [x, z, size] of [
-      [0.51, -0.18, 1.36],
-      [1.19, 0.35, 0.81],
-      [-0.12, 0.54, 0.64],
-    ]) {
-      const k = size * 0.78
-      const base: V = [x, y + 0.17, z]
-      const Q = (x: number, y: number, z: number) => plus(base, [x * k, y * k, z * k])
-      body.tube(
-        [base, Q(-0.09, 0.39, 0), Q(0.1, 0.74, 0.01), Q(0, 1.32, 0)],
-        [0.205 * k, 0.14 * k, 0.095 * k, 0.04 * k],
-        [bark, bark, gold],
-      )
-      for (let i = 0; i < 7; i++) {
-        const a = i * 2.4,
-          o = Q(0.395 * cos(a), 0.89 + i * 0.091, 0.42 * sin(a))
-        body.tube([Q(0, 0.53, 0), o], [0.081 * k, 0.031 * k], bark)
-        body.oval(
-          o,
-          [0.309 * k, 0.195 * k, 0.29 * k],
-          [dark, i % 2 ? moss : leaf, i % 3 ? leaf : gold],
-          zero,
-          'satin',
-          10,
-        )
-        for (let j = 0; j < 10; j++)
-          body.blade(
-            o,
-            plus(o, [k * 0.59 * cos(j * 2.4), k * (-0.245 + 0.56 * rng()), k * 0.59 * sin(j * 2.4)]),
-            k * 0.151,
-            [dark, moss, j % 4 ? leaf : gold],
-            [0, 1, 0],
-            [0, k * 0.16, 0],
-            0.19,
-          )
-      }
-    }
-  }
+  const lamps = d.body === 7 ? leviathan(body, c, spine) : undefined
+  if (d.body === 9) grove(body, c, h, rng)
   if (d.mutation === 'Twin tails') {
     const start = spine[5]
     const end: V = [tail[0] - 0.49, Math.max(0.84, tail[1] * 0.53), tail[2] + 1.79]
@@ -817,14 +660,17 @@ export function features(body: Part, d: DNA, c: Style, f: Frame, materials: Mate
     disk = halo.finish(materials),
     nails = claws.finish(materials)
   root.add(bob, mallet, disk, nails)
+  if (lamps) root.add(lamps.points)
   mallet.position.set(...tail)
   disk.position.set(f.hx + 0.57, f.hy + 0.78, -0.55)
   disk.rotation.y = -0.56
-  return (t: number) => {
+  const advance = (t: number) => {
+    lamps?.tick(t)
     mallet.rotation.x = 0.62 * sin(t * 1.72)
     mallet.rotation.z = -0.32 + 0.32 * cos(t * 1.72)
     bob.position.y = 0.13 * sin(t * 1.47)
     disk.rotation.z = t * 0.24
     nails.position.x = 0.147 * (1 - cos(1.79 * t))
   }
+  return { advance, glow: lamps ? [lamps.points] : [] }
 }

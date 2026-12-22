@@ -57,7 +57,6 @@ export function adjusts(d: DNA, k: Knob | 'span') {
   if (k === 'arms') return d.body !== 1 && d.body !== 2 && !(young && d.body === 4)
   if (k === 'legs') return d.body !== 2 && d.body !== 4 && d.body !== 7
   if (k === 'span' || k === 'sweep') return d.wings !== 5
-  if (k === 'eyes') return !(young && d.body === 5)
   return true
 }
 

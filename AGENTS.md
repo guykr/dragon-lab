@@ -18,7 +18,7 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 | --- | --- | --- |
 | Trait IDs, seeds, levels, inheritance, mutations | `dna.ts`, `breeding.ts` | `breeding.test.js`, `combine.js`, `evolution.js` |
 | Studio, saved DNA, level projections, Combine | `main.ts` (`choose`, `project`, `update`, `attend`, `clutch`), `style.css`, root `index.html` | `browse.js`, `maturity.js` |
-| Hatchling body plans, paws, wings | `anatomy.ts`, `sculpt.ts`, `limbs.ts`, `species.ts`, `dragon.ts` | `dragon.test.js`, `growth-gallery.js` |
+| Hatchling body plans, paws, wings | `anatomy.ts`, `sculpt.ts`, `limbs.ts`, `species.ts`, `breeds.ts`, `dragon.ts` | `dragon.test.js`, `breeds.test.js`, `growth-gallery.js` |
 | Build, mass, muzzle, limb and other proportion knobs | `knobs` in `dna.ts`, `shape.ts`, `adult/youth.ts` | `shape.test.js`, `growth.test.js` |
 | Sculpted adults, level 2 and up | `adult.ts` (assembly, rig, pose), `adult/bodies/`, `adult/heads/`, `adult/crowns.ts`, `wings.ts`, `tails.ts`, `mane.ts`, then `field.ts`, `plating.ts`, `scales.ts` | `adult.test.js`, `adult-breeds.test.js`, `adult-motion.test.js`, `turnaround.js` |
 | Faces, beaks, fur, scales | `face.ts`, `hatchling.ts`, `hide.ts`, `groom.ts`, then `adult/beak.ts`, `adult/gaze.ts` and `adult/youth.ts` from level 2 | `beaks.test.js`, `eyes.test.js`, `dragon.test.js`, `hatchlings.js`, `expression.js` |

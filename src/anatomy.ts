@@ -1,6 +1,6 @@
 import { paw as sculptPaw, forelimb } from './limbs.ts'
-import { deepJaw } from './face.ts'
 import { sockets } from './eyes.ts'
+import { mantis, paddles, swimmer } from './breeds.ts'
 import { MathUtils } from 'three'
 import { Sculpt } from './sculpt.ts'
 import { type V, Part, plus, lerp, grad } from './mesh.ts'
@@ -32,7 +32,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
   const juvenileHeight = insect
     ? 1.42
     : sea
-      ? 1.63
+      ? 0.94
       : upright
         ? 1.19
         : heavy
@@ -44,7 +44,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
   const hx = coil
     ? -2.1
     : sea
-      ? -1.93
+      ? -1.55
       : insect
         ? -1.32
         : upright
@@ -71,9 +71,9 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
   const hy = coil
     ? 2.91
     : sea
-      ? 1.85
+      ? 2.34
       : insect
-        ? 1.91
+        ? 2.12
         : upright
           ? 2.53
           : pup
@@ -99,7 +99,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     : coil
       ? 0.75
       : insect
-        ? 0.82
+        ? 0.94
         : sea
           ? 1.01
           : heavy
@@ -189,27 +189,13 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
       ],
     )
   if (sea)
-    path(
-      [
-        head,
-        [-1.41, 1.8, 0],
-        [-0.84, 1.71, 0],
-        [-0.18, 1.56, 0],
-        [0.75, 1.33, -0.15],
-        [1.61, 1, -0.35],
-        [2.44, 0.88, -0.29],
-        [2.95, 1.19, 0.22],
-        [2.99, 1.86, 0.89],
-        [2.59, 2.39, 1.28],
-      ],
-      [0.47, 0.71, 0.86, 0.91, 0.76, 0.53, 0.38, 0.27, 0.18, 0.11],
-    )
+    path([head, ...swimmer.spine], swimmer.radii)
   if (insect)
     path(
       [
         head,
-        [-0.92, 1.56, 0],
-        [-0.53, 1.4, 0],
+        [-0.98, 1.7, 0],
+        [-0.55, 1.45, 0],
         [-0.11, 1.39, 0],
         [0.52, 1.39, 0],
         [0.97, 1.43, 0],
@@ -272,17 +258,8 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
   )
   field.stroke(spine, radii, 0.076)
   const { ink, dark, skin, light, belly, accent, gold } = c
-  if (insect) {
-    for (const s of [-1, 1])
-      for (let i = -1; i <= 1; i++) {
-        const Q = (x: number, y: number, z: number): V => [x, y, z * s]
-        const knee = Q(i * 0.94, 1.34 + Math.abs(i) * 0.22, 0.88)
-        const foot = Q(i * 1.24 + 0.07, 0.11, 1.24)
-        const leg = [Q(i * 0.5 - 0.16, h, 0.07), knee, foot, plus(foot, [-0.31, -0.062, s * 0.035])]
-        p.tube(leg, [0.129, 0.098, 0.049, 0.003], [dark, skin, ink, gold])
-        p.oval(knee, [0.142, 0.137, 0.14], [dark, light])
-      }
-  }
+  if (insect) mantis(p, c, h)
+  if (sea) paddles(field, bulk)
   if (upright) {
     field.oval([-0.13, 1.14, 0], [0.79, 0.951, 0.78], 0.23)
     for (const s of [-1, 1]) {
@@ -304,16 +281,16 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     field.oval([-0.365, h + 0.068, 0], [0.825 * bulk, 0.714 * bulk, 0.664 * bulk], 0.273)
     field.oval([0.649, h, 0], [0.686 * bulk, 0.56 * bulk, 0.57 * bulk], 0.24)
     for (const s of [-1, 1])
-      for (const slot of wyvern ? [1] : d.body === 8 ? [-1, 0, 1] : [-1, 1]) {
+      for (const slot of wyvern ? [1] : [-1, 1]) {
         const back = slot === 1
         const x =
-            (d.body === 8 ? slot * 1.03 : back ? (wyvern ? 0.34 : 0.76) : -0.743),
+            back ? (wyvern ? 0.34 : 0.76) : -0.743,
           z = (back ? 0.458 : 0.493) * bulk
         const w =
           (heavy ? 1.13 : 1) *
           (wyvern ? 0.414 : back ? 0.408 : 0.313) *
           Math.sqrt(bulk)
-        const lead = d.body === 8 ? 0 : (s === 1 ? 1 : -1) * (low ? 0.229 : 0.095) * (back ? -1 : 1)
+        const lead = (s === 1 ? 1 : -1) * (low ? 0.229 : 0.095) * (back ? -1 : 1)
         const A = (dx: number, y: number, dz: number): V => [x + dx, y, s * (z + dz)]
         const hip = A(back ? 0.063 : 0.062, h * 0.966, 0)
         const knee = A(back ? -0.191 : 0.144, h * 0.65, 0.097)
@@ -437,7 +414,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     if (d.pattern === 0) {
       const spot = sin(1.19 * wave + 2.32 * ny) * cos(1.6 * wave + 7.9 * y + 2 * nz)
       base.lerp(
-        cos(wave) > 0.18 ? accent : belly,
+        sea ? light : cos(wave) > 0.18 ? accent : belly,
         clamp((spot - 0.56) * 6) * clamp(1.5 - abs(ny) * 1.2),
       )
     } else if (d.pattern === 1)
@@ -449,7 +426,7 @@ export function anatomy(d: DNA, p: Part, c: Style, preview: boolean) {
     base.lerp(belly, pale * 0.88)
     const rings = clamp((cos(wave * 2.93) - 0.71) * 3.4)
     base.multiplyScalar(1 - rings * pale * 0.32)
-    if (!wyrm) base.lerp(ink, 0.86 * clamp((0.54 - y) * 2.27) * clamp((1.43 - x) * 3.8))
+    if (!wyrm && !sea) base.lerp(ink, 0.86 * clamp((0.54 - y) * 2.27) * clamp((1.43 - x) * 3.8))
     return base.multiplyScalar((0.67 + 0.33 * clamp(y * 2.3)) * (1 - 0.098 * hatching))
   })
   if (pup) {
@@ -475,9 +452,9 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
   const blunt = d.face === 2,
     bill = d.face === 1
   const juvenile = d.body >= 10 ? 1 : 0.71
-  const hasSnout = d.face !== 1 && !deepJaw(d)
+  const hasSnout = d.face !== 1
   const closed = hasSnout
-  const smile = d.body === 11 && d.face === 0
+  const smile = (d.body === 11 || d.body === 7) && d.face === 0
   const lipHeight = (x: number) => {
     const t = clamp((-x - 0.44) / (1.416 * nose - 0.44))
     if (smile)
@@ -503,8 +480,7 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
     )
     f.oval([0, 0, 0], [0.914, 0.834, 0.919], 0.13)
     for (const side of [-1, 1]) f.oval([-0.253, -0.215, side * 0.606], [0.449, 0.345, 0.316], 0.16)
-    if (d.body !== 5)
-      for (const side of [-1, 1]) {
+    for (const side of [-1, 1]) {
         // Cushion the orbital rim with a cheekbone and a continuous brow.
         f.oval([-0.456, 0.036, 0.43 * side], [0.317, 0.368, 0.344], 0.076)
         f.oval([-0.455, 0.293, 0.445 * side], [0.303, 0.172, 0.301], 0.081)
@@ -591,7 +567,7 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
         )
       core.lerp(d.face === 2 ? c.light : c.belly, clamp(0.5 - seam * 15) * clamp(towardNose * 6))
       const width = smile
-        ? 0.012 + 0.039 * MathUtils.smoothstep(-x, 0.945, 1.265)
+        ? 0.012 + (d.body === 7 ? 0.008 : 0.039) * MathUtils.smoothstep(-x, 0.945, 1.265)
         : d.body === 10
           ? 0.02
           : 0.035
@@ -650,7 +626,10 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
     // Seat small milk teeth along the sculpted upper lip, including the
     // round front, by finding points on the skin along radial sightlines.
     const pos = p.batches.get('hide')![0].attributes.position
+    // The leviathan pup shows two small fangs and nothing more.
+    const fangs = d.body === 7
     for (let j = -7; j <= 7; j++) {
+      if (fangs && abs(j) !== 3) continue
       const theta = j * 0.145,
         dx = -cos(theta),
         dz = sin(theta)
@@ -678,9 +657,9 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
         [
           plus(gum, [-0.016 * dx, 0.016, -0.016 * dz]),
           plus(gum, [0, -0.019, 0]),
-          plus(gum, [-0.005 * dx, -0.038 - 0.009 * cos(j * 3), -0.005 * dz]),
+          plus(gum, [-0.005 * dx, fangs ? -0.085 : -0.038 - 0.009 * cos(j * 3), -0.005 * dz]),
         ],
-        [0.014, 0.014, 0.002],
+        fangs ? [0.026, 0.024, 0.003] : [0.014, 0.014, 0.002],
         [c.ink, c.belly.clone().lerp(c.ink, 0.49), c.belly],
         0.79,
         [0, 0, 1],
@@ -690,5 +669,5 @@ export function skull(p: Part, d: DNA, c: Style, nose: number, preview: boolean)
       )
     }
   }
-  if (d.body !== 5) sockets(p.batches.get('hide')![0], d)
+  sockets(p.batches.get('hide')![0], d)
 }

@@ -396,7 +396,7 @@ export function studio(
   function render(dt = 0) {
     if (!current) return
     current.sparkles.visible = !mono
-    for (const spark of current.accents) spark.visible = !mono
+    for (const spark of [...current.accents, ...current.glows]) spark.visible = !mono
     contact.mesh.visible = floor.visible = day && !mono
     particles.visible = base.visible = !mono && !day
     stage.overrideMaterial = mono ? flat : null

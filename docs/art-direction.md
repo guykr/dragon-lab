@@ -44,8 +44,11 @@ These bodies have no reference. Each keeps one strong idea that reads in silhoue
 | Caldera | A walking volcano: basalt columns, open crater, lava in the cracks |
 | Elderwood | Bark hide, moss, mushrooms and a small grove on its back |
 
+The same idea holds at hatching. Leviathan is a sea pup with a soft smile, a small glass lure and lights that ripple down its flanks. Prismantis folds two striking arms under a round face with ordinary lidded eyes. Caldera carries a small basalt crater and Elderwood a single bonsai tree.
+
 ## What to protect
 
+- Let every body wear the inherited face. No lineage gets a jaw or eyes of its own that pushes past the muzzle or hides the expression.
 - Keep hatchlings endearing. Use rounded cheeks, clear catchlights, natural lid closure and a muzzle that flows into the jaw. Preserve established eye size and facial proportions during surface refinements. Avoid exaggerated scowls.
 - Make adults imposing through stance, head-to-body ratio, chest, limb length, jaw shape and wing carriage. A scaled-up hatchling misses the change in anatomy. Check intermediate stages, especially the jaw transition beginning at level 3.
 - Keep inherited Griffin beaks smooth and scale-free on both mandibles through adulthood. The bill has to read at every level, starting at 2. Check the hooked tip and nostrils in profile. Inspect moving lips, eyes and the skull-to-muzzle join under side lighting.
