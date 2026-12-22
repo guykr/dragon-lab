@@ -53,6 +53,17 @@ export class Field {
     for (let i = 1; i < points.length; i++) this.cone(points[i - 1], points[i], s)
     return this
   }
+  // Repeat the masses of one part on the other side of the body.
+  mirror(part: number) {
+    for (let i = 0, n = this.count; i < n; i++) {
+      const row = this.rows.slice(i * STRIDE, (i + 1) * STRIDE)
+      if (row[17] !== part) continue
+      for (const k of [2, 6, 11, 15]) row[k] = -row[k]
+      this.rows.push(...row)
+      this.count++
+    }
+    return this
+  }
   // Mirror across the sagittal plane.
   pair(build: (side: number) => void) {
     build(1)

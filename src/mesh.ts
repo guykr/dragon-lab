@@ -1,6 +1,6 @@
 import { cornea } from './eyes.ts'
 import { membrane, fibers, scaledHide, keratin } from './hide.ts'
-import { plated, sail, water } from './scales.ts'
+import { flame, gauze, gem, plated, plume, sail, water } from './scales.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -45,6 +45,10 @@ export function finishes() {
     claw: plated('claw'),
     sail: sail(),
     water: water(),
+    vane: plume(),
+    gem: gem(),
+    flame: flame(),
+    gauze: gauze(),
     satin: make(0.59),
     gloss: make(0.22),
     gold: make(0.34, 0.34),

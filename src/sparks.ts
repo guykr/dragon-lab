@@ -26,7 +26,7 @@ export function accents(
         (jaw
           ? m.material === mat.light
           : wing
-            ? m.material === mat.web || m.material === mat.sail || m.material === mat.plume || m.material === mat.satin
+            ? [mat.web, mat.sail, mat.plume, mat.satin, mat.vane, mat.gauze].includes(m.material as never)
             : m.material === mat.armor || m.material === mat.crust || m.material === mat.slick),
     )
     if (!surface) return

@@ -1,6 +1,6 @@
 // Compare a level 8 study with its concept turnaround: front, profile, three-quarter
 // and back views, then matching head close-ups. The reference strip sits above each row.
-// Usage: LAB_URL=http://127.0.0.1:5188/ node test/turnaround.js <ember|tide> [out.png] [generation]
+// Usage: LAB_URL=http://127.0.0.1:5188/ node test/turnaround.js <ember|tide|storm> [out.png] [generation]
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -9,7 +9,7 @@ import { dirname } from 'node:path'
 const lab = new URL('/turnaround.html', process.env.LAB_URL || 'http://127.0.0.1:5188/')
 if (!['http:', 'https:'].includes(lab.protocol))
   throw new Error('This capture needs a running Vite server')
-const names = ['ember', 'tide']
+const names = ['ember', 'tide', 'storm']
 const name = process.argv[2] || 'ember'
 const study = names.indexOf(name)
 assert(study >= 0, `choose one of ${names.join(', ')}`)
@@ -53,11 +53,18 @@ try {
           [900, 200, 740, 1035, 205, 290],
           [1375, 200, 740, 1605, 205, 250],
         ],
+        [
+          [-183, 100, 880, 122, 295, 270],
+          [335, 100, 880, 490, 310, 270],
+          [830, 100, 880, 1015, 310, 270],
+          [1313, 100, 880, 1617, 295, 270],
+        ],
       ][study]
-      // Pixel scale, origin and ground line of each sheet, shared with src/ember.ts and src/tide.ts.
+      // Pixel scale, origin and ground line of each sheet, shared with the plans in src/adult/bodies.
       const sheet = [
         { k: 0.01, x0: 760, ground: 805, body: [766, 570, 560], head: [595, 500, 250] },
         { k: 0.0074, x0: 700, ground: 915, body: [780, 570, 740], head: [660, 360, 310] },
+        { k: 0.0074, x0: 740, ground: 922, body: [775, 540, 880], head: [625, 445, 270] },
       ][study]
       const S = 480
       const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })

@@ -175,7 +175,7 @@ test('eyelids sweep across stationary corneas and reset after a glance', () => {
   }
 })
 
-test('adult studies keep level one DNA and support every inherited face at both render resolutions', () => {
+test('studies keep level one DNA and hatch as plain cubs', () => {
   const materials = finishes()
   for (const study of portraitStudies) {
     assert.ok(valid(study))
@@ -188,123 +188,7 @@ test('adult studies keep level one DNA and support every inherited face at both 
     )
     assert.equal(young.accents.length, 0)
     dispose(young.root)
-    for (let face = 0; face < 4; face++)
-      for (const preview of [false, true]) {
-        const { root, head, pose, accents } = dragon(
-          // A crossed tail keeps every study on the modular model.
-          { ...study, tail: 1, face, generation: 7 },
-          materials,
-          preview,
-        )
-        const shell = head.children.find((child) => child.material === materials.faceArmor)
-        assert.ok(shell)
-        const bite = head.getObjectByName('Bite')
-        assert.equal(bite.children[0].material, face === 1 ? materials.bill : materials.faceArmor)
-        assert.equal(
-          accents.some((a) => a.name === 'Element jaw'),
-          study.element === 1 && face !== 1,
-        )
-        assert.ok(accents.some((a) => a.name === 'Element body'))
-        for (const cloud of accents) {
-          assert.ok(cloud.parent)
-          const { position, spark, opening } = cloud.geometry.attributes
-          assert.ok(position.count > 0)
-          for (const attribute of [position, spark, opening]) {
-            assert.equal(attribute.count, position.count)
-            assert.ok(attribute.array.every(Number.isFinite))
-          }
-        }
-        const lens = head.children.find((child) => child.material === materials.cornea)
-        const original = lens.geometry.attributes.position.array.slice()
-        pose(2.21)
-        assert.deepEqual(lens.geometry.attributes.position.array, original)
-        head.traverse((part) => {
-          if (!part.isMesh) return
-          for (const attr of Object.values(part.geometry.attributes))
-            assert.ok(attr.array.every(Number.isFinite))
-        })
-        dispose(root)
-      }
   }
-})
-
-test('adult jaws, nostrils and brows move independently and return to rest', () => {
-  const materials = finishes()
-  const proportions = []
-  for (const face of [0, 1, 2, 3]) {
-    const d = { ...portraitStudies[1], tail: 1, face, generation: 7 }
-    const { root, head, pose } = dragon(d, materials)
-    const groups = ['Bite', 'Nostrils', 'Left brow', 'Right brow'].map((name) =>
-      head.getObjectByName(name),
-    )
-    const weights = () => groups.map((group) => group.children[0].morphTargetInfluences[0])
-    for (const group of groups) {
-      assert.ok(group.children.length)
-      for (const mesh of group.children) {
-        const g = mesh.geometry
-        assert.ok(g.morphTargetsRelative)
-        const delta = g.morphAttributes.position[0]
-        assert.equal(delta.count, g.attributes.position.count)
-        assert.ok(delta.array.every(Number.isFinite))
-        assert.ok(delta.array.some((v) => v !== 0))
-      }
-    }
-    const { normal, position: jaw } = groups[0].children[0].geometry.attributes
-    // The first vertex on each side of the muzzle is on its dorsal ridge.
-    assert.ok(normal.getY(0) > 0)
-    assert.ok(normal.getY(jaw.count / 2) > 0)
-    let length = 0,
-      breadth = 0
-    for (let i = 0; i < jaw.count; i++) {
-      length = Math.max(length, -jaw.getX(i))
-      if (jaw.getX(i) < -1.21) breadth = Math.max(breadth, Math.abs(jaw.getZ(i)))
-    }
-    // All four inherited jaws should taper visibly over the last tenth of
-    // their length, even when the animal has a heavy cheek and broad bite.
-    let tip = 0
-    for (let i = 0; i < jaw.count; i++) {
-      if (-jaw.getX(i) > length * 0.9) tip = Math.max(tip, Math.abs(jaw.getZ(i)))
-    }
-    assert.ok(tip < breadth * 0.68, 'adult muzzle taper for face ' + face)
-    const lens = head.children.find((child) => child.material === materials.cornea)
-    const bounds = new Box3().setFromBufferAttribute(lens.geometry.attributes.position)
-    assert.ok((bounds.max.y - bounds.min.y) / length < 0.15, 'adult eye height for face ' + face)
-    proportions.push({ length: length * head.scale.x, breadth: breadth * head.scale.z })
-    // Preserve the center gap between the wet edges as the outer eye
-    // folds change. Each upper and lower strip has nine vertices.
-    const lid = head.getObjectByName('Eyelids').geometry.attributes.position
-    const strip = 9
-    const center = Math.floor(lid.count / (8 * strip)) * 2 * strip
-    const aperture = lid.getY(center) - lid.getY(center + strip)
-    const expected = [0.148482, 0.11628, 0.15064, 0.143226][face]
-    assert.ok(Math.abs(aperture - expected) < 0.0001, 'adult lid opening for face ' + face)
-    // The cheek contracts away from the midline on both sides. The
-    // forward tip of the beak or nose has no sideways movement.
-    const motion = groups[0].children[0].geometry.morphAttributes.position[0]
-    const sides = new Set()
-    for (let i = 0; i < jaw.count; i++) {
-      if (Math.abs(motion.getZ(i)) > 0.009) sides.add(Math.sign(jaw.getZ(i)))
-      if (-jaw.getX(i) > 0.9 * length) assert.equal(Math.abs(motion.getZ(i)), 0)
-    }
-    assert.equal(sides.size, 2)
-    const neutral = weights()
-    pose(0.78)
-    assert.ok(weights()[1] > weights()[0])
-    pose(1.36)
-    const active = weights()
-    assert.ok(active[0] > neutral[0])
-    assert.notEqual(active[2], active[3])
-    pose(0)
-    assert.deepEqual(weights(), neutral)
-    pose(1.36)
-    assert.deepEqual(weights(), active)
-    dispose(root)
-  }
-  const [classic, bill, broad, eastern] = proportions
-  assert.ok(broad.breadth > classic.breadth * 1.2)
-  assert.ok(bill.length < broad.length)
-  assert.ok(classic.length > broad.length)
-  assert.ok(eastern.length > classic.length)
 })
 
 test('nasal plates face out and stay on their own side of the ridge', () => {

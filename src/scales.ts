@@ -196,3 +196,185 @@ export function water() {
   }
   return mat
 }
+
+// Feathers, leaves and tufts of fur. uv.x runs across the vane from -1 to 1
+// plus four times a seed, uv.y along it plus twice the kind: 0 feather, 1 leaf,
+// 2 fur.
+export function plume() {
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.92 })
+  mat.customProgramCacheKey = () => 'adult-plume'
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying vec2 vane; varying vec3 restP;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vane=uv;restP=position;')
+    shader.fragmentShader =
+      'varying vec2 vane; varying vec3 restP;\n' +
+      noise +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+        vec3 heat=max(vColor.rgb-1.,vec3(0.));
+        diffuseColor.rgb*=min(vColor.rgb,vec3(1.));
+        float seed=floor((vane.x+2.)*.25),x=vane.x-seed*4.;
+        float kind=floor(vane.y*.5+.0001),y=vane.y-kind*2.,ax=abs(x);
+        float slope=0.;
+        if(kind<.5){
+          float barb=(y-ax*.15)*30.;
+          float id=floor(barb*.34+seed*3.7+step(0.,x)*11.);
+          float gap=h31(vec3(id,seed,7.));
+          // Barbs part near the rim, as on a worn feather.
+          float along=fract(barb*.34+seed*3.7+step(0.,x)*11.);
+          if(gap>.74&&ax>.5+.4*fract(gap*17.)&&abs(along-.5)<.5*(ax-.4))discard;
+          float near=1.-smoothstep(.07,.26,fwidth(barb));
+          float line=sin(barb*12.566);
+          diffuseColor.rgb*=1.+.2*line*near+(h31(vec3(id,seed,2.))-.5)*.2;
+          slope=cos(barb*12.566)*.32*near;
+          float shaft=1.-smoothstep(.025,.075,ax);
+          diffuseColor.rgb=mix(diffuseColor.rgb,sqrt(diffuseColor.rgb)*.72,shaft*.6*(1.-y));
+          diffuseColor.rgb*=1.-.26*(1.-smoothstep(.06,.24,ax))*(1.-shaft);
+        }else if(kind<1.5){
+          float rib=(y-ax*.3)*8.;
+          float vein=1.-smoothstep(.0,.13,abs(fract(rib)-.5)*(1.+ax));
+          float mid=1.-smoothstep(.02,.08,ax);
+          float net=1.-smoothstep(.0,.07,abs(n3(vec3(x*6.,y*16.,seed))-.5));
+          diffuseColor.rgb*=.94-.12*vein*(1.-ax)+.1*n3(restP*40.)-.08*net;
+          diffuseColor.rgb=mix(diffuseColor.rgb,sqrt(diffuseColor.rgb)*.7,mid*.55+.16*vein*(1.-ax));
+          slope=(fract(rib)-.5)*.5;
+        }else{
+          float strand=n3(vec3(x*9.+seed*5.,y*2.4,seed));
+          diffuseColor.rgb*=.66+.68*strand;
+          slope=(strand-.5)*1.1;
+          if(y>.55&&n3(vec3(x*7.+seed,seed,3.))>1.45-y)discard;
+        }
+      `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+        #include <normal_fragment_maps>
+        vec3 across=normalize(cross(normal,normalize(dFdx(-vViewPosition)*dFdy(vane.x)-dFdy(-vViewPosition)*dFdx(vane.x)+1.e-7)));
+        normal=normalize(normal+across*slope*.5);
+        vec3 eyeward=normalize(vViewPosition);
+        normal=normalize(normal+eyeward*max(0.,.12-dot(normal,eyeward)));
+        vec3 through=vec3(0.);
+        #if NUM_DIR_LIGHTS > 0
+        for(int i=0;i<NUM_DIR_LIGHTS;i++)
+          through+=directionalLights[i].color*max(0.,-dot(normal,directionalLights[i].direction));
+        #endif
+        float rim=pow(1.-clamp(dot(normal,eyeward),0.,1.),3.);
+        totalEmissiveRadiance+=heat+diffuseColor.rgb*through*(kind<1.5&&kind>.5?.3:.13)+sqrt(diffuseColor.rgb)*rim*.05;
+      `,
+        )
+  }
+  return mat
+}
+
+// Cut crystal: hard facets over a lit core.
+export function gem() {
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.16, metalness: 0.05 })
+  mat.customProgramCacheKey = () => 'gem'
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying vec3 restP;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n restP=position;')
+    shader.fragmentShader =
+      'varying vec3 restP;\n' +
+      noise +
+      shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        `
+        #include <normal_fragment_maps>
+        float facing=clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+        float vein=1.-smoothstep(.0,.05,abs(n3(restP*vec3(8.,3.,8.))-.5));
+        float cloud=n3(restP*6.);
+        diffuseColor.rgb*=.5+.5*facing+.3*cloud;
+        totalEmissiveRadiance+=diffuseColor.rgb*(.12+.5*pow(1.-facing,1.5)+.22*vein+.2*cloud);
+      `,
+      )
+  }
+  return mat
+}
+
+// Tongues of fire. uv.y climbs from the root to the tip and the clock moves
+// them. At time zero the shape is always the same.
+export function flame() {
+  const clock = { value: 0 }
+  const mat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false })
+  mat.userData.clock = clock
+  mat.customProgramCacheKey = () => 'flame'
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.clock = clock
+    shader.vertexShader =
+      'uniform float clock; varying vec2 climb; varying vec3 restP,eyeN,eyeP;\n' +
+      shader.vertexShader
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+        climb=uv;restP=position;
+        float lick=uv.y*uv.y*.16;
+        transformed.x+=lick*(sin(clock*5.1+position.y*5.+position.z*7.)-sin(position.y*5.+position.z*7.));
+        transformed.z+=lick*(sin(clock*4.3+position.y*6.+position.x*6.)-sin(position.y*6.+position.x*6.));`,
+        )
+        .replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\n eyeN=normalMatrix*normal;eyeP=mvPosition.xyz;',
+        )
+    shader.fragmentShader =
+      'uniform float clock; varying vec2 climb; varying vec3 restP,eyeN,eyeP;\n' +
+      noise +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+        float facing=abs(dot(normalize(eyeN),normalize(eyeP)));
+        float wisp=n3(restP*vec3(7.,3.4,7.)-vec3(0.,clock*2.2,0.));
+        float body=smoothstep(.08,.7,facing+.3*(wisp-.5));
+        vec3 core=mix(sqrt(vColor.rgb),vColor.rgb,smoothstep(0.,.5,climb.y));
+        diffuseColor.rgb=mix(vColor.rgb*vec3(1.,.55,.45),core,body*(1.-.5*climb.y));
+        diffuseColor.a=clamp(body*(1.3-.55*climb.y)*(.75+.6*wisp),0.,.97);
+      `,
+      )
+  }
+  return mat
+}
+
+// Insect wings: a clear film over dark veins, turning color with the view.
+export function gauze() {
+  const mat = new T.MeshStandardMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    roughness: 0.22,
+  })
+  mat.customProgramCacheKey = () => 'gauze'
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying vec2 film; varying vec3 restP;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n film=uv;restP=position;')
+    shader.fragmentShader =
+      'varying vec2 film; varying vec3 restP;\n' +
+      noise +
+      shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        `
+        #include <normal_fragment_maps>
+        float facing=abs(dot(normal,normalize(vViewPosition)));
+        // Long veins fan out from the root, joined by irregular cross veins.
+        float wander=.5*n3(vec3(film.x*5.,film.y*9.,3.));
+        float lane=film.x*6.+.5*sin(film.y*4.)+wander*1.3;
+        float longv=1.-smoothstep(.02,.02+.05*(1.4-film.y),abs(fract(lane)-.5)*.9);
+        float rung=film.y*(9.+9.*h31(vec3(floor(lane+.5),1.,2.)))+h31(vec3(floor(lane+.5),4.,2.))*3.+wander*2.2;
+        float crossv=1.-smoothstep(.0,.07,abs(fract(rung)-.5));
+        float rim=1.-smoothstep(.0,.035,min(min(film.x,1.-film.x)*1.4,1.-film.y));
+        float vein=clamp(longv+.45*crossv+rim*1.3,0.,1.);
+        vec3 tint=.5+.5*cos(6.283*(facing*1.1+film.y*.7+vec3(.0,.33,.62)));
+        vec3 base=diffuseColor.rgb;
+        diffuseColor.rgb=mix(base*.75+tint*.3,base*.2,vein);
+        diffuseColor.a=mix(.34+.3*(1.-facing),.95,vein);
+        totalEmissiveRadiance+=(base*.12+tint*.1)*(1.-vein);
+      `,
+      )
+  }
+  return mat
+}

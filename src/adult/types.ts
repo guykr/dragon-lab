@@ -1,0 +1,144 @@
+import type { DNA } from '../dna.ts'
+import type { Field, Joint, Sample } from '../field.ts'
+import type { V } from '../mesh.ts'
+import type { Hide, Rgb, spiker } from '../plating.ts'
+
+export const PART = { body: 0, head: 1, neck: 2, limb: 3, tail: 4, paw: 5, wing: 6 }
+
+export interface Palette {
+  skin: Rgb // main plates
+  deep: Rgb // back and grooves
+  warm: Rgb // cheeks, thighs and thin skin
+  belly: Rgb
+  shade: Rgb // shaded belly
+  horn: Rgb
+  tip: Rgb
+  claw: Rgb
+  web: Rgb
+  bone: Rgb // wing fingers
+  glow: Rgb
+}
+export type Tones = Record<keyof Palette, string> & { eye: string }
+
+// Bodies and heads are drawn separately, each in pixels of its own sheet with
+// x to the right and y down. `at` and `j` place body landmarks, `h` and `hj`
+// place head landmarks relative to the nape, wherever this body carries it.
+export interface Kit {
+  d: DNA
+  age: number
+  youth: number
+  preview: boolean
+  rng: () => number
+  palette: Palette
+  trim: Palette // wings and tail tip, which may carry a second element
+  eye: Rgb
+  spikes: number // spikes and spines grow in with age
+  crown: number // inherited horn size, one at the lineage's usual size
+  plan: Plan
+  k: number
+  at: (x: number, y: number, z?: number) => V
+  j: (x: number, y: number, z: number, r: number) => Joint
+  h: (x: number, y: number, z?: number) => V
+  hj: (x: number, y: number, z: number, r: number) => Joint
+  hk: number // model units per head pixel
+  unhead: (p: V) => V // back to head pixels
+  near: (dx: number, dy: number, dz?: number) => V // beside the nape, in head-sized body pixels
+  bone: (t: number) => Rgb
+  spike: ReturnType<typeof spiker>
+}
+export type Paint = { top: Rgb; groove: Rgb; edge?: Rgb }
+export interface Coating {
+  size: (p: V, n: V, s: Sample, q: V) => number
+  paint: (p: V, n: V, s: Sample, q: V, open: number) => Paint
+  base?: (p: V, n: V, s: Sample, q: V) => Rgb | undefined
+}
+export type Skin = 'crust' | 'slick'
+
+// How one lineage stands. Everything a crossbreed can swap lives elsewhere.
+export interface Plan {
+  k: number
+  x0: number
+  ground: number
+  nape: [number, number]
+  chest: [number, number]
+  girth: number // neck radius at the nape, which sets the size of the head
+  head?: number
+  scale?: number
+  grain?: number // size of the trunk's mesh cells
+  hue?: number // hue its native tones were tuned at
+  span: number // wingspan and horns the sheet was drawn with
+  horns: number
+  skin?: Skin
+  soft?: boolean // feathers or fur instead of small spikes
+  fins?: boolean // webbed frill
+  tones?: Partial<Record<number, Partial<Tones>>>
+  wing: { at: V; size: number; yaw?: number; pitch?: number; roll?: number }
+  build: (kit: Kit) => Body
+}
+export interface Body {
+  field: (f: Field) => void
+  coat: Omit<Coating, 'base'> & { base?: Coating['base'] }
+  plate: {
+    thick: number
+    stretch: (s: Sample) => number
+    keel: number
+    lift: number
+    shape?: (p: V, s: Sample) => 'plate' | 'feather' | 'fur'
+    length?: number
+  }
+  // Underside from the throat to the tail, as centers inside the body.
+  belly?: { path: V[]; down: V[]; wide: number[]; bands: number; chevron: number; lift: number }
+  spine?: {
+    path: V[]
+    count: number
+    size: (t: number) => { width: number; length: number; height: number }
+    // Backswept blades standing on the shields.
+    blade: (t: number) => { length: number; height: number; width: number }
+    // Rows of smaller pointed shields on either side.
+    flanks: { angle: number; from: number; to: number; count: number; size: number; rise?: number }[]
+  }
+  tail: V[] // from the root to the tip
+  tip: number // radius of the tail where its ornament grows
+  bareTail?: number[] // tail genes this body already expresses on its own
+  ornaments: (out: Hide, f: Field) => void
+  still: { yaw: number; pitch: number; roll: number }
+}
+
+export interface HeadPlan {
+  k: number
+  nape: [number, number]
+  girth: number
+  box: [number, number, number, number, number] // left, right, top, bottom, half depth
+  portrait: [number, number, number]
+  build: (kit: Kit) => Head
+}
+export interface Head {
+  skull: (f: Field) => void
+  jaw: (f: Field) => void
+  hinge: [number, number]
+  bite: number
+  shut: number // how far cubs close a jaw sculpted open
+  eye: { at: V; r: number; tilt: number; open: [number, number]; glow: number; age?: number }
+  paint: Coating['paint']
+  base: NonNullable<Coating['base']>
+  jawCoat: Coating
+  ornaments: (out: Hide, f: Field) => void
+  jawOrnaments: (out: Hide, jaw: Field) => void
+  // Where crowns grow, in head pixels. `u` is one percent of the head's length.
+  seat: { horn: V; ear: V; brow: V; back: V; u: number }
+  scimitar: (out: Hide, f: Field) => void
+}
+export interface WingShape {
+  plate?: Body['plate']
+  socket: V
+  k: number
+  grain?: number
+  arm?: (f: Field, w: (x: number, y: number, z: number) => V, k: number) => void
+  fingers?: V[][]
+  inner?: V[]
+  claws?: number
+  thickness?: number
+  knuckles?: number[]
+  web?: (u: number, v: number, panel: number) => Rgb
+  ornaments?: (out: Hide, w: (x: number, y: number, z: number) => V, arm?: Field) => void
+}

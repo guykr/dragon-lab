@@ -15,6 +15,7 @@ These are the original user-provided images, in left-to-right order within each 
 | [Adult concept](references/adults.png) | Mature skulls, weight, wing span, elemental lighting and distinct adult silhouettes |
 | [Adult Ember turnaround](references/adult-ember-turnaround.png) | Level 8 Wolfkin: wedge muzzle, V brow, glowing gullet, cracked shoulder plates, spine blades |
 | [Adult Tide turnaround](references/adult-tide-turnaround.png) | Level 8 Skipper: upright stance, closed smirk, cheek frill, belly bands, water at the tail |
+| [Adult Storm turnaround](references/adult-storm-turnaround.png) | Level 8 Gryphon: seated guard, hooked bill, bronze crescents over a feather crest, layered wings, wrapped tail plume |
 
 ## Three visual anchors
 
@@ -25,6 +26,23 @@ These are the original user-provided images, in left-to-right order within each 
 | Aurelia · Gryphon | Golden feathered quadruped, amber eyes, small crown, smooth hooked bill, layered wings and a full breast | `#storm-face` · proud feathered guardian with violet plumage, tall wings, curved horns and a precise beak silhouette |
 
 The studies use `portraitStudies` in `src/dna.ts`. Ember and Storm alter the starter seed, element and some styling. For a true same-individual comparison, use the level slider on one design. Growing the original Aurelia keeps her golden Ember palette. The prior two-dragon portraits paired adult Aurelia with Skipper using custom framing and lighting. The Studio viewer shows one dragon at a time.
+
+## Adults without a sheet
+
+These bodies have no reference. Each keeps one strong idea that reads in silhouette.
+
+| Body | Idea |
+| --- | --- |
+| Drake | The balanced archetype: long neck, plated flanks, blades down the spine |
+| Wyvern | Two legs, heavy thighs, wings carrying the front |
+| Wyrm | A raised cobra column on one resting coil |
+| Ironback | Low tortoise dome with shoulder spikes and a tail mace |
+| Starcoil | A river dragon afloat in one loop, mane to the tail, stars in orbit |
+| Prismantis | Mantis stance, folded striking arms, iridescent shell rings |
+| Sunmane | Lion in short fur with a mane like a corona |
+| Leviathan | Long-necked swimmer on four flippers, tall sail, rows of lights |
+| Caldera | A walking volcano: basalt columns, open crater, lava in the cracks |
+| Elderwood | Bark hide, moss, mushrooms and a small grove on its back |
 
 ## What to protect
 

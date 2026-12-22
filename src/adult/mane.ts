@@ -1,0 +1,50 @@
+import type { Field } from '../field.ts'
+import type { V } from '../mesh.ts'
+import { add, cross, dim, mixC, ridge, step, unit, vane, type Hide, type Rgb } from '../plating.ts'
+import type { Kit } from './types.ts'
+
+export interface Growth {
+  path: V[] // a line inside the body
+  from?: number
+  to?: number
+  count: number
+  spread: number // angle either side of the ridge
+  length: (t: number) => number
+  width?: number // over the length
+  lift?: number // 0 lies flat, 1 stands up
+  curl?: V
+  kind?: 'feather' | 'fur' | 'leaf'
+  up?: V // which side of the path it starts on
+  color?: (t: number, x: number, tone: number) => Rgb
+  even?: boolean // regular rows for a crest
+}
+
+// Feathers or locks of hair growing out of the skin along a ridge.
+export function mane(out: Hide, f: Field, kit: Kit, g: Growth) {
+  const { rng, palette: P, preview } = kit
+  const frame = ridge(g.path, g.up)
+  const { from = 0, to = 1, lift = 0.35, width = 0.16, kind = 'feather', curl = [0, -0.1, 0] } = g
+  const count = Math.round(g.count * (preview ? 0.55 : 1))
+  const ink = g.color ?? ((t: number, x: number, tone: number) =>
+    dim(mixC(mixC(P.deep, P.skin, 0.35 + 0.4 * tone), mixC(P.warm, P.tip, 0.25 + 0.45 * tone), step(t, 0.1, 1)), 0.94 + 0.12 * x))
+  for (let i = 0; i < count; i++) {
+    const t = from + (to - from) * ((i + (g.even ? 0.5 : rng())) / count)
+    const a = g.even ? (i % 3 === 0 ? 0 : (i % 3 === 1 ? 1 : -1) * g.spread) : (rng() * 2 - 1) * g.spread
+    const { o, flow, ray } = frame(t)
+    const p = f.cast(o, ray(a)),
+      n = f.normal(...p)
+    const tone = rng()
+    const L = g.length(t) * (0.85 + 0.3 * rng()) * (0.45 + 0.55 * kit.age) * (preview && kind === 'fur' ? 1.1 : 1)
+    const dir = unit(add(add(flow, n, lift), cross(n, flow), (rng() - 0.5) * 0.3))
+    vane(out, add(p, n, -0.03), dir, add(cross(n, dir), n, (rng() - 0.5) * (g.even ? 0.6 : 1.7)), L, L * width * (preview ? 1.4 : 1), (q, x) => ink(q, x, tone), {
+      kind: kind === 'feather' ? 0 : kind === 'leaf' ? 1 : 2,
+      seed: Math.floor(rng() * 16),
+      rows: preview ? 5 : kind === 'fur' ? 7 : 8,
+      point: kind === 'fur' ? 0.85 : 0.6,
+      camber: 0.28,
+      curl,
+      wave: kind === 'fur' ? 0.3 : 0,
+      anchor: p,
+    })
+  }
+}

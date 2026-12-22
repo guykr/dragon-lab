@@ -3,7 +3,7 @@ import type { Field, Sample } from './field.ts'
 import type { Materials, V } from './mesh.ts'
 
 export type Rgb = [number, number, number]
-export type Finish = 'crust' | 'slick' | 'claw' | 'sail' | 'water' | 'light'
+export type Finish = 'crust' | 'slick' | 'claw' | 'sail' | 'water' | 'light' | 'vane' | 'gem' | 'flame' | 'gauze'
 type Binding = (p: V, part?: number) => number[] // four bones, then four weights
 
 export const add = (a: V, b: V, s = 1): V => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s]
@@ -37,6 +37,36 @@ export const curve = (points: V[]) =>
     'centripetal',
   )
 
+// Frames carried along a line, so a ridge stays on the same side of the body
+// through any bend. Level stretches slowly turn the ridge skyward.
+export function ridge(path: V[], start: V = [1, 0.6, 0]) {
+  const line = curve(path),
+    N = 80
+  const ups: V[] = []
+  let up = start
+  for (let i = 0; i <= N; i++) {
+    const flow = line.getTangentAt(i / N).toArray() as V
+    const level = 1 - Math.abs(flow[1])
+    const next = add(up, [0, 1, 0], (i ? 0.12 : 0.8) * level)
+    up = unit(add(next, flow, -dot(next, flow)))
+    ups.push(up)
+  }
+  return (t: number) => {
+    const at = clamp(t)
+    const flow = line.getTangentAt(at).toArray() as V
+    const near = ups[Math.round(at * N)]
+    const up = unit(add(near, flow, -dot(near, flow)))
+    const side = cross(flow, up)
+    return {
+      o: line.getPointAt(at).toArray() as V,
+      flow,
+      up,
+      side,
+      ray: (angle: number) => add(mixV([0, 0, 0], up, Math.cos(angle)), side, Math.sin(angle)),
+    }
+  }
+}
+
 // Collects geometry by finish and binds it to the skeleton as it arrives.
 export class Hide {
   batches = new Map<
@@ -44,6 +74,8 @@ export class Hide {
     { pos: number[]; nor: number[]; col: number[]; uv: number[]; idx: number[]; bone: number[]; weight: number[] }
   >()
   bind: Binding
+  // Anything drooping below the ground lies flat on it instead.
+  floor = -Infinity
   constructor(bind: Binding = () => [0, 0, 0, 0, 1, 0, 0, 0]) {
     this.bind = bind
   }
@@ -63,7 +95,8 @@ export class Hide {
     // Rigid ornaments follow the skin at their root.
     const fixed = extra.anchor && this.bind(extra.anchor)
     for (let i = 0; i < n; i++) {
-      b.pos.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])
+      const y = pos[i * 3 + 1]
+      b.pos.push(pos[i * 3], y < this.floor ? this.floor + (y - this.floor) * 0.08 : y, pos[i * 3 + 2])
       b.nor.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2])
       b.col.push(...col(i))
       b.uv.push(extra.uv?.[i * 2] ?? 0, extra.uv?.[i * 2 + 1] ?? 0)
@@ -94,8 +127,9 @@ export class Hide {
         skinned.frustumCulled = false
         mesh = skinned
       } else mesh = new T.Mesh(g, materials[finish])
-      mesh.castShadow = finish !== 'light' && finish !== 'water'
-      mesh.receiveShadow = finish !== 'light'
+      const airy = finish === 'light' || finish === 'water' || finish === 'flame'
+      mesh.castShadow = !airy && finish !== 'gauze'
+      mesh.receiveShadow = !airy
       group.add(mesh)
     }
     return group
@@ -131,7 +165,9 @@ export interface Coat {
   stretch: (s: Sample, q: V) => number // length along the growth direction over width
   keel: number
   lift: number // how far the free edge rises over the next row
-  rows?: boolean
+  // Feathers and fur overlap instead of tiling, `length` times their width.
+  shape?: (p: V, s: Sample) => 'plate' | 'feather' | 'fur'
+  length?: number
 }
 
 // Pack scales over the skin, relax them, then cut each one to its Voronoi cell.
@@ -267,6 +303,31 @@ export function plates(out: Hide, finish: Finish, field: Field, skin: number[], 
     const shade = field.open(c.p, c.n)
     const paint = coat.paint(c.p, c.n, c.s, shade)
     const vary = 0.84 + rng() * 0.32
+    const shape = coat.shape?.(c.p, c.s) ?? 'plate'
+    if (shape !== 'plate') {
+      const fur = shape === 'fur'
+      const long = c.r * (coat.length ?? 2.6) * (fur ? 1.7 : 1) * (0.85 + 0.3 * rng())
+      const sway = (rng() - 0.5) * (fur ? 0.5 : 0.22)
+      const f = unit(add(c.f, c.b, sway))
+      const root = add(c.p, f, -long * 0.3)
+      vane(out, root, add(f, c.n, fur ? 0.3 : 0.16), cross(c.n, f), long, c.r * (fur ? 0.5 : 0.82), (t, x) => {
+        const tip = paint.edge ? mixC(paint.top, paint.edge, t * t) : paint.top
+        return dim(mixC(paint.groove, tip, step(t, 0.08, 0.5)), shade * vary * (0.94 + 0.12 * x))
+      }, {
+        kind: fur ? 2 : 0,
+        seed: Math.floor(rng() * 16),
+        rows: fur ? 4 : 5,
+        curl: add([0, 0, 0], c.n, fur ? -0.12 : -0.13),
+        camber: 0.24,
+        point: fur ? 0.8 : 0.45,
+        anchor: c.p,
+        hug: (p) => {
+          const d = field.at(...p)
+          return d < 0.012 ? add(p, c.n, 0.012 - d) : p
+        },
+      })
+      continue
+    }
     const reach = Math.max(...poly.map((q) => Math.abs(q[0]))) || 1
     const pos: number[] = [],
       col: Rgb[] = [],
@@ -305,6 +366,119 @@ export function plates(out: Hide, finish: Finish, field: Field, skin: number[], 
     out.put(finish, pos, idx, (k) => col[k], { anchor: c.p })
   }
   return seeds.length
+}
+
+// One feather, leaf or lock of hair: a cambered strip, broad below the middle
+// and drawn to a point. `side` lies in its plane and `curl` bends it as it grows.
+export function vane(
+  out: Hide,
+  root: V,
+  dir: V,
+  side: V,
+  length: number,
+  width: number,
+  color: (t: number, x: number) => Rgb,
+  opts: {
+    kind?: number // 0 feather, 1 leaf, 2 fur
+    seed?: number
+    rows?: number
+    curl?: V // displacement at the tip over the length
+    camber?: number
+    point?: number // 0 blunt, 1 lance
+    lean?: number // wider trailing half
+    wave?: number
+    anchor?: V
+    hug?: (p: V) => V
+  } = {},
+) {
+  const { kind = 0, seed = 0, rows = 7, curl = [0, 0, 0], camber = 0.18, point = 0.4, lean = 0, wave = 0 } = opts
+  const d = unit(dir)
+  const a = unit(add(side, d, -dot(side, d))),
+    n = cross(d, a)
+  const pos: number[] = [],
+    uv: number[] = [],
+    idx: number[] = [],
+    col: Rgb[] = []
+  const xs = [-1, 0, 1]
+  for (let i = 0; i <= rows; i++) {
+    const t = i / rows
+    const taper = Math.min(1, t * (kind === 2 ? 9 : 3.4) + 0.12) * (1 - t ** (3.4 - 2.2 * point)) ** (0.55 + 0.35 * point)
+    const o = add(add(root, d, length * t), curl, length * t * t)
+    const flutter = wave * Math.sin(t * 9 + seed) * width * t
+    for (const x of xs) {
+      const w = width * Math.max(taper, 0.015) * (1 + lean * x)
+      const p = add(add(o, a, x * w), n, flutter - camber * w * x * x)
+      pos.push(...(opts.hug ? opts.hug(p) : p))
+      uv.push(x + 4 * seed, t * 0.998 + 2 * kind)
+      col.push(color(t, x))
+    }
+    if (i)
+      for (let j = 0; j < 2; j++) {
+        const q = i * 3 + j
+        idx.push(q - 3, q - 2, q, q - 2, q + 1, q)
+      }
+  }
+  out.put('vane', pos, idx, (k) => col[k], { uv, anchor: opts.anchor ?? root })
+}
+
+// A cut crystal: a six-sided shaft with a chisel point.
+export function crystal(out: Hide, root: V, dir: V, length: number, r: number, color: (t: number) => Rgb, anchor?: V) {
+  const d = unit(dir)
+  const a = unit(Math.abs(d[1]) > 0.9 ? cross(d, [1, 0, 0]) : cross(d, [0, 1, 0])),
+    b = cross(d, a)
+  const pos: number[] = [],
+    idx: number[] = [],
+    col: Rgb[] = []
+  const rings: [number, number][] = [
+    [-0.12, 0.72],
+    [0.3, 1],
+    [0.68, 0.86],
+  ]
+  rings.forEach(([t, w], i) => {
+    for (let j = 0; j < 6; j++) {
+      const phi = (j / 6) * Math.PI * 2 + 0.3
+      const R = r * w * (j % 2 ? 1 : 0.86)
+      pos.push(...add(add(add(root, d, length * t), a, Math.cos(phi) * R), b, Math.sin(phi) * R))
+      col.push(color(t))
+      const q = i * 6 + j,
+        m = i * 6 + ((j + 1) % 6)
+      if (i) idx.push(q - 6, m - 6, q, m - 6, m, q)
+    }
+  })
+  pos.push(...add(add(root, d, length), a, r * 0.18))
+  col.push(color(1))
+  for (let j = 0; j < 6; j++) idx.push(12 + j, 12 + ((j + 1) % 6), 18)
+  out.put('gem', pos, idx, (i) => col[i], { anchor: anchor ?? root })
+}
+
+// A tongue of fire, climbing and thinning along a path.
+export function tongue(out: Hide, path: V[], r: number, color: (t: number) => Rgb, anchor?: V) {
+  const line = curve(path)
+  const pos: number[] = [],
+    uv: number[] = [],
+    idx: number[] = [],
+    col: Rgb[] = []
+  const steps = 9,
+    sides = 7
+  let a: V = [0, 0, 1]
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const o = line.getPoint(t).toArray() as V,
+      dir = line.getTangent(t).toArray() as V
+    const w = r * Math.sin(Math.PI * Math.min(1, 0.16 + 0.84 * t) ** 0.72) + 0.001
+    const b = unit(cross(dir, a))
+    a = cross(b, dir)
+    for (let j = 0; j < sides; j++) {
+      const phi = (j / sides) * Math.PI * 2
+      pos.push(...add(add(o, a, Math.cos(phi) * w * 0.7), b, Math.sin(phi) * w))
+      uv.push(j / sides, t)
+      col.push(color(t))
+      const q = i * sides + j,
+        m = i * sides + ((j + 1) % sides)
+      if (i) idx.push(q - sides, m - sides, q, m - sides, m, q)
+    }
+  }
+  out.put('flame', pos, idx, (i) => col[i], { uv, anchor: anchor ?? path[0] })
 }
 
 // A curved horn, thorn, tooth or claw. Rings bulge like grown keratin.

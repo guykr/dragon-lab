@@ -1,0 +1,122 @@
+import * as T from 'three'
+import { random } from '../dna.ts'
+import type { expression } from '../eyes.ts'
+import type { Materials, V } from '../mesh.ts'
+import { add, cross, dim, unit } from '../plating.ts'
+import type { Head, Kit, Skin } from './types.ts'
+
+export const eyeSpace = new T.Vector3(-0.63, 0.07, 0.67)
+
+// Glossy eyes under lids that can blink and narrow. The lens shares its shader
+// and gaze channel with the modular dragons.
+export function gazers(
+  head: T.Group,
+  eye: Head['eye'],
+  kit: Kit,
+  materials: Materials,
+  finish: Skin,
+  seat: T.Vector3,
+  hs: number,
+) {
+  const center = kit.h(...eye.at)
+  const R = (eye.r * kit.hk * (1 + 0.2 * kit.youth)) / hs
+  const O: V = [(center[0] - seat.x) / hs, (center[1] - seat.y) / hs, center[2] / hs]
+  const pigment = new T.Color(...kit.eye).multiplyScalar(eye.glow)
+  const cols = 14,
+    rows = 12
+  const pos: number[] = [],
+    uv: number[] = [],
+    look: number[] = [],
+    col: number[] = [],
+    idx: number[] = []
+  const N: V = unit([-0.729, 0.03, 0.684]),
+    H: V = unit([0.684, 0, 0.729]),
+    U = cross(H, N).map((x) => -x) as V
+  const up: V = U[1] < 0 ? (U.map((x) => -x) as V) : U
+  const surface = (s: number, a: number, b: number, r: number): V => {
+    const ca = Math.cos(a)
+    const q = add(add(add([0, 0, 0], H, Math.sin(a) * r), N, ca * Math.cos(b) * r), up, ca * Math.sin(b) * r)
+    return [O[0] + q[0], O[1] + q[1], s * (O[2] + q[2])]
+  }
+  for (const s of [-1, 1])
+    for (let i = 0; i <= cols; i++)
+      for (let j = 0; j <= rows; j++) {
+        const a = ((i / cols) * 2 - 1) * 1.35,
+          b = ((j / rows) * 2 - 1) * 1.35
+        const at = pos.length / 3
+        pos.push(...surface(s, a, b, R))
+        uv.push(Math.sin(a) * 1.02, Math.cos(a) * Math.sin(b) * 1.02)
+        look.push(0, 0, eye.age ?? 1)
+        col.push(pigment.r, pigment.g, pigment.b)
+        if (i && j) idx.push(at - rows - 2, at - rows - 1, at, at - rows - 2, at, at - 1)
+      }
+  const lens = new T.BufferGeometry()
+  const aim = new T.Float32BufferAttribute(look, 3)
+  lens.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  lens.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  lens.setAttribute('color', new T.Float32BufferAttribute(col, 3))
+  lens.setAttribute('look', aim)
+  lens.setIndex(idx)
+  head.add(new T.Mesh(lens, materials.cornea))
+
+  const C = 16,
+    B = 6
+  const lids = new T.BufferGeometry()
+  const lp = new T.Float32BufferAttribute(new Float32Array(4 * (C + 1) * (B + 1) * 3), 3)
+  const lc: number[] = [],
+    li: number[] = []
+  for (let q = 0; q < 4; q++)
+    for (let i = 0; i <= C; i++)
+      for (let j = 0; j <= B; j++) {
+        const tone = dim(kit.palette.warm, [0.12, 0.3, 0.55, 0.66, 0.7, 0.7, 0.7][j])
+        lc.push(...tone)
+        const at = q * (C + 1) * (B + 1) + i * (B + 1) + j
+        if (i && j) {
+          const flip = q === 0 || q === 3
+          const quad = [at - B - 2, at - B - 1, at, at - B - 2, at, at - 1]
+          li.push(...(flip ? quad : [quad[0], quad[2], quad[1], quad[3], quad[5], quad[4]]))
+        }
+      }
+  lids.setAttribute('position', lp)
+  lids.setAttribute('color', new T.Float32BufferAttribute(lc, 3))
+  lids.setIndex(li)
+  const lid = new T.Mesh(lids, materials[finish])
+  lid.name = 'Eyelids'
+  lid.castShadow = lid.receiveShadow = true
+  head.add(lid)
+  // Each individual carries one brow a little higher, even at rest.
+  const key = Math.imul(kit.d.seed + 9739, 2654435761)
+  const rng = random(key ^ (key >>> 16))
+  const poise = (rng() < 0.5 ? -1 : 1) * (0.08 + 0.12 * rng()) * kit.age
+  let last = ''
+  return (mood: ReturnType<ReturnType<typeof expression>>) => {
+    const { x, y, closed, squint, raise } = mood
+    const asym = mood.asym + poise * (1 - 0.38 * closed)
+    const half = aim.count / 2
+    for (let i = 0; i < aim.count; i++) aim.setXY(i, -0.06 + (i < half ? -x : x), y - 0.02)
+    aim.needsUpdate = true
+    const key = [closed, squint, raise, asym].join()
+    if (key === last) return
+    last = key
+    for (let q = 0; q < 4; q++) {
+      const s = q < 2 ? -1 : 1,
+        upper = q % 2 === 0
+      const mood = upper ? raise * 0.5 + s * asym * 0.4 - squint * 0.8 : -squint * 0.5
+      const rest = (upper ? eye.open[0] : eye.open[1]) * (1 + mood)
+      const edge = upper ? rest + (-0.12 - rest) * closed : -rest + (rest - 0.14) * closed
+      for (let i = 0; i <= C; i++)
+        for (let j = 0; j <= B; j++) {
+          const a = ((i / C) * 2 - 1) * 1.45
+          const slant = eye.tilt * Math.sin(a) * (upper ? 1 : 0.35)
+          const start = edge + slant * (upper ? 1 - closed * 0.6 : 1)
+          const end = upper ? 1.75 : -1.75
+          const f = (j / B) ** 1.5
+          const b = start + (end - start) * f
+          const r = R * (1.045 + 0.07 * Math.sin(Math.min(1, j / 2) * 1.57))
+          lp.setXYZ(q * (C + 1) * (B + 1) + i * (B + 1) + j, ...surface(s, a, b, r))
+        }
+    }
+    lp.needsUpdate = true
+    lids.computeVertexNormals()
+  }
+}
