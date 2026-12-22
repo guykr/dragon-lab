@@ -6,6 +6,7 @@ import { finishes, dispose } from '../src/mesh.ts'
 import { heads, plans } from '../src/adult/index.ts'
 import { lynx } from '../src/adult/heads/lynx.ts'
 import { wolf } from '../src/adult/heads/wolf.ts'
+import { foxwolf, gryphwolf, guardian } from '../src/adult/heads/wolves.ts'
 import { expression } from '../src/eyes.ts'
 import { bodies, grown, meshes, sound } from './adults.js'
 
@@ -93,6 +94,14 @@ test('the Lynx face is a wolf on Wolfkin and a dragon on every other body', () =
     sound(root, 160000)
     dispose(root)
   }
+})
+
+test('Wolfkin wears every other face as a wolf too, and no other body does', () => {
+  const own = { 0: foxwolf, 1: gryphwolf, 3: guardian }
+  plans.forEach((plan, body) => {
+    for (const face of [0, 1, 3])
+      assert.equal(plan.heads?.[face], traits.body[body] === 'Wolfkin' ? own[face] : undefined, traits.body[body])
+  })
 })
 
 test('young eyelids meet in a blink and part again', () => {
