@@ -30,6 +30,9 @@ import {
   Network,
   Egg,
   Volume2,
+  BookOpen,
+  TrendingUp,
+  Target,
   createIcons,
 } from 'lucide'
 import {
@@ -37,6 +40,7 @@ import {
   name,
   generate,
   hatchlings,
+  bases,
   portraitStudies,
   specimens,
   level,
@@ -69,16 +73,29 @@ import {
   tidy,
   type Notes,
 } from './ledger.ts'
+import {
+  advance,
+  brings,
+  describe,
+  has,
+  keep,
+  lucky,
+  recall,
+  resume,
+  trait,
+  wanted,
+  type Goal,
+} from './goals.ts'
 import { link, linked, open, pack, unpack } from './share.ts'
 import { chime, knock, sound, sounding } from './sound.ts'
 import { studio, type Focus } from './stage.ts'
 
 const el = (id: string) => document.getElementById(id)!
 let timer: number
-function notify(text: string) {
+function notify(text: string, time = 2600) {
   el('status').textContent = text
   clearTimeout(timer)
-  timer = window.setTimeout(() => (el('status').textContent = ''), 2600)
+  timer = window.setTimeout(() => (el('status').textContent = ''), time)
 }
 function setup() {
   try {
@@ -127,7 +144,9 @@ const found = known(stash(storage + ':found'))
 for (const v of saved) for (const p of finds(v)) found.add(p)
 function keepNotes() {
   try {
-    localStorage.setItem(storage + ':notes', JSON.stringify(lineage(notes, saved.map(key))))
+    // The line being bred keeps its family too, saved or not.
+    const roots = [...saved, ...(begun ? [parents.A, parents.B] : [])].map(key)
+    localStorage.setItem(storage + ':notes', JSON.stringify(lineage(notes, roots)))
     localStorage.setItem(storage + ':found', JSON.stringify([...found]))
   } catch {
     notify('Browser storage is unavailable or full.')
@@ -200,6 +219,9 @@ function icons() {
       Network,
       Egg,
       Volume2,
+      BookOpen,
+      TrendingUp,
+      Target,
     },
   })
 }
@@ -358,7 +380,7 @@ function update(reset = true, scrubbing = false, hatched?: () => void) {
   el('rare').textContent = model.mutation ? '✦ ' + model.mutation : ''
   el('code').textContent =
     (d.generation ? 'GEN ' + d.generation + '  /  ' : '') + 'SEED ' + String(d.seed).padStart(6, '0')
-  document.querySelectorAll<HTMLButtonElement>('.opts button').forEach((b) => {
+  document.querySelectorAll<HTMLButtonElement>('.opts [data-key]').forEach((b) => {
     b.setAttribute(
       'aria-pressed',
       String(d[b.dataset.key as 'body' | 'element'] === Number(b.dataset.i)),
@@ -437,6 +459,7 @@ function gallery(
   list: DNA[],
   onSelect?: (v: DNA, i: number) => void,
   unhatched = (_: number) => false,
+  dress?: (b: HTMLButtonElement, v: DNA, i: number) => void,
 ) {
   const section = el(id)
   section.replaceChildren()
@@ -479,7 +502,8 @@ function gallery(
     }
     img.alt = whole ? '' : called(v)
     b.append(img)
-    if (id === 'collection') {
+    if (dress) dress(b, v, i)
+    else if (id === 'collection') {
       b.append(dialog.classList.contains('atlas') ? name(v) : label(v))
       if (dialog.classList.contains('atlas')) {
         const desc = document.createElement('span')
@@ -601,7 +625,8 @@ dialog.addEventListener('close', () => {
   el('collection').hidden = false
   el('progression').hidden = true
   el('portraits').replaceChildren()
-  dialog.classList.remove('atlas')
+  dialog.classList.remove('atlas', 'mating')
+  el('mates').hidden = true
   el('guide').hidden = true
   el('import').hidden = el('backup').hidden = true
   el('shelf').hidden = el('book').hidden = el('family').hidden = true
@@ -699,11 +724,8 @@ function portrait(v: DNA) {
 }
 // Undiscovered pages show only a silhouette.
 function openBook() {
-  const bodies = traits.body.map(
-    (_, body) => [...hatchlings, ...specimens, ...starters].find((v) => v.body === body)!,
-  )
   el('book-bodies').replaceChildren(
-    ...bodies.map((v, body) => {
+    ...bases.map((v, body) => {
       const card = document.createElement('div')
       const have = traits.element.map((_, i) => found.has(body + '-' + i))
       card.className = have.some(Boolean) ? 'page' : 'page unknown'
@@ -728,7 +750,7 @@ function openBook() {
       title.textContent = found.has(mutation) ? mutation : '???'
       const hint = document.createElement('small')
       hint.textContent = unlocked(mutation, 1) ? 'Any clutch' : 'From level ' + mutationLevel
-      card.append(portrait({ ...bodies[[10, 0, 1, 11, 10, 0][i]], generation: 7, mutation }), title, hint)
+      card.append(portrait({ ...bases[[10, 0, 1, 11, 10, 0][i]], generation: 7, mutation }), title, hint)
       return card
     }),
   )
@@ -785,6 +807,10 @@ function openFamily(k: string) {
     dialog.close()
     if (crossing) studioMode()
     loadInStudio(v)
+  }
+  el('family-breed').onclick = () => {
+    dialog.close()
+    court(v)
   }
   if (!dialog.open) dialog.showModal()
   pump()
@@ -979,6 +1005,29 @@ let crossing = false,
   round = 0,
   selected = 0
 let family: Cross[] = []
+// A pair is under way. It returns after a reload, with the goals.
+let begun = false
+const kept = recall(stash(storage + ':line'))
+if (kept) {
+  parents = { A: kept.a, B: kept.b }
+  element = kept.element
+  round = kept.round
+  begun = true
+}
+const dice = () => Math.floor(Math.random() * 1e6)
+let quest = resume(stash(storage + ':goals'), found, dice())
+function keepLine() {
+  try {
+    localStorage.setItem(
+      storage + ':line',
+      JSON.stringify(keep({ a: parents.A, b: parents.B, element, round })),
+    )
+    localStorage.setItem(storage + ':goals', JSON.stringify(quest))
+  } catch {
+    return notify('Browser storage is unavailable or full.')
+  }
+  keepNotes()
+}
 // Traits assigned to a parent apply to every sibling.
 let picks: Picks = {}
 const previous: DNA[] = []
@@ -987,7 +1036,7 @@ async function picture(v: DNA) {
   const k = key(v)
   if (!cache.has(k)) {
     const url = await view.thumb(v)
-    if (cache.size > 80) cache.delete(cache.keys().next().value!)
+    if (cache.size > 140) cache.delete(cache.keys().next().value!)
     cache.set(k, url)
     return url
   }
@@ -1008,7 +1057,7 @@ function mode(on: boolean) {
   else if (on || location.hash) location.replace(on ? '#combine' : '#')
   el('tab').classList.toggle('chosen', !on)
   el('combine').classList.toggle('chosen', on)
-  el('brood').hidden = el('breeding').hidden = !on
+  el('brood').hidden = el('breeding').hidden = el('goals').hidden = el('line').hidden = !on
   el('explore').hidden = el('studio-controls').hidden = on
   document.body.classList.toggle('breeding', on)
 }
@@ -1021,32 +1070,334 @@ function studioMode() {
 function unique(rows: DNA[]) {
   return [...new Map(rows.map((v) => [key(v), v])).values()]
 }
-function stock() {
-  return unique([
-    working,
-    ...previous,
-    ...saved,
-    ...atlas,
-    ...batch,
-    ...extra,
-    ...starters,
-    parents.A,
-    parents.B,
-  ])
+// The line behind a dragon, oldest first. Parent A carries it.
+function chain(v: DNA) {
+  const line = [key(v)]
+  for (let next; (next = notes[line[0]]?.parents?.[0]); ) line.unshift(next)
+  return line
 }
-function pickParent(side: Source) {
-  const other = side === 'A' ? 'B' : 'A'
-  el('dialog-title').textContent = 'Choose parent ' + side
+const about = (v: DNA) => traits.element[v.element] + ' ' + traits.body[v.body]
+const features = (v: DNA) =>
+  (['crown', 'wings', 'tail'] as const)
+    .filter((k) => traits[k][v[k]] !== 'None')
+    .map((k) => trait(k, v[k]))
+    .join(', ')
+
+// Parents come from four shelves. Base breeds take any element, and on the other
+// shelves the same buttons filter.
+type Shelf = 'base' | 'saved' | 'line' | 'wild'
+type Seat = {
+  title: string
+  note: string
+  partner: DNA
+  // Offer the mate of the last clutch first.
+  same?: DNA
+  goal?: Goal
+  done: (v: DNA) => void
+}
+const shelves: Record<Shelf, { title: string; empty: string; list: () => DNA[] }> = {
+  base: { title: 'Base breeds', empty: '', list: () => bases },
+  saved: { title: 'Saved', empty: 'Save a dragon to breed with it here.', list: () => saved },
+  line: {
+    title: 'This line',
+    empty: 'Dragons you hatch and their ancestors gather here.',
+    list: () =>
+      unique([
+        ...(begun ? chain(parents.A).reverse().map(dragonOf) : []),
+        ...family.filter((_, i) => hatched.has(i)).map((x) => x.child),
+        ...previous,
+      ]),
+  },
+  wild: {
+    title: 'Wild',
+    empty: 'Dragons you generate in Studio gather here.',
+    list: () => {
+      const known = new Set(bases.map(key))
+      return unique([working, ...batch, ...extra]).filter((v) => !known.has(key(v)))
+    },
+  },
+}
+let shelf: Shelf = 'base',
+  tint = -1,
+  seat: Seat
+const mateSearch = el('mate-search') as HTMLInputElement
+function seek(next: Seat) {
+  seat = next
+  tint = -1
+  mateSearch.value = ''
+  el('dialog-title').textContent = seat.title
+  el('mates-note').textContent = seat.note
   el('more').hidden = true
-  dialog.showModal()
-  gallery(
-    'collection',
-    stock().filter((v) => key(v) !== key(parents[other])),
-    (v) => {
-      parents[side] = v
+  el('mates').hidden = false
+  dialog.classList.add('mating')
+  if (!dialog.open) dialog.showModal()
+  stockShelf()
+}
+function stockShelf() {
+  const { partner, same, goal } = seat
+  const words = mateSearch.value.toLowerCase().split(/\s+/).filter(Boolean)
+  el('mates').querySelector('.tabs')!.replaceChildren(
+    ...(Object.keys(shelves) as Shelf[]).map((name) => {
+      const b = document.createElement('button'),
+        n = document.createElement('small')
+      b.dataset.shelf = name
+      b.setAttribute('aria-pressed', String(name === shelf))
+      n.textContent = String(shelves[name].list().length)
+      b.append(shelves[name].title + ' ', n)
+      b.onclick = () => {
+        shelf = name
+        tint = -1
+        stockShelf()
+      }
+      return b
+    }),
+  )
+  mateSearch.hidden = shelf !== 'saved'
+  el('mate-element').setAttribute('aria-label', shelf === 'base' ? 'Element of the breeds' : 'Filter by element')
+  for (const [i, b] of [...el('mate-element').children].entries()) {
+    b.setAttribute('aria-pressed', String(i - 1 === tint))
+    if (!i) b.textContent = shelf === 'base' ? 'Native' : 'All'
+  }
+  let list = shelves[shelf].list()
+  const total = list.length
+  if (shelf === 'base') list = list.map((v) => (tint < 0 ? v : { ...v, element: tint }))
+  else if (tint >= 0) list = list.filter((v) => v.element === tint)
+  if (shelf === 'saved')
+    list = list.filter((v) => words.every((w) => (called(v) + ' ' + about(v)).toLowerCase().includes(w)))
+  const aid = (v: DNA) => (goal ? brings(goal, v, partner).length : 0)
+  list = [...list].sort((a, b) => aid(b) - aid(a))
+  const repeat = shelf === 'base' && same && tint < 0
+  if (repeat) list = [same, ...list]
+  gallery('collection', list, seat.done, undefined, (b, v, i) => {
+    const title = document.createElement('strong'),
+      line = document.createElement('span'),
+      again = repeat && i === 0,
+      taken = key(v) === key(partner)
+    title.textContent = again
+      ? 'Same mate'
+      : shelf === 'base'
+        ? traits.body[v.body]
+        : called(v) + ' · Lv ' + level(v)
+    line.textContent = taken
+      ? 'Already in this pair'
+      : again
+        ? label(v)
+        : (shelf === 'base' ? traits.element[v.element] : about(v)) + ' · ' + features(v)
+    b.disabled = taken
+    b.classList.toggle('again', !!again)
+    b.setAttribute('aria-pressed', 'false')
+    b.setAttribute('aria-label', title.textContent + ', ' + line.textContent)
+    b.append(title, line)
+    const help = [...new Set(quest.goals.flatMap((g) => brings(g, v, partner)))]
+    if (help.length && !taken) {
+      const mark = document.createElement('em')
+      mark.textContent = 'Goal: ' + help.join(', ')
+      b.append(mark)
+    }
+  })
+  if (!list.length) el('collection').textContent = total ? 'No dragon matches.' : shelves[shelf].empty
+}
+el('mate-element').innerHTML =
+  '<button class="any"></button>' +
+  traits.element
+    .map((e, i) => `<button style="--tone:${colors[i]}" title="${e}" aria-label="${e}">${icon(symbols[i])}</button>`)
+    .join('')
+for (const [i, b] of [...el('mate-element').children].entries())
+  (b as HTMLElement).onclick = () => {
+    tint = i - 1
+    stockShelf()
+  }
+mateSearch.oninput = stockShelf
+// Any base breed in any element, other than the partner itself.
+function stranger(partner: DNA): DNA {
+  for (;;) {
+    const v = { ...bases[dice() % bases.length], element: dice() % traits.element.length }
+    if (key(v) !== key(partner)) return v
+  }
+}
+el('surprise').onclick = () => {
+  seat.done(stranger(seat.partner))
+  dialog.close()
+}
+
+// Put a new pair together. A line that is left behind is saved first.
+function pair(a: DNA, b: DNA) {
+  const old = parents.A,
+    left = key(old)
+  if (begun && notes[left]?.parents && !chain(a).includes(left) && !saved.some((v) => key(v) === left)) {
+    if (store([{ ...old }, ...saved])) notify('Saved ' + called(old) + ' from your last line.')
+  }
+  parents = { A: a, B: b }
+  round = 0
+}
+// Carry a line on: this dragon becomes parent A and a new mate joins it.
+function court(v: DNA, goal?: Goal) {
+  const same = begun && key(parents.B) !== key(v) ? parents.B : undefined
+  shelf = 'base'
+  seek({
+    title: 'Choose a mate for ' + called(v),
+    note: goal
+      ? hint(goal, v)
+      : 'Their young will be level ' + (level(v) + 1) + '. Mix in a base breed or one of your own dragons.',
+    partner: v,
+    same,
+    goal,
+    done: (mate) => {
+      pair(v, mate)
+      // Donors were chosen for the last pair.
+      picks = {}
+      if (goal?.kind === 'page') element = goal.element
+      if (!crossing) {
+        working = d
+        mode(true)
+      }
       clutch()
     },
+  })
+}
+function pickParent(side: Source) {
+  const other = parents[side === 'A' ? 'B' : 'A']
+  shelf = side === 'A' && saved.length ? 'saved' : 'base'
+  seek({
+    title: side === 'A' ? 'Choose your dragon' : 'Choose a mate for ' + called(other),
+    note:
+      side === 'A'
+        ? 'Parent A leads the bloodline. A base breed starts a new one.'
+        : 'Parent B brings new traits into the line.',
+    partner: other,
+    done: (v) => {
+      if (side === 'A') pair(v, other)
+      else pair(other, v)
+      clutch()
+    },
+  })
+}
+
+// Three goals sit above the dragon. Selecting one opens the mates that help.
+function hint(goal: Goal, v: DNA) {
+  if (goal.kind === 'page')
+    return v.body === goal.body
+      ? 'Your line is already ' + traits.body[goal.body] + '. Any mate will do, and ' + traits.element[goal.element] + ' is set for you.'
+      : 'Mix in the ' + traits.body[goal.body] + '. The ' + traits.element[goal.element] + ' elemental is set for you.'
+  if (goal.kind === 'level') return 'Each generation adds one level. Any mate takes this line to level ' + (level(v) + 1) + '.'
+  if (goal.kind === 'rare')
+    return (
+      (unlocked(goal.mutation, level(v) + 1) ? 'It can turn up in any clutch.' : 'It can appear from level ' + mutationLevel + '.') +
+      ' A lucky clutch looks for it first.'
+    )
+  const missing = wanted(goal).filter(([part, value]) => !has(v, part, value))
+  return missing.length
+    ? 'Still missing: ' + missing.map(([part, value]) => trait(part, value)).join(', ') + '. Dragons that carry them come first.'
+    : 'This dragon has every part.'
+}
+const goalIcons = { page: 'book-open', level: 'trending-up', blend: 'target', rare: 'sparkles' }
+function showGoals(changed: number[] = []) {
+  el('goals').replaceChildren(
+    ...quest.goals.map((goal, i) => {
+      const b = document.createElement('button'),
+        text = document.createElement('span'),
+        title = document.createElement('strong'),
+        detail = document.createElement('small')
+      b.innerHTML = icon(goalIcons[goal.kind])
+      title.textContent = describe(goal)
+      if (goal.kind === 'blend')
+        // The parts this dragon already has light up.
+        detail.append(
+          ...wanted(goal).map(([part, value]) => {
+            const mark = document.createElement('span')
+            mark.textContent = trait(part, value)
+            mark.classList.toggle('got', !document.body.classList.contains('hatching') && has(d, part, value))
+            return mark
+          }),
+        )
+      else
+        detail.textContent =
+          goal.kind === 'page'
+            ? found.has(goal.body + '-' + goal.element) ? 'Once more, with style' : 'A new page for your book'
+            : goal.kind === 'level'
+              ? 'Now level ' + level(d) + (goal.level === mutationLevel ? ' · unlocks rare shapes' : goal.level === 8 ? ' · fully grown' : '')
+              : unlocked(goal.mutation, 1) ? 'A rare coat' : 'A rare shape, from level ' + mutationLevel
+      text.append(title, detail)
+      b.append(text)
+      b.title = 'Find a mate for this goal'
+      b.classList.toggle('fresh', changed.includes(i))
+      b.onclick = () => carryOn(goal)
+      return b
+    }),
   )
+  el('lucky').hidden = !quest.luck
+  el('lucky').querySelector('b')!.textContent = String(quest.luck)
+  icons()
+}
+function carryOn(goal?: Goal) {
+  if (!document.body.classList.contains('hatching')) court(d, goal)
+}
+// What a sibling brought when it hatched.
+let marks = new Map<string, string>()
+// Hatched dragons fill the book and count toward the goals.
+function record(children: DNA[]) {
+  const reached: Goal[] = [],
+    news: string[] = [],
+    before = quest.goals
+  for (const v of children) {
+    const pages = discover(v)
+    if (pages) {
+      marks.set(key(v), 'New')
+      news.push(about(v) + (v.mutation && pages.includes(v.mutation) ? ', ' + v.mutation : ''))
+    }
+    const step = advance(quest, v, found, dice())
+    if (!step.reached.length) continue
+    marks.set(key(v), 'Goal')
+    quest = step.quest
+    reached.push(...step.reached)
+  }
+  showGoals(quest.goals.flatMap((goal, i) => (goal === before[i] ? [] : [i])))
+  if (reached.length) {
+    keepLine()
+    void view.celebrate()
+    const n = reached.length
+    notify(
+      (n > 1 ? n + ' goals met' : 'Goal met: ' + describe(reached[0])) +
+        '. You earned ' + (n > 1 ? n + ' lucky clutches' : 'a lucky clutch') + ' ✦',
+      4200,
+    )
+  } else if (news.length)
+    notify(news.length > 1 ? news.length + ' new discoveries.' : 'New discovery: ' + news[0] + '.')
+}
+// The bloodline so far, ending with the dragon on show.
+function showLine() {
+  const line = chain(parents.A),
+    recent = line.slice(-5)
+  const nodes = [...recent, key(d)].map((k, i) => {
+    const v = dragonOf(k),
+      b = document.createElement('button'),
+      img = new Image()
+    b.title = called(v) + ' · Lv ' + level(v)
+    b.setAttribute('aria-label', b.title + ', family tree')
+    b.style.setProperty('--tone', colors[v.element])
+    b.classList.toggle('now', i === recent.length)
+    b.classList.toggle('mutant', !!v.mutation)
+    img.alt = ''
+    img.style.visibility = 'hidden'
+    void picture(v).then((url) => {
+      img.src = url
+      img.style.visibility = ''
+    })
+    b.append(img)
+    b.onclick = () => {
+      trail.length = 0
+      openFamily(k)
+    }
+    return b
+  })
+  const more = document.createElement('small')
+  more.textContent = line.length > recent.length ? '+' + (line.length - recent.length) : ''
+  el('line').replaceChildren(more, ...nodes)
+}
+function offer() {
+  const button = el('next-gen') as HTMLButtonElement
+  button.disabled = document.body.classList.contains('hatching')
+  button.querySelector('span')!.textContent = button.disabled ? 'Hatching…' : 'Continue with ' + called(d)
 }
 // A new clutch arrives as eggs. Its first sibling hatches at once and the others
 // wait for a tap. Changing the element or a donor keeps what has hatched.
@@ -1066,6 +1417,13 @@ function brood() {
   )
   for (const [j, b] of [...el('siblings').querySelectorAll('button')].entries())
     b.setAttribute('aria-pressed', String(j === selected))
+  for (const b of el('siblings').querySelectorAll('button')) {
+    const text = !b.classList.contains('egg') && marks.get(b.dataset.key!)
+    if (!text) continue
+    const mark = document.createElement('em')
+    mark.textContent = text
+    b.append(mark)
+  }
 }
 function hatchChild(i: number) {
   const clutchNow = nest
@@ -1076,14 +1434,15 @@ function hatchChild(i: number) {
     document.body.classList.remove('hatching')
     if (nest !== clutchNow) return
     hatched.add(i)
-    const news = discover(family[i].child)
-    if (news) notify('New discovery: ' + traits.element[d.element] + ' ' + traits.body[d.body] + (d.mutation && news.includes(d.mutation) ? ', ' + d.mutation : '') + '.')
+    record([family[i].child])
+    showLine()
+    offer()
     brood()
   })
 }
 function hatchAll() {
   hatched = new Set(family.keys())
-  for (const { child } of family) discover(child)
+  record(family.map((x) => x.child))
 }
 // On phones the inherited traits slide up from the bar of parents and actions.
 function slide(open: boolean) {
@@ -1092,8 +1451,11 @@ function slide(open: boolean) {
 }
 el('sheet').onclick = () => slide(!document.body.classList.contains('sheet-open'))
 el('hatch-all').onclick = () => {
+  const midway = document.body.classList.contains('hatching')
+  document.body.classList.remove('hatching')
   hatchAll()
   brood()
+  if (midway) selectChild(selected)
 }
 el('sound').onclick = () => {
   sound(!sounding())
@@ -1106,9 +1468,12 @@ function selectChild(i: number, onHatch?: () => void) {
   selected = i
   const { child, from, echoFrom, mutationFrom } = family[i]
   d = child
-  if (!onHatch) discover(child)
+  if (onHatch) showGoals()
+  else record([child])
   resetAge()
   update(true, false, onHatch)
+  if (!onHatch) showLine()
+  offer()
   const mutant = parents.A.mutation || parents.B.mutation
   el('odds').textContent =
     level(d) < mutationLevel
@@ -1169,23 +1534,16 @@ function selectChild(i: number, onHatch?: () => void) {
     b.setAttribute('aria-pressed', String(j === i))
 }
 function clutch(which = 0) {
+  begun = true
   for (const side of ['A', 'B'] as const) {
-    const v = parents[side]
-    el('parent' + side).innerHTML =
-      '<span><b class="donor ' +
-      side +
-      '">' +
-      side +
-      '</b> Parent ' +
-      icon('chevron-down') +
-      '</span><img alt="" hidden><strong>' +
-      label(v) +
-      '</strong><small>' +
-      traits.element[v.element] +
-      ' · ' +
-      traits.body[v.body] +
-      '</small>'
-    const img = el('parent' + side).querySelector('img')!
+    const v = parents[side],
+      card = el('parent' + side)
+    card.innerHTML =
+      `<span><b class="donor ${side}">${side}</b> ${side === 'A' ? 'Your dragon' : 'Mate'} ${icon('chevron-down')}</span>` +
+      '<img alt="" hidden><strong></strong><small></small>'
+    card.querySelector('strong')!.textContent = label(v)
+    card.querySelector('small')!.textContent = traits.element[v.element] + ' · ' + traits.body[v.body]
+    const img = card.querySelector('img')!
     const face = cache.get(key(v))
     const fill = (url: string) => {
       img.src = url
@@ -1194,6 +1552,9 @@ function clutch(which = 0) {
     if (face) fill(face)
     else void picture(v).then(fill)
   }
+  const led = notes[key(parents.A)]?.parents
+  el('line-level').hidden = !led
+  el('line-level').textContent = 'Lv ' + level(parents.A)
   for (const [i, b] of [...el('catalysts').querySelectorAll('button')].entries())
     b.setAttribute('aria-pressed', String(i === element))
   family = Array.from({ length: 6 }, (_, i) =>
@@ -1201,6 +1562,7 @@ function clutch(which = 0) {
   )
   const pair: [string, string] = [key(parents.A), key(parents.B)]
   for (const { child } of family) notes[key(child)] ??= { parents: pair }
+  keepLine()
   const eggs = key(parents.A) + key(parents.B) + round
   if (eggs === nest) {
     brood()
@@ -1211,6 +1573,7 @@ function clutch(which = 0) {
   }
   nest = eggs
   hatched = new Set()
+  marks = new Map()
   if (still.matches) hatchAll()
   brood()
   if (still.matches) selectChild(which)
@@ -1218,12 +1581,17 @@ function clutch(which = 0) {
 }
 el('combine').onclick = () => {
   if (crossing) return
+  const moved = key(d) !== key(working)
   working = d
-  parents.A = working
-  if (key(parents.B) === key(working)) parents.B = starters.find((v) => key(v) !== key(working))!
+  // A line that has been bred on waits here. Until then the Studio dragon leads.
+  if (!begun || (moved && !notes[key(parents.A)]?.parents)) {
+    parents.A = working
+    if (key(parents.B) === key(working)) parents.B = starters.find((v) => key(v) !== key(working))!
+  } else if (moved) notify('Back to your line. To breed ' + called(d) + ', press Breed in Studio.', 4200)
   mode(true)
   clutch()
 }
+el('breed').onclick = () => court(d)
 el('parentA').onclick = () => pickParent('A')
 el('parentB').onclick = () => pickParent('B')
 el('catalysts').innerHTML = traits.element
@@ -1263,24 +1631,25 @@ el('reroll').onclick = () => {
   clutch()
 }
 el('pair-shuffle').onclick = () => {
-  const rows = stock(),
-    n = Math.floor(Math.random() * rows.length)
-  parents = {
-    A: rows[n],
-    B: rows[(n + 1 + Math.floor(Math.random() * (rows.length - 1))) % rows.length],
-  }
+  pair(parents.A, stranger(parents.A))
   clutch()
+}
+// Spend a lucky clutch. The rare egg is left for the player to open.
+el('lucky').onclick = () => {
+  if (!quest.luck) return
+  const next = lucky(parents.A, parents.B, element, round, picks, quest, found)
+  if (next === undefined) return notify('This pair has nothing rare to give. Try another mate.')
+  quest = { ...quest, luck: quest.luck - 1 }
+  round = next
+  const rare = Array.from({ length: 6 }, (_, i) => !!combine(parents.A, parents.B, element, round * 6 + i, picks).child.mutation)
+  clutch(Math.max(0, rare.indexOf(still.matches)))
+  if (!still.matches) notify('Something rare is in here. Look for the gold flecks.', 4200)
 }
 function remember() {
   previous.unshift(d)
   if (previous.length > 30) previous.pop()
 }
-el('next-gen').onclick = () => {
-  remember()
-  parents.A = d
-  round = 0
-  clutch()
-}
+el('next-gen').onclick = () => carryOn()
 el('edit').onclick = () => {
   remember()
   mode(false)
@@ -1293,6 +1662,8 @@ if (studyIndex >= 0) {
 }
 choose(original)
 gallery('lineup', batch)
+el('line-level').hidden = !begun || !notes[key(parents.A)]?.parents
+el('line-level').textContent = 'Lv ' + level(parents.A)
 welcome()
 
 visit()

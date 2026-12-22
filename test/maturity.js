@@ -150,6 +150,7 @@ try {
   await click('#combine')
   for (let n = 3; n <= 8; n++) {
     await click('#next-gen')
+    await click('#collection .again')
     assert.equal(await page.locator('#level').innerText(), 'Level ' + n)
     assert.equal(await page.locator('#age').inputValue(), String(n))
   }
@@ -157,6 +158,7 @@ try {
   await capture('bred-adult', 'body')
   await click('#save')
   await click('#next-gen')
+  await click('#collection .again')
   assert.equal(await slider.inputValue(), '9')
   await slider.press('ArrowLeft')
   assert.equal(await page.locator('#level').innerText(), 'Preview')
@@ -192,7 +194,8 @@ try {
   }
   await page.locator('#lineup button').first().click()
   assert.equal(await page.locator('#age').inputValue(), '8')
-  await click('#combine')
+  await click('#breed')
+  await click('#collection .again')
   assert.equal(await page.locator('#level').innerText(), 'Level 2')
   url.hash = 'hatchlings'
   await page.goto(url.href)

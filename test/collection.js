@@ -20,6 +20,7 @@ try {
   for (let i = 0; i < 2; i++) {
     await portraits('#siblings', 6)
     await click('#next-gen')
+    await click('#collection .again')
   }
   await portraits('#siblings', 6)
   await click('#save')
