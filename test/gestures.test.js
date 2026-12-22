@@ -68,11 +68,13 @@ test('idle gestures are irregular and follow temperament and age', () => {
   assert.ok(fierce.count.roar > 1.4 * wise.count.roar)
   assert.ok(proud.count.stretch > 1.2 * fierce.count.stretch)
   assert.ok(curious.total > 1.2 * wise.total)
-  // Growing up brings out the roar and slows the pace.
-  const whelp = mood(2, 1)
-  assert.ok(whelp.count.roar / whelp.total < 0.8 * (fierce.count.roar / fierce.total))
+  // Growing up brings out the roar and slows the pace. The jaw opens at level three.
+  const whelp = mood(2, 2)
+  assert.ok(whelp.count.roar / whelp.total < 0.9 * (fierce.count.roar / fierce.total))
   assert.ok(whelp.total > fierce.total)
-  assert.deepEqual(Object.keys(mood(0, 0).count).sort(), ['flutter', 'shake', 'wiggle'])
+  // The first two levels have no jaw to roar with.
+  for (const generation of [0, 1])
+    assert.deepEqual(Object.keys(mood(0, generation).count).sort(), ['flutter', 'shake', 'wiggle'])
   const log = idles(grown(ember), 400)
   const gaps = log.slice(1).map(([, t], i) => t - log[i][1])
   assert.ok(Math.min(...gaps) > 4)

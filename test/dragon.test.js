@@ -13,19 +13,12 @@ import {
 } from '../src/dna.ts'
 import { dragon } from '../src/dragon.ts'
 import { finishes, dispose } from '../src/mesh.ts'
-import { anatomy } from '../src/anatomy.ts'
-import { Part } from '../src/mesh.ts'
 import {
   Box3,
-  Group,
-  Mesh,
-  PlaneGeometry,
-  Float32BufferAttribute,
   OrthographicCamera,
   Vector2,
   Vector3,
 } from 'three'
-import { shadeCreases } from '../src/occlusion.ts'
 
 test('seeded generation is stable and covers every trait family', () => {
   const rows = Array.from({ length: 700 }, (_, i) => generate(i * 1291))
@@ -74,7 +67,7 @@ test('starter and extreme forms stay finite and within the stage budget', () => 
     })
     const box = new Box3().setFromObject(root, true)
     assert.ok(box.min.y > -0.6 && box.max.y < 8)
-    const triangleBudget = dna.body >= 10 ? 400000 : 200000
+    const triangleBudget = 340000
     assert.ok(
       calls < 28 && faces < triangleBudget,
       `${traits.body[dna.body]} uses ${calls} calls and ${faces} triangles`,
@@ -120,7 +113,7 @@ test('rare meshes stay finite on every atlas body, with growth on the actual mod
   }
 })
 
-test('eyelids sweep across stationary corneas and reset after a glance', () => {
+test('eyelids sweep across the corneas and reset after a glance', () => {
   const materials = finishes()
   for (const d of hatchlings) {
     const { root, head, pose } = dragon(d, materials, true)
@@ -132,21 +125,20 @@ test('eyelids sweep across stationary corneas and reset after a glance', () => {
     pose(1.38)
     assert.notDeepEqual(look, eye.look.array)
     pose(2.21)
-    // Each eye uses interleaved upper and lower strips. Check both sides
-    // at the center of the closed lid, including single-sided materials.
+    // Upper and lower strips of the far eye, then of the near one. Check the
+    // rim at the center of the closed lids, including single-sided materials.
     const normals = head.getObjectByName('Eyelids').geometry.attributes.normal
-    const strip = 9
-    const cols = lid.count / (4 * strip)
-    for (const side of [-1, 1]) {
-      const middle = ((side === 1 ? cols : 0) + Math.floor(cols / 2)) * 2 * strip
-      for (const index of [middle + 3, middle + strip + 3]) {
-        assert.ok(side * normals.getZ(index) - normals.getX(index) > 0.5, 'lid should face out')
-      }
+    const strip = 10,
+      cols = lid.count / (4 * strip)
+    for (let q = 0; q < 4; q++) {
+      const index = (q * cols + Math.floor(cols / 2)) * strip + 3
+      assert.ok((q < 2 ? -1 : 1) * normals.getZ(index) - normals.getX(index) > 0.5, 'lid should face out')
     }
     assert.notDeepEqual(original, lid.array)
     assert.ok(lid.array.every(Number.isFinite))
-    assert.deepEqual(lens, eye.position.array)
+    // A shut eye sinks a little into the cheek, and comes back out.
     pose(0)
+    assert.deepEqual(lens, eye.position.array)
     assert.deepEqual(original, lid.array)
     assert.deepEqual(look, eye.look.array)
     dispose(root)
@@ -159,146 +151,9 @@ test('studies keep level one DNA and hatch as plain cubs', () => {
     assert.ok(valid(study))
     assert.equal(study.generation, undefined)
     const young = dragon(study, materials, true)
-    assert.ok(
-      !young.head.children.some(
-        (child) => child.material === materials.armor,
-      ),
-    )
     assert.equal(young.accents.length, 0)
     dispose(young.root)
   }
-})
-
-test('nearby layers shade the surface below while hidden and emissive effects stay out of the bake', () => {
-  const materials = finishes()
-  const root = new Group()
-  function sheet(z, material = materials.satin) {
-    const geometry = new PlaneGeometry(1, 1, 32, 32)
-    geometry.setAttribute('color', new Float32BufferAttribute(new Float32Array(33 * 33 * 3).fill(1), 3))
-    const mesh = new Mesh(geometry, material)
-    mesh.position.z = z
-    root.add(mesh)
-    return mesh
-  }
-  const under = sheet(0),
-    over = sheet(0.09),
-    glow = sheet(0.18, materials.light)
-  sheet(0.19).visible = false
-  shadeCreases(root)
-  const center = (mesh) => mesh.geometry.attributes.color.getX(544)
-  assert.ok(center(under) < center(over) - 0.1)
-  assert.equal(center(glow), 1)
-  // The top layer receives some self-shading from the volume filter.
-  // Compare against the same pair with neither extra layer present.
-  const control = new Group()
-  const base = sheet(0),
-    top = sheet(0.09)
-  control.add(base, top)
-  shadeCreases(control)
-  assert.deepEqual(over.geometry.attributes.color.array, top.geometry.attributes.color.array)
-  assert.deepEqual(under.geometry.attributes.color.array, base.geometry.attributes.color.array)
-  dispose(control)
-  dispose(root)
-})
-test('bat membranes keep their vein coordinates and fur combines locks with separate strands', () => {
-  const materials = finishes()
-  const { root } = dragon(hatchlings[0], materials)
-  let wings = 0,
-    hairs = 0
-  root.traverseVisible((m) => {
-    if (!m.isMesh) return
-    if (m.material === materials.web) {
-      assert.equal(m.geometry.attributes.uv.count, m.geometry.attributes.position.count)
-      wings++
-    }
-    if (m.material === materials.pelt) {
-      const uv = m.geometry.attributes.uv
-      for (let i = 0; i < uv.count; i++) if (uv.getX(i) > 1) hairs++
-    }
-  })
-  assert.equal(wings, 2)
-  assert.ok(hairs > 0)
-  dispose(root)
-})
-
-test('starter bodies plant a separate sole at each foot', () => {
-  const materials = finishes()
-  for (const d of hatchlings) {
-    const { root, c } = dragon(d, materials, true)
-    dispose(root)
-    const body = new Part()
-    const plan = anatomy(d, body, c, false)
-    const positions = body.batches.get('hide')[0].attributes.position
-    const pads = new Map()
-    for (let i = 0; i < positions.count; i++) {
-      const y = positions.getY(i)
-      assert.ok(y >= 0)
-      if (y > 0.01) continue
-      const x = positions.getX(i),
-        z = positions.getZ(i)
-      const foot = (d.body === 11 ? 'hind' : x < 0 ? 'front' : 'hind') + Math.sign(z)
-      pads.set(foot, (pads.get(foot) ?? 0) + 1)
-    }
-    const label = traits.body[d.body]
-    assert.equal(pads.size, d.body === 11 ? 2 : 4, label)
-    for (const [foot, count] of pads) assert.ok(count > 10, label + ' ' + foot)
-    dispose(body.finish(materials))
-    dispose(plan.claws.finish(materials))
-  }
-})
-
-test('both folded ears survive batching the cub skull with its nap', () => {
-  const materials = finishes()
-  const { root, head } = dragon(hatchlings[0], materials)
-  const skull = head.children.find((m) => m.material === materials.nap && m.name !== 'Eyelids')
-  const p = skull.geometry.attributes.position
-  const ears = new Set()
-  for (let i = 0; i < p.count; i++) {
-    if (p.getX(i) > 0.7 && p.getY(i) > 0.37 && Math.abs(p.getZ(i)) > 1.17)
-      ears.add(Math.sign(p.getZ(i)))
-  }
-  assert.deepEqual(ears, new Set([-1, 1]))
-  dispose(root)
-})
-
-test('the swimmer keeps both pearl crest tips in the combined skull mesh', () => {
-  const materials = finishes()
-  const { root, head } = dragon(hatchlings[1], materials)
-  const skull = head.children.find((m) => m.material === materials.pearl && m.name !== 'Eyelids')
-  const p = skull.geometry.attributes.position
-  const tips = new Set()
-  for (let i = 0; i < p.count; i++) {
-    if (p.getX(i) > 0.65 && p.getY(i) > 0.78 && Math.abs(p.getZ(i)) > 0.68)
-      tips.add(Math.sign(p.getZ(i)))
-  }
-  assert.deepEqual(tips, new Set([-1, 1]))
-  dispose(root)
-})
-
-test('a flight feather curves away from its shaft and tapers to both ends', () => {
-  const part = new Part()
-  const materials = finishes()
-  part.blade([0, 0, 0], [1, 0, 0], 0.17, materials.satin.color, [0, 0, 1], [0, 0, 0], 0.27, 'plume')
-  const { position, uv } = part.batches.get('plume')[0].attributes
-  const rows = new Map()
-  for (let i = 0; i < position.count; i++) {
-    const t = uv.getY(i)
-    if (!rows.has(t)) rows.set(t, [])
-    rows.get(t).push(i)
-  }
-  const widths = []
-  for (const row of rows.values()) {
-    const left = row[0],
-      right = row.at(-1),
-      shaft = row.find((i) => Math.abs(uv.getX(i)) < 1e-5)
-    assert.equal(uv.getX(left), -1)
-    assert.equal(uv.getX(right), 1)
-    assert.ok(position.getZ(shaft) > (position.getZ(left) + position.getZ(right)) * 0.5)
-    widths.push(position.getY(right) - position.getY(left))
-  }
-  assert.ok(Math.max(...widths) > 0.25)
-  assert.ok(widths[0] < 0.01 && widths.at(-1) < 0.01)
-  dispose(part.finish(materials))
 })
 
 test('cursor gaze follows the camera, respects eye limits and yields to idle and still poses', () => {

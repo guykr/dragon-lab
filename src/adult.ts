@@ -181,27 +181,13 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   babyJaw(jawField, kit, skull)
   // A cub's mouth is shut at rest.
   const swing = -0.12 * skull.bite - skull.shut * shut
-  const infantSkull = cub ? cubSkull(d, !!pelt) : undefined
+  const infantSkull = cub ? cubSkull(d, !!pelt, cub) : undefined
   const toEye = (p: V): V => [(p[0] - seat.x) / hs, (p[1] - seat.y) / hs, p[2] / hs]
-  // On the way to level three the muzzle is longer than the one the face was drawn on.
-  // Measured once the field can be read, which is when it is first meshed.
-  let stretch = 0
-  const measure = (front: number) => {
-    // Come in from outside, past any hollow of the mouth.
-    let tip = -2.4
-    for (let i = 0; i < 40; i++) tip += 0.7 * Math.max(0, field.at(...kit.face(tip, -0.16))) / hs
-    return (front - 0.72) / Math.max(0.05, -tip - 0.72)
-  }
   if (infantSkull) {
     closeJaw(field, jawField, hk, hinge, swing)
     nestle(field, crownless, infantSkull, [seat.x, seat.y, 0], hs, cub)
   }
-  const baby = infantSkull && cubFace(kit, infantSkull, (p) => {
-    const e = toEye(p)
-    if (e[0] > -0.72 || d.face === 1) return e
-    stretch ||= measure(infantSkull.front)
-    return [-0.72 + (e[0] + 0.72) * stretch, e[1], e[2]]
-  }, cub, lensSize(kit, skull.eye, hs))
+  const baby = infantSkull && cubFace(kit, infantSkull, toEye, cub, lensSize(kit, skull.eye, hs))
   skull.ears?.(field)
   const limbs = (body.limbs ?? []).flatMap(([slot, px]) =>
     [1, -1].map((side): Limb => ({ slot, side, joints: px.map(([x, y, z]) => at(x, y, z * side)) })),
@@ -257,7 +243,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const split = h(nx + 8, ny)
   if (infantSkull) {
     const m = 0.08 * hs
-    const low: V = [-infantSkull.reach * 1.3, -0.92, -1.02],
+    const low: V = [-Math.max(infantSkull.reach, infantSkull.front) - 0.25, -0.92, -1.02],
       high: V = [1, 0.95, 1.02]
     for (let i = 0; i < 3; i++) {
       const o = seat.getComponent(i)
@@ -441,7 +427,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       if (baby) {
         under =
           s.part === PART.limb || s.part === PART.paw ? 0
-          : belly ? (1 - step(underside(p), 0.6, 1.15)) * step(dot(n, facing), -0.15, 0.4)
+          : belly ? (1 - step(underside(p), 0.6, 1.15)) * step(dot(n, facing), 0, 0.6)
           : s.part === PART.neck || s.part === PART.head ? step(-0.8 * n[0] - 0.6 * n[1], 0.05, 0.5) : 0
         // Skin below the chin belongs to the trunk, whichever mass it is part of.
         below = s.part === PART.head ? step((seat.y - p[1]) / hs, 0.72, 0.95) : 1

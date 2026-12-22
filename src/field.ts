@@ -19,7 +19,8 @@ export interface Style3 {
 export interface Morph {
   from: number // the masses it replaces
   to: number
-  t: number // zero keeps them, one shows only the other shape
+  // How much of the other shape shows at a point. Zero keeps the masses.
+  share: (x: number, y: number, z: number) => number
   at: (x: number, y: number, z: number) => number
   center: V
   radius: number
@@ -178,7 +179,8 @@ export class Field {
     while (j < list.length && list[j] < m.to) j++
     const body = this.run(list, 0, i, 1e3, x, y, z)
     let d = smin(body, this.other(m, x, y, z), m.blend)
-    if (m.t < 1) d = m.t * d + (1 - m.t) * this.run(list, i, j, body, x, y, z)
+    const t = m.share(x, y, z)
+    if (t < 1) d = t * d + (1 - t) * this.run(list, i, j, body, x, y, z)
     return this.run(list, j, list.length, d, x, y, z)
   }
   private other(m: Morph, x: number, y: number, z: number) {

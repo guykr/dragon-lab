@@ -7,7 +7,9 @@ import { hex } from './tones.ts'
 import { PART, type Kit } from './types.ts'
 
 // The first two levels. A hatchling wears a round skull of its own instead of a
-// grown one bent young, and at level two the two shapes are averaged. The skull is
+// grown one bent young. At level two the back of the head is averaged with the
+// grown skull, while the muzzle stays one shape and only draws out: the average of
+// two muzzles that end in different places is a beak. The skull is
 // drawn in the space of the eyes, which every face shares: facing -x, one unit
 // from the middle of the head to the crown.
 
@@ -20,7 +22,7 @@ const smin = (a: number, b: number, k: number) => {
 export interface Skull {
   at: (x: number, y: number, z: number) => number
   reach: number // how far the muzzle stands out
-  front: number // and with the length it inherited
+  front: number // and with the length it inherited, or zero behind a bill
   lip: (x: number) => number
   corner: number
   smile: boolean
@@ -29,13 +31,15 @@ export interface Skull {
 }
 
 // The four faces at hatching. `furry` lineages carry a nose pad on any of them.
-export function cubSkull(d: DNA, furry: boolean): Skull {
+// `t` is how much of a hatchling is left.
+export function cubSkull(d: DNA, furry: boolean, t: number): Skull {
   const bill = d.face === 1,
     long = d.face === 3,
     blunt = d.face === 2 || (furry && !bill && !long)
   const smile = d.face === 0 && !furry
   const nose = long ? 1.13 : blunt ? 0.823 : 0.924
   const reach = 1.415 * nose
+  const pad = blunt || (furry && !bill)
   // Tapered ovals, blended in order: middle, radii and width of the crease.
   const list: number[][] = []
   const oval = (x: number, y: number, z: number, a: number, b: number, c: number, blend: number) => {
@@ -54,7 +58,8 @@ export function cubSkull(d: DNA, furry: boolean): Skull {
     // Whisker pads, or a broad flat lip.
     if (blunt) oval(-1.125 * nose, -0.226, 0.213, 0.278, 0.186, 0.216, 0.107)
     else oval(-0.954 * nose, -0.203, 0.377, 0.342, 0.176, 0.233, 0.107)
-    oval(-nose * 1.154, -0.34, 0, nose * 0.24, 0.188, blunt ? 0.303 : 0.432, 0.118)
+    // The chin of a furry cub falls back behind its nose.
+    oval(-nose * (pad ? 1.06 : 1.154), -0.34, 0, nose * 0.24, 0.188, blunt ? 0.303 : 0.432, 0.118)
     oval(-nose * 0.79, -0.176, 0, nose * 0.635, blunt ? 0.298 : 0.327, blunt ? 0.51 : 0.615, 0.149)
     oval(-nose * 0.669, 0.026, 0, 0.508, blunt ? 0.261 : 0.308, 0.277, 0.193)
     oval(-nose * 1.186, -0.197, 0, nose * 0.251, 0.232, blunt ? 0.382 : 0.491, 0.102)
@@ -67,29 +72,46 @@ export function cubSkull(d: DNA, furry: boolean): Skull {
   const [nx, ny, nz] = gazeAxis
   const bed: V = [eyeSpace.x - nx * depth, eyeSpace.y - ny * depth, eyeSpace.z - nz * depth]
   // The mouth, from its corner to the nose. Swimmers and dragons grin.
-  const corner = -0.5
-  const lip = (x: number) => {
+  const corner = pad ? -0.5 - 0.16 * (1 - t) : -0.5
+  const seam = (x: number) => {
     const t = clamp((-x - 0.44) / (reach - 0.44))
     if (smile) return -0.262 - 0.136 * step(t, 0.1, 0.96) - 0.036 * sin(PI * t * 2.27)
     if (blunt) return -0.285 - 0.109 * step(t, 0.24, 0.86) + 0.018 * step(t, 0.77, 1)
     return -0.27 - 0.1 * sin(t * 2.42) - 0.032 * t + 0.024 * Math.cos(t * 3 * PI)
   }
-  const gain = 1 + 1.25 * (knob(d, 'muzzle') / 100 - 1)
+  const gain = 1 + 1.25 * (knob(d, 'muzzle') / 100 - 1) + (pad ? 0.95 : 0.6) * (1 - t),
+    slim = (pad ? 0.5 : 0.3) * (1 - t),
+    snout = 1 + 0.4 * (1 - t)
   const tip = -reach
-  const pad = blunt || (furry && !bill)
-  // How far along the muzzle a point was before it was drawn out.
-  const draw = (x: number) => (x < -0.72 ? -0.72 + (x + 0.72) / gain : x)
-  const leather = (e: V) => (pad ? 1 - step(hypot((draw(e[0]) - tip) / 0.15, (e[1] + 0.14) / (e[1] > -0.14 ? 0.115 : 0.135), e[2] / (0.155 - 0.055 * step(-e[1], 0.15, 0.27))), 0.84, 1.04) : 0)
+  // How far along the muzzle a point was before it was drawn out. The bridge
+  // stretches, the nose keeps its shape.
+  const rigid = min(0.2, 0.4 * (reach - 0.72)),
+    bridge = reach - 0.72 - rigid,
+    longer = bridge + (reach - 0.72) * (gain - 1)
+  const draw = (x: number) =>
+    x > -0.72 ? x
+    : gain <= 1 ? -0.72 + (x + 0.72) / gain
+    : x > -0.72 - longer ? -0.72 + ((x + 0.72) * bridge) / longer
+    : x + longer - bridge
+  const lip = (x: number) => seam(draw(x))
+  // It narrows on the way, and gets shallower below.
+  const taper = (x: number) => 1 - slim * step(-x, 0.62, 1.2)
+  const button = (e: V) => hypot((draw(e[0]) - tip - 0.035) / 0.125, (e[1] + 0.13) / 0.105, e[2] / 0.15) / snout
+  const leather = (e: V) => (pad ? 1 - step(button(e), 1.12, 1.3) : 0)
   const nostril = (e: V) => {
     if (bill) return 9
     const x = draw(e[0]),
       z = abs(e[2])
-    return pad ? hypot((x - tip) * 0.4, e[1] + 0.145, z - 0.088) / 0.034 : hypot((x - tip * 0.95) * 0.6, (e[1] + 0.075) * 1.25, z - 0.31) / 0.056
+    return pad ? hypot((x - tip) * 0.4, e[1] + 0.145, z - 0.078) / 0.03 : hypot((x - tip * 0.95) * 0.6, (e[1] + 0.075) * 1.25, z - 0.31) / 0.056
   }
   const at = (X: number, y: number, z: number) => {
-    const x = draw(X)
+    const x = draw(X),
+      thin = taper(X),
+      side = z / thin,
+      deep = -0.2 + (y + 0.2) / (y < -0.2 ? 0.25 + 0.75 * thin ** 0.6 : 0.8 + 0.2 * thin)
     let v = 3
-    for (const [cx, cy, cz, a, b, c, blend] of list) v = smin(v, (sqrt(((x - cx) / a) ** 2 + ((y - cy) / b) ** 2 + ((z - cz) / c) ** 2) - 1) * min(a, b, c), blend)
+    for (const [cx, cy, cz, a, b, c, blend] of list) v = smin(v, (sqrt(((x - cx) / a) ** 2 + ((deep - cy) / b) ** 2 + ((side - cz) / c) ** 2) - 1) * min(a, b, c), blend)
+    v *= thin
     const ox = X - bed[0],
       oy = y - bed[1],
       oz = abs(z) - bed[2]
@@ -101,23 +123,23 @@ export function cubSkull(d: DNA, furry: boolean): Skull {
     if (along > -0.1) v += (bedding - v) * (1 - step(sqrt(off), 1.05 * lens, 1.42 * lens))
     if (pad) {
       // Nose leather, with a cleft running down into the lip.
-      v = smin(v, (sqrt(((x - tip - 0.05) / 0.115) ** 2 + ((y + 0.14) / 0.098) ** 2 + (z / 0.142) ** 2) - 1) * 0.098, 0.05)
-      v += 0.02 * exp(-((z / 0.026) ** 2)) * step(-x, reach - 0.16, reach) * step(-y, 0.16, 0.24)
+      v = smin(v, (button([X, y, z]) - 1) * 0.105, 0.03)
+      v += 0.02 * exp(-((z / 0.026) ** 2)) * step(-x, reach - 0.16, reach) * step(-y, 0.24, 0.3)
     }
     if (bill) return v
     if (v < 0.4) {
       const q: V = [X, y, z]
-      v += (pad ? 0.035 : 0.05) * exp(-(nostril(q) ** 2) * 0.8) * step(-x, 0.7, 0.9)
+      v += (pad ? 0.026 : 0.05) * exp(-(nostril(q) ** 2) * 0.8) * step(-x, 0.7, 0.9)
       // The lips meet in a soft fold that fades out at the corner.
       const open = step(-x, -corner, -corner + 0.24)
       if (open) {
-        const dy = y - lip(x)
+        const dy = y - seam(x)
         v += open * (0.04 * exp(-((dy / 0.03) ** 2)) - 0.01 * exp(-(((dy + 0.075) / 0.05) ** 2)))
       }
     }
     return v
   }
-  return { at, reach, front: 0.72 + (reach - 0.72) * gain, lip, corner, smile, leather, nostril }
+  return { at, reach, front: bill ? 0 : 0.72 + (reach - 0.72) * gain, lip, corner, smile, leather, nostril }
 }
 
 // How a cub's face is dressed: soft tones over the whole skull, a dark line where
@@ -137,7 +159,7 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
     base: (p: V, n: V): Rgb | undefined => {
       const e = toEye(p)
       if (nostril(e) < 0.8) return dim(ink, 0.5)
-      if (leather(e) > 0.5) return mixC(black, hex('55504f'), 0.55 * step(n[1], 0.25, 0.95))
+      if (leather(e) > 0.5) return mixC(black, hex('55504f'), 0.4 * step(n[1], 0.3, 1))
     },
     // The coat under any markings.
     tone(p: V, n: V, open: number): Rgb {
@@ -150,6 +172,8 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
       const edge = x < corner ? lip(x) : lip(corner) - 0.35 * (x - corner) * (smile ? 0.35 : 1)
       const pale = smile ? 1 - step(y - edge, -0.05, 0.07) * step(-x, 0.35, 0.6) - step(y - edge, 0.02, 0.2) * (1 - step(-x, 0.35, 0.6)) : 1 - step(y - edge, -0.12, 0.08)
       top = mixC(top, P.belly, (downy ? 0.6 : 0.92) * clamp(pale) * (1 - step(x, 0.35, 0.85)))
+      // A wolf pup has a pale muzzle.
+      if (plan.pelt && d.face !== 1) top = mixC(top, P.belly, 0.34 * step(-x, 0.72, 1.02))
       if (d.face === 1) top = mixC(top, P.belly, 0.5 * step(-y, 0.2, 0.55) * step(-x, 0.13, 0.77))
       return dim(top, lit * (0.93 + 0.1 * n[1]) * (1 - 0.06 * abs(z)))
     },
@@ -159,7 +183,8 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
         [x, y] = e
       const r = socket(e)
       const upper = step(y, -0.16, 0.17)
-      top = mixC(top, ink, (0.62 + 0.3 * upper) * t ** 0.5 * exp(-(max(0, r - 0.85) ** 2) / (plan.pelt ? 0.045 : 0.07 + 0.06 * upper)))
+      const near = d.face === 1 ? 1 : 1 - 0.85 * step(-x, 0.8, 1.02)
+      top = mixC(top, ink, near * (0.62 + 0.3 * upper) * t ** 0.5 * exp(-(max(0, r - 0.85) ** 2) / (plan.pelt ? 0.045 : 0.07 + 0.06 * upper)))
       if (d.face !== 1) {
         const seam = step(-x, -corner - 0.04, -corner + 0.12) * exp(-(((y - lip(x)) / (plan.fins ? 0.04 : smile ? 0.026 : 0.02)) ** 2))
         top = mixC(top, line, 0.93 * seam)
@@ -192,13 +217,15 @@ export function cubHide(kit: Kit, n: V, part: number, open: number, under: numbe
 // Put that skull in the place of the masses added since `from`. Whatever comes
 // later, such as ears, grows on the result.
 export function nestle(f: Field, from: number, skull: Skull, seat: V, hs: number, t: number) {
+  const ahead = skull.front ? 1 - t : 0,
+    long = Math.max(skull.reach, skull.front) + 0.25
   f.morph = {
     from,
     to: f.count,
-    t,
+    share: (x) => t + ahead * step((seat[0] - x) / hs, 0.42, 0.85),
     at: (x, y, z) => skull.at((x - seat[0]) / hs, (y - seat[1]) / hs, (z - seat[2]) / hs) * hs,
-    center: [seat[0] - 0.2 * hs, seat[1] - 0.05 * hs, seat[2]],
-    radius: 1.45 * hs,
+    center: [seat[0] + ((1.25 - long) / 2) * hs, seat[1] - 0.05 * hs, seat[2]],
+    radius: ((1.25 + long) / 2) * hs,
     blend: 0.17,
     part: PART.head,
     scale: 0.035,

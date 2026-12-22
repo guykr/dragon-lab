@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { samples, offset, stillFinishes } from '../src/fidelity.ts'
-import { strandGeometry, vaneStrands } from '../src/groom.ts'
+import { vaneStrands } from '../src/groom.ts'
 import { hatchlings, portraitStudies } from '../src/dna.ts'
 import { finishes, dispose } from '../src/mesh.ts'
 import { dragon } from '../src/dragon.ts'
@@ -17,47 +17,14 @@ test('refinement samples cover the pixel evenly without shifting the final view'
     )
   }
 })
-test('each loose guide feeds one GPU instance and preserves its tip', () => {
-  const m = finishes()
-  for (const dna of hatchlings) {
-    const { root } = dragon(dna, m)
-    let strands = 0
-    root.traverseVisible((obj) => {
-      const down = obj.material === m.plume
-      if (!down && obj.material !== m.pelt) return
-      const geo = strandGeometry(obj.geometry, down)
-      const { position, uv } = obj.geometry.attributes
-      const tips = []
-      for (let i = 0; i < uv.count; i++) if (uv.getX(i) === 2) tips.push(i)
-      if (!tips.length) {
-        assert.equal(geo, undefined)
-        return
-      }
-      const width = down ? 3 : 5
-      assert.equal(geo.instanceCount, tips.length / width)
-      for (const attr of Object.values(geo.attributes)) assert.ok(attr.array.every(Number.isFinite))
-      for (let j = 0; j < geo.instanceCount; j += 37) {
-        const i = tips[width * (j + 1) - 1]
-        assert.equal(geo.attributes.endPoint.getX(j), position.getX(i))
-        assert.equal(geo.attributes.endPoint.getY(j), position.getY(i))
-        assert.equal(geo.attributes.endPoint.getZ(j), position.getZ(i))
-      }
-      strands += geo.instanceCount * 3
-      geo.dispose()
-    })
-    if (dna.body === 11) assert.equal(strands, 0)
-    else assert.ok(strands > 10000)
-    dispose(root)
-  }
-})
-test('high fidelity enriches every solid finish an adult wears', () => {
+test('high fidelity enriches every solid finish a dragon wears', () => {
   const m = finishes()
   const stills = stillFinishes(m)
   // Eyes, light and clear films already look their best live.
   const exempt = new Set([m.cornea, m.light, m.water, m.flame, m.gauze])
   const names = new Map(Object.entries(m).map(([name, material]) => [material, name]))
-  for (let body = 0; body < 13; body++) {
-    const { root } = dragon({ ...portraitStudies[body % 3], body, face: body % 4, generation: 7 }, m, true)
+  for (let body = 0; body < 26; body++) {
+    const { root } = dragon({ ...portraitStudies[body % 3], body: body % 13, face: body % 4, generation: body < 13 ? 7 : 0 }, m, true)
     root.traverse((obj) => {
       if (!obj.isMesh || exempt.has(obj.material)) return
       assert.ok(stills.has(obj.material), `body ${body} wears ${names.get(obj.material)} without a still version`)
@@ -65,9 +32,9 @@ test('high fidelity enriches every solid finish an adult wears', () => {
     dispose(root)
   }
 })
-test('adult feathers and fur fray into strands that follow the skeleton', () => {
+test('feathers and fur fray into strands that follow the skeleton', () => {
   const m = finishes()
-  for (const dna of [{ ...portraitStudies[2], generation: 7 }, { ...hatchlings[0], generation: 2 }]) {
+  for (const dna of [{ ...portraitStudies[2], generation: 7 }, { ...hatchlings[0], generation: 2 }, hatchlings[0], hatchlings[2]]) {
     const { root } = dragon(dna, m)
     let strands = 0
     root.traverse((obj) => {

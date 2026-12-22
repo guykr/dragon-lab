@@ -72,10 +72,10 @@ export function walk(d: DNA, phase: number, amount = 1, run = 0): Motion {
     m[`${limb}${side}Fwd`] = f.fwd + (kind === 'crawl' ? 0.07 : 0)
     m[`${limb}${side}Up`] = f.up
     // Flippers row flat along the ground. They lie almost straight, so they reach
-    // forward rather than back.
+    // forward rather than back, and the short ones of a pup are drawn in.
     m[`${limb}${side}Heel`] = f.heel * (kind === 'crawl' ? 0.15 : 1)
     m[`${limb}${side}Toe`] = kind === 'crawl' ? 0 : f.toe
-    if (kind === 'crawl') m[`${limb}${side}Out`] = 0.35 * f.up + 0.3 * Math.max(0, f.fwd)
+    if (kind === 'crawl') m[`${limb}${side}Out`] = 0.35 * f.up + 0.3 * Math.max(0, f.fwd) - 0.15 * (1 - age) ** 2
   }
   const tail = (wide: number, lag: number, at = 0) => {
     for (const i of [0, 1, 2] as const) m[`tail${i}`] = wide * (1 + 0.5 * i) * sin(c - lag * i + at)

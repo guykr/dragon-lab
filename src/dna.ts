@@ -55,6 +55,8 @@ export const unlocked = (m: Mutation | undefined, n: number) =>
   n >= mutationLevel || (coats as readonly unknown[]).includes(m)
 export const inheritanceChance = 0.35
 export const level = (d: DNA) => (d.generation ?? 0) + 1
+// The jaw forms at level three. Until then the mouth stays shut.
+export const weaned = (d: DNA) => level(d) > 2
 // Skeletal maturity peaks at level 8. Older dragons still gain scale.
 export const maturity = (d: DNA) => Math.min(1, ((level(d) - 1) / 7) ** 0.86)
 // Fast juvenile growth tapers so even old bloodlines stay on the plinth.
