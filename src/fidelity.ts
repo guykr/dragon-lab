@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Materials } from './mesh.ts'
-import { strandGeometry, strandMaterial } from './groom.ts'
+import { strandGeometry, strandMaterial, vaneStrands } from './groom.ts'
 import { fibers } from './hide.ts'
+import { gem, plated, plume, sail } from './scales.ts'
 
 export const samples = 16
 
@@ -13,13 +14,27 @@ export function offset(index: number) {
   return [(x + 0.5) / 4 - 0.5, (y + 0.5) / 4 - 0.5]
 }
 
+// Finishes with a richer version for stills. A finish missing here only gains
+// smoother edges and light, so extend this whenever adults get a new one.
+export function stillFinishes(materials: Materials) {
+  return new Map<T.Material, T.Material>([
+    [materials.plume, fibers(true, true)],
+    [materials.crust, plated('crust', true)],
+    [materials.slick, plated('slick', true)],
+    [materials.claw, plated('claw', true)],
+    [materials.sail, sail(true)],
+    [materials.vane, plume(true)],
+    [materials.gem, gem(true)],
+  ])
+}
+
 export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
   const hdr = renderer.extensions.has('EXT_color_buffer_float')
   const type = hdr ? T.HalfFloatType : T.UnsignedByteType
   const shot = new T.WebGLRenderTarget(1, 1, { type })
   const average = new T.WebGLRenderTarget(1, 1, { type, depthBuffer: false })
-  const hair = strandMaterial(),
-    vane = fibers(true, true)
+  const hair = strandMaterial()
+  const stills = stillFinishes(materials)
   let room: T.WebGLRenderTarget | undefined
   if (hdr) {
     const generator = new T.PMREMGenerator(renderer)
@@ -30,30 +45,44 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
   }
   // Keep the live scene unchanged outside a sample. Children are disposed
   // with their parent dragon, including when changing parents in Combine.
-  const prepared = new WeakMap<T.Group, (on: boolean) => void>()
+  const prepared = new WeakMap<T.Group, { detail: (on: boolean) => void; sculpted: boolean }>()
   function prepare(root: T.Group) {
-    const plumes: T.Mesh[] = [],
-      strands: T.Mesh[] = []
+    const swaps: [T.Mesh, T.Material, T.Material][] = [],
+      strands: T.Mesh[] = [],
+      owners: T.Mesh[] = []
     root.traverse((obj) => {
       if (!(obj instanceof T.Mesh)) return
-      if (obj.material === materials.plume) plumes.push(obj)
-      if (obj.material === materials.pelt || obj.material === materials.plume) {
-        const geometry = strandGeometry(obj.geometry, obj.material === materials.plume)
-        if (!geometry) return
-        const hairs = new T.Mesh(geometry, hair)
-        hairs.frustumCulled = false
-        hairs.receiveShadow = true
-        hairs.visible = false
-        obj.add(hairs)
-        strands.push(hairs)
-      }
+      const still = stills.get(obj.material)
+      if (still) swaps.push([obj, obj.material, still])
+      const down = obj.material === materials.plume
+      const geometry =
+        obj.material === materials.vane
+          ? vaneStrands(obj.geometry)
+          : down || obj.material === materials.pelt
+            ? strandGeometry(obj.geometry, down)
+            : undefined
+      if (!geometry) return
+      let hairs: T.Mesh
+      if (obj instanceof T.SkinnedMesh) {
+        const skinned = new T.SkinnedMesh(geometry, hair)
+        skinned.bind(obj.skeleton, obj.bindMatrix)
+        hairs = skinned
+      } else hairs = new T.Mesh(geometry, hair)
+      hairs.frustumCulled = false
+      hairs.receiveShadow = true
+      hairs.visible = false
+      strands.push(hairs)
+      owners.push(obj)
     })
-    const switchQuality = (on: boolean) => {
-      for (const mesh of plumes) mesh.material = on ? vane : materials.plume
+    // Attach afterwards, so the walk above never visits its own additions.
+    for (const [i, hairs] of strands.entries()) owners[i].add(hairs)
+    const detail = (on: boolean) => {
+      for (const [mesh, live, still] of swaps) mesh.material = on ? still : live
       for (const mesh of strands) mesh.visible = on
     }
-    prepared.set(root, switchQuality)
-    return switchQuality
+    const entry = { detail, sculpted: swaps.some(([, live]) => live === materials.crust || live === materials.slick) }
+    prepared.set(root, entry)
+    return entry
   }
   // Average linear, premultiplied RGBA with constant blend weights. This
   // avoids a third full-size texture and preserves transparent PNG edges.
@@ -103,7 +132,7 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
     key: T.DirectionalLight,
     i: number,
   ) {
-    const detail = prepared.get(root) ?? prepare(root)
+    const { detail, sculpted } = prepared.get(root) ?? prepare(root)
     renderer.getDrawingBufferSize(size)
     const scale = Math.min(1, Math.sqrt(4400000 / (size.x * size.y)))
     const width = Math.max(1, Math.round(size.x * scale)),
@@ -113,7 +142,8 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
     const oldEnvironment = scene.environment,
       oldIntensity = scene.environmentIntensity
     const clear = renderer.autoClear,
-      keyPosition = key.position.clone()
+      keyPosition = key.position.clone(),
+      { normalBias } = key.shadow
     const [x, y] = offset(i)
     const view = lens.copy(camera)
     view.projectionMatrix.elements[12] += (2 * x) / width
@@ -127,6 +157,9 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
       scene.environmentIntensity = 0.127
       key.position.x += Math.cos(angle) * radius
       key.position.z += Math.sin(angle) * radius
+      // Plates are thinner than the live offset, which hides the shadows they
+      // cast on each other. Moving the key averages out the noise it prevents.
+      if (sculpted) key.shadow.normalBias = 0.004
       renderer.setRenderTarget(shot)
       renderer.render(scene, view)
       renderer.setRenderTarget(average)
@@ -144,6 +177,7 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
       scene.environment = oldEnvironment
       scene.environmentIntensity = oldIntensity
       key.position.copy(keyPosition)
+      key.shadow.normalBias = normalBias
       detail(false)
     }
   }

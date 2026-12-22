@@ -28,16 +28,53 @@ const noise = `
   }
 `
 
-export function plated(kind: 'crust' | 'slick' | 'claw') {
+const stillSkin = `
+        vec3 cs;float cid;
+        float cell=grain(restP*96.+(broad-.5)*2.,.02,.3,cid,cs);
+        float close=1.-smoothstep(.0012,.004,width);
+        float mottle=n3(restP*29.)*.55+n3(restP*61.)*.45;
+        float fleck=smoothstep(.68,.86,n3(restP*47.+11.));
+        float polish=smoothstep(.3,.7,broad*.6+mottle*.4);
+        // Pigment pools between the cells and lightens over their crowns.
+        diffuseColor.rgb*=mix(1.,(.78+.29*cell)*(.9+.2*cid),close);
+        diffuseColor.rgb*=1.+(mottle-.5)*.7;
+        diffuseColor.rgb+=sqrt(diffuseColor.rgb)*fleck*.05;
+        relief+=mottle*.0045;
+        bump+=cs*close*.2;
+        // Settle dark into the creases and lift the worn crowns, relative to
+        // the light the sculpt already baked into them.
+        float lit=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
+        diffuseColor.rgb*=.66+.56*smoothstep(.0,.3,lit);
+`
+const stillHorn = `
+        // Keratin: fine growth fibers under worn, polished patches.
+        float fiber=n3(restP*vec3(150.,26.,150.))*.6+n3(restP*vec3(260.,60.,260.))*.4;
+        float stain=n3(restP*vec3(19.,8.,19.)+3.);
+        float close=1.-smoothstep(.002,.007,width);
+        float polish=smoothstep(.3,.7,broad*.7+stain*.3);
+        diffuseColor.rgb*=(1.+(fiber-.5)*.5*close)*(.8+.4*stain);
+        relief+=fiber*.0016*close;
+`
+
+// The `still` finishes are for high fidelity. Its sixteen samples resolve
+// detail that would shimmer in motion, under a coat that catches the room.
+export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
   const wet = kind === 'slick',
     claw = kind === 'claw'
-  const mat = new T.MeshStandardMaterial({
+  const look = {
     vertexColors: true,
     side: T.DoubleSide,
     roughness: wet ? 0.44 : claw ? 0.6 : 0.66,
     metalness: 0.02,
-  })
-  mat.customProgramCacheKey = () => 'plated-' + kind
+  }
+  const mat = still
+    ? new T.MeshPhysicalMaterial({
+        ...look,
+        clearcoat: wet ? 0.85 : claw ? 0.6 : 0.34,
+        clearcoatRoughness: wet ? 0.16 : claw ? 0.27 : 0.36,
+      })
+    : new T.MeshStandardMaterial(look)
+  mat.customProgramCacheKey = () => 'plated-' + kind + (still ? '-still' : '')
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec3 restP; varying vec2 fine;\n' +
@@ -52,7 +89,7 @@ export function plated(kind: 'crust' | 'slick' | 'claw') {
         // Vertex colors above one carry heat or bioluminescence.
         vec3 heat=max(vColor.rgb-1.,vec3(0.));
         diffuseColor.rgb*=min(vColor.rgb,vec3(1.));
-        float width=length(fwidth(restP));
+        float width=length(fwidth(restP))${still ? '*.25' : ''};
         float focus=1.-smoothstep(.004,.02,width);
         float broad=n3(restP*7.)*.6+n3(restP*17.)*.4;
         float pore=n3(restP*${claw ? 'vec3(60.,46.,60.)' : '92.'})*.62+n3(restP*188.)*.38;
@@ -71,6 +108,7 @@ export function plated(kind: 'crust' | 'slick' | 'claw') {
           diffuseColor.rgb*=mix(1.,(.62+.42*g)*(.88+.24*mix(is,il,fine.y)),fine.x);
           bump=fine.x*(ss*near*mix(.3,.08,fine.y)+sl*mid*.36*fine.y);
         }
+        ${still ? (claw ? stillHorn : stillSkin) : ''}
       `,
         )
         .replace(
@@ -86,7 +124,7 @@ export function plated(kind: 'crust' | 'slick' | 'claw') {
         // Keep bumps on the horizon from flipping away and catching stray light.
         vec3 eyeward=normalize(vViewPosition);
         normal=normalize(normal+eyeward*max(0.,.12-dot(normal,eyeward)));
-        if(fine.x>.01){
+        if(${still ? 'dot(bump,bump)>1.e-8' : 'fine.x>.01'}){
           vec3 tilt=normalMatrix*bump;
           tilt*=length(bump)/max(length(tilt),1.e-5);
           tilt-=normal*dot(normal,tilt);
@@ -99,15 +137,33 @@ export function plated(kind: 'crust' | 'slick' | 'claw') {
         totalEmissiveRadiance+=heat+sqrt(diffuseColor.rgb)*rim*${wet ? 'vec3(.05,.085,.11)' : 'vec3(.06,.04,.03)'};
       `,
         )
+    if (still)
+      shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <lights_physical_fragment>',
+        `
+        #include <lights_physical_fragment>
+        // The coat wears off in the creases and over broad patches.
+        material.clearcoat*=smoothstep(.02,.2,tone)*(.45+.55*polish);
+      `,
+      )
+      // Bend the coat with the scales, so each one catches its own highlight.
+      .replace(
+        '#include <clearcoat_normal_fragment_maps>',
+        'clearcoatNormal=normalize(mix(clearcoatNormal,normal,.7));',
+      )
   }
   return mat
 }
 
 // Taut skin between the wing fingers. Veins branch outward from each seam and
 // light passes through where the web is thinnest.
-export function sail() {
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.55 })
-  mat.customProgramCacheKey = () => 'sail'
+export function sail(still = false) {
+  const look = { vertexColors: true, side: T.DoubleSide, roughness: 0.55 }
+  const mat = still
+    ? new T.MeshPhysicalMaterial({ ...look, clearcoat: 0.3, clearcoatRoughness: 0.38 })
+    : new T.MeshStandardMaterial(look)
+  mat.customProgramCacheKey = () => (still ? 'sail-still' : 'sail')
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec2 web; varying vec3 restP;\n' +
@@ -135,6 +191,19 @@ export function sail() {
         // Warm webs carry dark veins, cool ones pale veins.
         diffuseColor.rgb*=1.+vein*mix(-.34,.6,step(vColor.r,vColor.b));
         float relief=n3(restP*vec3(16.))*.012;
+        ${
+          still
+            ? `
+        // Capillaries between the veins, and taut wrinkles fanning from the seams.
+        float hairline=abs(n3(vec3(restP.xy*13.+restP.z*9.,web.y*7.)+bend*3.)-.5);
+        float capillary=(1.-smoothstep(.0,.07,hairline))*thin;
+        float wrinkle=n3(vec3(fract(web.x)*15.+bend*9.,web.y*5.,floor(web.x)*5.));
+        diffuseColor.rgb*=(1.+capillary*mix(-.26,.2,step(vColor.r,vColor.b)))*(.95+.1*wrinkle);
+        thin*=1.-.4*capillary;
+        relief+=wrinkle*.008+vein*.007+capillary*.003;
+        `
+            : ''
+        }
       `,
         )
         .replace(
@@ -200,9 +269,12 @@ export function water() {
 // Feathers, leaves and tufts of fur. uv.x runs across the vane from -1 to 1
 // plus four times a seed, uv.y along it plus twice the kind: 0 feather, 1 leaf,
 // 2 fur.
-export function plume() {
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.92 })
-  mat.customProgramCacheKey = () => 'adult-plume'
+export function plume(still = false) {
+  const look = { vertexColors: true, side: T.DoubleSide, roughness: 0.92 }
+  const mat = still
+    ? new T.MeshPhysicalMaterial({ ...look, roughness: 0.72, sheen: 0.24, sheenColor: 0xffeddb, sheenRoughness: 0.5 })
+    : new T.MeshStandardMaterial(look)
+  mat.customProgramCacheKey = () => (still ? 'adult-plume-still' : 'adult-plume')
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec2 vane; varying vec3 restP;\n' +
@@ -226,13 +298,14 @@ export function plume() {
           // Barbs part near the rim, as on a worn feather.
           float along=fract(barb*.34+seed*3.7+step(0.,x)*11.);
           if(gap>.74&&ax>.5+.4*fract(gap*17.)&&abs(along-.5)<.5*(ax-.4))discard;
-          float near=1.-smoothstep(.07,.26,fwidth(barb));
+          float near=1.-smoothstep(.07,.26,fwidth(barb)${still ? '*.25' : ''});
           float line=sin(barb*12.566);
           diffuseColor.rgb*=1.+.2*line*near+(h31(vec3(id,seed,2.))-.5)*.2;
           slope=cos(barb*12.566)*.32*near;
           float shaft=1.-smoothstep(.025,.075,ax);
           diffuseColor.rgb=mix(diffuseColor.rgb,sqrt(diffuseColor.rgb)*.72,shaft*.6*(1.-y));
           diffuseColor.rgb*=1.-.26*(1.-smoothstep(.06,.24,ax))*(1.-shaft);
+          ${still ? `diffuseColor.rgb*=(.74+.5*n3(vec3(barb*2.6,ax*3.,seed)))*(.8+.34*y);` : ''}
         }else if(kind<1.5){
           float rib=(y-ax*.3)*8.;
           float vein=1.-smoothstep(.0,.13,abs(fract(rib)-.5)*(1.+ax));
@@ -245,6 +318,14 @@ export function plume() {
           float strand=n3(vec3(x*9.+seed*5.,y*2.4,seed));
           diffuseColor.rgb*=.66+.68*strand;
           slope=(strand-.5)*1.1;
+          ${
+            still
+              ? `
+          float hair=n3(vec3(x*31.+seed*5.,y*3.1,seed+4.));
+          diffuseColor.rgb*=.68+.64*hair;
+          slope+=(hair-.5)*1.4;`
+              : ''
+          }
           if(y>.55&&n3(vec3(x*7.+seed,seed,3.))>1.45-y)discard;
         }
       `,
@@ -266,14 +347,22 @@ export function plume() {
         totalEmissiveRadiance+=heat+diffuseColor.rgb*through*(kind<1.5&&kind>.5?.3:.13)+sqrt(diffuseColor.rgb)*rim*.05;
       `,
         )
+    if (still)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_physical_fragment>',
+        '#include <lights_physical_fragment>\n material.sheenColor*=diffuseColor.rgb;',
+      )
   }
   return mat
 }
 
 // Cut crystal: hard facets over a lit core.
-export function gem() {
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.16, metalness: 0.05 })
-  mat.customProgramCacheKey = () => 'gem'
+export function gem(still = false) {
+  const look = { vertexColors: true, flatShading: true, roughness: 0.16, metalness: 0.05 }
+  const mat = still
+    ? new T.MeshPhysicalMaterial({ ...look, clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 0.7 })
+    : new T.MeshStandardMaterial(look)
+  mat.customProgramCacheKey = () => (still ? 'gem-still' : 'gem')
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec3 restP;\n' +

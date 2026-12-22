@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { samples, offset } from '../src/fidelity.ts'
-import { strandGeometry } from '../src/groom.ts'
-import { hatchlings } from '../src/dna.ts'
+import { samples, offset, stillFinishes } from '../src/fidelity.ts'
+import { strandGeometry, vaneStrands } from '../src/groom.ts'
+import { hatchlings, portraitStudies } from '../src/dna.ts'
 import { finishes, dispose } from '../src/mesh.ts'
 import { dragon } from '../src/dragon.ts'
 
@@ -47,6 +47,40 @@ test('each loose guide feeds one GPU instance and preserves its tip', () => {
     })
     if (dna.body === 11) assert.equal(strands, 0)
     else assert.ok(strands > 10000)
+    dispose(root)
+  }
+})
+test('high fidelity enriches every solid finish an adult wears', () => {
+  const m = finishes()
+  const stills = stillFinishes(m)
+  // Eyes, light and clear films already look their best live.
+  const exempt = new Set([m.cornea, m.light, m.water, m.flame, m.gauze])
+  const names = new Map(Object.entries(m).map(([name, material]) => [material, name]))
+  for (let body = 0; body < 13; body++) {
+    const { root } = dragon({ ...portraitStudies[body % 3], body, face: body % 4, generation: 7 }, m, true)
+    root.traverse((obj) => {
+      if (!obj.isMesh || exempt.has(obj.material)) return
+      assert.ok(stills.has(obj.material), `body ${body} wears ${names.get(obj.material)} without a still version`)
+    })
+    dispose(root)
+  }
+})
+test('adult feathers and fur fray into strands that follow the skeleton', () => {
+  const m = finishes()
+  for (const dna of [{ ...portraitStudies[2], generation: 7 }, { ...hatchlings[0], generation: 2 }]) {
+    const { root } = dragon(dna, m)
+    let strands = 0
+    root.traverse((obj) => {
+      if (obj.material !== m.vane) return
+      const geo = vaneStrands(obj.geometry)
+      if (!geo) return
+      for (const attr of Object.values(geo.attributes)) assert.ok(attr.array.every(Number.isFinite))
+      assert.equal(!!geo.attributes.skinIndex, !!obj.isSkinnedMesh)
+      assert.ok(geo.attributes.color.array.every((v) => v <= 1))
+      strands += geo.instanceCount * 3
+      geo.dispose()
+    })
+    assert.ok(strands > 10000 && strands < 400000, `${strands} strands`)
     dispose(root)
   }
 })
