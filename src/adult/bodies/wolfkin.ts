@@ -2,6 +2,7 @@ import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
 import { dim, mixC, step, type Hide, type Rgb } from '../../plating.ts'
 import { wolf } from '../heads/wolf.ts'
+import { foxwolf, gryphwolf, guardian } from '../heads/wolves.ts'
 import { mane } from '../mane.ts'
 import { lock } from '../pelt.ts'
 import { claws, foreleg, hindleg, muscle, type Foreleg, type Hindleg } from '../limbs.ts'
@@ -197,7 +198,7 @@ function build(kit: Kit): Body {
 export const wolfkin: Plan = {
   down: true,
   pelt,
-  heads: { 2: wolf },
+  heads: { 0: foxwolf, 1: gryphwolf, 2: wolf, 3: guardian },
   k: 0.01,
   x0: 760,
   ground: 805,

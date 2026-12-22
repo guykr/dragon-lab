@@ -190,7 +190,8 @@ export interface Coat {
 
 // Pack scales over the skin, relax them, then cut each one to its Voronoi cell.
 // Neighbors share their borders exactly, so the plates tile like real hide.
-export function plates(out: Hide, finish: Finish, field: Field, skin: number[], coat: Coat) {
+// `known` holds the normal and sample at each vertex when the skin has already read them.
+export function plates(out: Hide, finish: Finish, field: Field, skin: number[], coat: Coat, known?: { n: V[]; s: Sample[] }) {
   if (replaying()) return skip(coat.rng)
   const { rng, keep } = counted(coat.rng)
   const order = Uint32Array.from({ length: skin.length / 3 }, (_, i) => i)
@@ -215,8 +216,12 @@ export function plates(out: Hide, finish: Finish, field: Field, skin: number[], 
   const cellOf = (x: number) => Math.floor(x / HASH) + 512
   const code = (i: number, j: number, k: number) => i + 1024 * (j + 1024 * k)
   function around(p: V, r: number, visit: (i: number) => boolean | void) {
-    const [i0, j0, k0] = p.map((x) => cellOf(x - r)),
-      [i1, j1, k1] = p.map((x) => cellOf(x + r))
+    const i0 = cellOf(p[0] - r),
+      j0 = cellOf(p[1] - r),
+      k0 = cellOf(p[2] - r),
+      i1 = cellOf(p[0] + r),
+      j1 = cellOf(p[1] + r),
+      k1 = cellOf(p[2] + r)
     for (let k = k0; k <= k1; k++)
       for (let j = j0; j <= j1; j++)
         for (let i = i0; i <= i1; i++) {
@@ -229,9 +234,7 @@ export function plates(out: Hide, finish: Finish, field: Field, skin: number[], 
     if (!hash.has(c)) hash.set(c, [])
     hash.get(c)!.push(i)
   }
-  function seed(p: V): Seed | undefined {
-    const n = field.normal(...p)
-    const s = field.sample(...p)
+  function seed(p: V, n = field.normal(...p), s = field.sample(...p)): Seed | undefined {
     const r = coat.size(p, n, s)
     if (!r) return
     let f = add(s.flow, n, -dot(s.flow, n))
@@ -240,16 +243,20 @@ export function plates(out: Hide, finish: Finish, field: Field, skin: number[], 
     f = unit(f)
     return { p, n, f, b: cross(n, f), s, r, e: coat.stretch(s, p) }
   }
+  let widest = 0
   for (const v of order) {
     const p: V = [skin[v * 3], skin[v * 3 + 1], skin[v * 3 + 2]]
-    const c = seed(p)
+    const c = known ? seed(p, known.n[v], known.s[v]) : seed(p)
     if (!c) continue
     let free = true
-    around(p, 0.4, (i) => {
+    // No seed further away than this can crowd it.
+    around(p, Math.min(0.4, 0.44 * (widest + c.r) * Math.max(1, c.e)), (i) => {
       const o = seeds[i],
-        d = sub(o.p, p)
-      const along = dot(d, c.f)
-      const gap = dot(d, d) - along * along * (1 - 1 / c.e ** 2)
+        dx = o.p[0] - p[0],
+        dy = o.p[1] - p[1],
+        dz = o.p[2] - p[2]
+      const along = dx * c.f[0] + dy * c.f[1] + dz * c.f[2]
+      const gap = dx * dx + dy * dy + dz * dz - along * along * (1 - 1 / c.e ** 2)
       if (gap < (0.43 * (o.r + c.r)) ** 2) {
         free = false
         return true
@@ -258,6 +265,7 @@ export function plates(out: Hide, finish: Finish, field: Field, skin: number[], 
     if (!free) continue
     store(p, seeds.length)
     seeds.push(c)
+    widest = Math.max(widest, c.r)
   }
   // Cell of one seed in its tangent plane.
   function cell(i: number) {

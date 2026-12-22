@@ -28,8 +28,9 @@ export function gazers(
   const pigment = new T.Color(...kit.eye).multiplyScalar(eye.glow + (1 - eye.glow) * kit.youth)
   // Cubs look out of round, wide-open eyes with large pupils.
   const ripe = (eye.age ?? 1) * kit.age,
-    tilt = eye.tilt * kit.age,
-    open = eye.open.map((x, i) => x + ([0.86, 0.95][i] - x) * kit.youth)
+    // The outer corners droop a little until the brow hardens.
+    tilt = eye.tilt * kit.age - 0.24 * kit.youth,
+    open = eye.open.map((x, i) => x + ([0.94, 0.95][i] - x) * kit.youth)
   const cols = 14,
     rows = 12
   const pos: number[] = [],
@@ -43,8 +44,8 @@ export function gazers(
   const up: V = U[1] < 0 ? (U.map((x) => -x) as V) : U
   // A ball half out of its socket looks startled. Big eyes show a shallow dome
   // and leave the rest of the ball inside the head.
-  const flat = 1 - 0.5 * step(kit.youth, 0, 0.24)
-  const surface = (s: number, a: number, b: number, r: number): V => {
+  const dome = 1 - 0.5 * step(kit.youth, 0, 0.24)
+  const surface = (s: number, a: number, b: number, r: number, flat = dome): V => {
     const ca = Math.cos(a)
     const q = add(add(add([0, 0, 0], H, Math.sin(a) * r), N, ca * Math.cos(b) * r * flat), up, ca * Math.sin(b) * r)
     return [O[0] + q[0], O[1] + q[1], s * (O[2] + q[2])]
@@ -70,8 +71,10 @@ export function gazers(
   lens.setIndex(idx)
   head.add(new T.Mesh(lens, materials.cornea))
 
-  const C = 16,
-    B = 6
+  // Soft lids are finer, so down can streak them and a blink can curve.
+  const soft = step(kit.youth, 0, 0.3)
+  const C = soft ? 44 : 16,
+    B = soft ? 9 : 6
   const lids = new T.BufferGeometry()
   const lp = new T.Float32BufferAttribute(new Float32Array(4 * (C + 1) * (B + 1) * 3), 3)
   const lc: number[] = [],
@@ -80,12 +83,20 @@ export function gazers(
   for (let q = 0; q < 4; q++)
     for (let i = 0; i <= C; i++) {
       // A dark, wet rim opens into the color of the skin it folds out of.
-      const o = surface(q < 2 ? -1 : 1, ((i / C) * 2 - 1) * 1.2, q % 2 ? -1.2 : 1.2, R * 1.2)
-      const around = skin([o[0] * hs + seat.x, o[1] * hs + seat.y, o[2] * hs])
+      const o = surface(q < 2 ? -1 : 1, ((i / C) * 2 - 1) * 1.2, q % 2 ? -1.2 : 1.2, R * (1.2 + 0.7 * soft))
+      let around = skin([o[0] * hs + seat.x, o[1] * hs + seat.y, o[2] * hs])
+      if (soft) {
+        // Between the dark rim of the eye and the open cheek.
+        const p = surface(q < 2 ? -1 : 1, ((i / C) * 2 - 1) * 1.2, q % 2 ? -1.2 : 1.2, R * 1.2)
+        around = mixC(around, skin([p[0] * hs + seat.x, p[1] * hs + seat.y, p[2] * hs]), 0.45)
+      }
       const fold = mixC(mixC(kit.palette.warm, around, 0.5), around, kit.youth)
       for (let j = 0; j <= B; j++) {
         const y = kit.youth
-        const tone = dim(fold, [0.12 - 0.07 * y, 0.3 - 0.18 * y, 0.55 - 0.2 * y, 0.68, 0.8, 0.88, 0.9][j])
+        const lash = 1 + 0.22 * soft * Math.sin(i * 12.9898 + j * 2.4 + q) * Math.sin(i * 4.1)
+        const tone = soft
+          ? dim(fold, [0.05, 0.07, 0.16, 0.62, 0.76, 0.8, 0.8, 0.8, 0.78, 0.74][j] * (j > 2 ? lash : 1))
+          : dim(fold, [0.12 - 0.07 * y, 0.3 - 0.18 * y, 0.55 - 0.2 * y, 0.68, 0.8, 0.88, 0.9][j])
         lc.push(...tone)
         lu.push(0.8 * grain * step(j, 1, 4), 0)
         const at = q * (C + 1) * (B + 1) + i * (B + 1) + j
@@ -118,6 +129,17 @@ export function gazers(
     const key = [closed, squint, raise, asym].join()
     if (key === last) return
     last = key
+    // A shut eye sinks back into the cheek instead of bulging through it.
+    const flat = dome * (1 - 0.3 * closed * soft)
+    if (soft) {
+      const ball = lens.attributes.position as T.BufferAttribute
+      let at = 0
+      for (const s of [-1, 1])
+        for (let i = 0; i <= cols; i++)
+          for (let j = 0; j <= rows; j++)
+            ball.setXYZ(at++, ...surface(s, ((i / cols) * 2 - 1) * 1.35, ((j / rows) * 2 - 1) * 1.35, R, flat))
+      ball.needsUpdate = true
+    }
     for (let q = 0; q < 4; q++) {
       const s = q < 2 ? -1 : 1,
         upper = q % 2 === 0
@@ -131,9 +153,16 @@ export function gazers(
           const start = edge + slant * (upper ? 1 - closed * 0.6 : 1)
           const end = upper ? 1.75 : -1.75
           const f = (j / B) ** 1.5
-          const b = start + (end - start) * f
+          let b = start + (end - start) * f
+          if (soft) {
+            // The dark rim keeps its width, and the lids meet in a low curve.
+            const low = -0.24 + 0.12 * a * a + (upper ? -0.03 : 0.03)
+            const from = edge + slant + (low - edge - slant) * closed
+            const rim = (upper ? 1 : -1) * 0.16
+            b = j < 3 ? from + (rim * j) / 2 : from + rim + (end - from - rim) * ((j - 2) / (B - 2)) ** 1.2
+          }
           const r = R * (1.045 + 0.07 * Math.sin(Math.min(1, j / 2) * 1.57))
-          lp.setXYZ(q * (C + 1) * (B + 1) + i * (B + 1) + j, ...surface(s, a, b, r))
+          lp.setXYZ(q * (C + 1) * (B + 1) + i * (B + 1) + j, ...surface(s, a, b, r, flat))
         }
     }
     lp.needsUpdate = true

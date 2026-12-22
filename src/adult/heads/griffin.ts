@@ -9,6 +9,55 @@ import { PART, type Coating, type Head, type HeadPlan, type Kit } from '../types
 
 const eye: V = [567.5, 443.5, 24.5]
 
+// The hooked bill. A chick's is gold, short and deep. It lengthens, hooks and turns
+// to bronze with age, but it is always there. A `flesh` color replaces both.
+export function hooked(out: Hide, kit: Kit, face: Field, inner: V, unit: number, lower: boolean, flesh?: Rgb) {
+  const { youth, preview, palette: P } = kit
+  const gold = hex('eda63a'),
+    bronze = mixC(P.horn, hex('b8752c'), 0.72)
+  const horn = flesh ?? mixC(bronze, gold, 0.95 * youth ** 0.7)
+  const tone = {
+    horn,
+    pale: mixC(horn, hex('f6dba0'), 0.5),
+    dark: flesh ? dim(flesh, 0.45) : mixC(dim(horn, 0.35), hex('24140f'), 0.5),
+  }
+  // Plant the root behind the skin, wherever this face ends.
+  const front = face.cast(inner, [-1, 0, 0])
+  const g = unit * (0.86 + 0.1 * youth),
+    long = (1 - 0.22 * youth) * (1 + 0.8 * (knob(kit.d, 'muzzle') / 100 - 1))
+  const place = (x: number, y: number, z: number): V => [
+    front[0] + (x + 7) * g * (x < 0 ? long : 1),
+    front[1] - y * g,
+    z * g,
+  ]
+  const hook = 1 - 0.45 * youth
+  if (lower)
+    mandible(
+      out,
+      {
+        ridge: [[26, 22], [0, 32], [-14, 30.5], [-24, 26], [-30, 21.5]],
+        edge: [[26, 12], [0, 18.5], [-14, 20.5], [-24, 21], [-30, 21]],
+        wide: [9, 13.4, 11, 6.6, 0.2],
+        lower,
+      },
+      place,
+      tone,
+      { preview, anchor: front },
+    )
+  else
+    mandible(
+      out,
+      {
+        ridge: [[22, -15], [0, -16], [-18, -11], [-33, 0], [-41, 15], [-40, 25 + 9 * hook]],
+        edge: [[22, 12], [0, 18.5], [-14, 20.5], [-26, 20], [-34, 22], [-39.5, 25 + 9 * hook]],
+        wide: [12, 15.6, 13.6, 9.6, 5, 0.1],
+      },
+      place,
+      tone,
+      { preview, anchor: front, nostril: [-9, -1, 4] },
+    )
+}
+
 // Griffin: a narrow raptor's face with a smooth hooked beak and plumed cheeks.
 // Landmarks come from docs/references/adult-storm-turnaround.png.
 function build(kit: Kit): Head {
@@ -49,55 +98,7 @@ function build(kit: Kit): Head {
     for (const s of [1, -1]) f.cone(hj(606, 466, 18 * s, 13), hj(568, 485, 7 * s, 9), mass)
   }
 
-  // A chick's bill is gold, short and deep. It lengthens, hooks and turns to
-  // bronze with age, but it is always there.
-  const gold = hex('eda63a'),
-    bronze = mixC(P.horn, hex('b8752c'), 0.72)
-  const horn = mixC(bronze, gold, 0.95 * kit.youth ** 0.7)
-  const tone = {
-    horn,
-    pale: mixC(horn, hex('f6dba0'), 0.5),
-    dark: mixC(dim(horn, 0.35), hex('24140f'), 0.5),
-  }
-  function bill(out: Hide, lower: boolean) {
-    const { youth, preview } = kit
-    // Plant the root behind the skin, wherever this face ends.
-    const inner = h(590, 466)
-    const front = face.cast(inner, [-1, 0, 0])
-    const g = hk * (0.86 + 0.1 * youth),
-      long = (1 - 0.22 * youth) * (1 + 0.8 * (knob(kit.d, 'muzzle') / 100 - 1))
-    const place = (x: number, y: number, z: number): V => [
-      front[0] + (x + 7) * g * (x < 0 ? long : 1),
-      front[1] - y * g,
-      z * g,
-    ]
-    const hook = 1 - 0.45 * youth
-    if (lower)
-      mandible(
-        out,
-        {
-          ridge: [[26, 22], [0, 32], [-14, 30.5], [-24, 26], [-30, 21.5]],
-          edge: [[26, 12], [0, 18.5], [-14, 20.5], [-24, 21], [-30, 21]],
-          wide: [9, 13.4, 11, 6.6, 0.2],
-          lower,
-        },
-        place,
-        tone,
-        { preview, anchor: front },
-      )
-    else
-      mandible(
-        out,
-        {
-          ridge: [[22, -15], [0, -16], [-18, -11], [-33, 0], [-41, 15], [-40, 25 + 9 * hook]],
-          edge: [[22, 12], [0, 18.5], [-14, 20.5], [-26, 20], [-34, 22], [-39.5, 25 + 9 * hook]],
-          wide: [12, 15.6, 13.6, 9.6, 5, 0.1],
-        },
-        place,
-        tone,
-        { preview, anchor: front, nostril: [-9, -1, 4] },
-      )
-  }
+  const bill = (out: Hide, lower: boolean) => hooked(out, kit, face, h(590, 466), hk, lower)
 
   const paint: Coating['paint'] = (p, n, s, q, open) => {
     const lit = step(open, 0.4, 0.96)

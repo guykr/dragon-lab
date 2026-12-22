@@ -15,6 +15,8 @@ export interface Style3 {
 }
 
 const STRIDE = 18
+// First corner of each edge of a cell, four edges along each axis in turn.
+const EDGES = [0, 2, 4, 6, 0, 4, 1, 5, 0, 1, 2, 3]
 export interface Sample {
   flow: V
   scale: number
@@ -65,6 +67,14 @@ export class Field {
       r[o + 7] -= fade * (r[o + 7] + depth)
       r[o + 8] = blend
     }
+  }
+  // Draw every mass toward the midline and lift it.
+  tuck(narrow: number, lift: number) {
+    for (let i = 0; i < this.count; i++)
+      for (const k of [0, 4]) {
+        this.rows[i * STRIDE + k + 1] += lift
+        this.rows[i * STRIDE + k + 2] *= narrow
+      }
   }
   // Repeat the masses of one part on the other side of the body.
   mirror(part: number) {
@@ -273,21 +283,15 @@ export class Field {
                   hits = 0
                 for (let e = 0; e < 12; e++) {
                   const axis = e >> 2,
-                    u = e & 1,
-                    v = (e >> 1) & 1
-                  const p = [0, 0, 0]
-                  p[(axis + 1) % 3] = u
-                  p[(axis + 2) % 3] = v
-                  const a = p[0] + 2 * p[1] + 4 * p[2],
+                    a = EDGES[e],
                     b = a + (1 << axis)
                   if (((mask >> a) & 1) === ((mask >> b) & 1)) continue
-                  const va = grid[o + p[0] + N * p[1] + N * N * p[2]]
-                  p[axis] = 1
-                  const vb = grid[o + p[0] + N * p[1] + N * N * p[2]]
-                  p[axis] = va / (va - vb)
-                  sx += p[0]
-                  sy += p[1]
-                  sz += p[2]
+                  const va = grid[o + (a & 1) + N * ((a >> 1) & 1) + N * N * (a >> 2)],
+                    vb = grid[o + (b & 1) + N * ((b >> 1) & 1) + N * N * (b >> 2)]
+                  const cut = va / (va - vb)
+                  sx += axis === 0 ? cut : a & 1
+                  sy += axis === 1 ? cut : (a >> 1) & 1
+                  sz += axis === 2 ? cut : a >> 2
                   hits++
                 }
                 const gi = bi * B + i,
@@ -305,7 +309,11 @@ export class Field {
               }
         }
     for (let c = 0; c < crossings.length; c += 5) {
-      const [i, j, k, axis, solid] = crossings.slice(c, c + 5)
+      const i = crossings[c],
+        j = crossings[c + 1],
+        k = crossings[c + 2],
+        axis = crossings[c + 3],
+        solid = crossings[c + 4]
       const at = (u: number, v: number) => {
         const p = [i, j, k]
         p[(axis + 1) % 3] -= u

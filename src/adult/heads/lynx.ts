@@ -210,8 +210,9 @@ function build(kit: Kit): Head {
     }
   }
   function teeth(out: Hide, s: number, lower: boolean) {
+    if (age < 0.45) return
     const n = 13,
-      milk = 0.05 + 0.95 * step(age, 0.1, 0.9)
+      milk = 0.02 + 0.98 * step(age, 0.3, 0.9)
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1)
       const canine = lower ? i === 1 : i === 1 || i === 4

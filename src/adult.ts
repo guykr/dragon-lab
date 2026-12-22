@@ -3,7 +3,7 @@ import type { Style } from './dragon.ts'
 import { lights } from './elements.ts'
 import { growth, knob, maturity, random, type DNA } from './dna.ts'
 import { cursorGaze, expression, type GazeInput } from './eyes.ts'
-import { Field } from './field.ts'
+import { Field, type Sample } from './field.ts'
 import { moveBody, moveHead, type Motion } from './gestures.ts'
 import type { Materials, V } from './mesh.ts'
 import { crown } from './adult/crowns.ts'
@@ -127,6 +127,8 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   head.position.copy(seat)
   rig.add(head)
   const hinge = h(...skull.hinge)
+  // Jaws sculpted open stay shut through childhood.
+  const shut = step(youth, 0, 0.6)
   const jaw = new T.Bone()
   jaw.name = 'Jaw'
   jaw.position.set((hinge[0] - seat.x) / hs, (hinge[1] - seat.y) / hs, 0)
@@ -165,7 +167,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   babyFace(field, kit, face.eye, skull)
   skull.ears?.(field)
   skull.jaw(jawField)
-  babyJaw(jawField, kit)
+  babyJaw(jawField, kit, skull)
   const bind = (p: V, part = field.sample(...p).part): number[] => {
     if (part === PART.head) return [2, 0, 0, 0, 1, 0, 0, 0]
     if (part === PART.tail) {
@@ -213,7 +215,10 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   // Lineages that hatch in fur or feathers molt instead of going bare.
   const downy = !!body.plate.shape || !!pelt || (!!plan.down && youth > 0)
   const up: V = [0, 0.3, 0]
-  function skin(out: Hide, f: Field, coat: Coating, mesh: { pos: number[]; idx: number[] }) {
+  type Shell = { pos: number[]; idx: number[]; n?: V[]; s?: Sample[] }
+  function skin(out: Hide, f: Field, coat: Coating, mesh: Shell) {
+    mesh.n = []
+    mesh.s = []
     const nor: number[] = [],
       uv: number[] = [],
       parts: number[] = [],
@@ -224,6 +229,8 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
       nor.push(...n)
       const s = f.sample(...p),
         q = kit.unhead(p)
+      mesh.n.push(n)
+      mesh.s.push(s)
       parts.push(s.part)
       const bare = coat.base?.(p, n, s, q)
       const open = f.open(p, n)
@@ -241,7 +248,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     out: Hide,
     f: Field,
     coat: Coating,
-    mesh: { pos: number[] },
+    mesh: Shell,
     scale: number,
     plate: Body['plate'] = body.plate,
   ) {
@@ -260,9 +267,9 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
           ? (p, s) => (s.part === PART.head || (pelt ? kit.wool(p, s) > 0 : unscaled(p, up, youth)) ? 'fur' : 'plate')
           : plate.shape,
       length: pelt && !plate.length ? (p, s) => (s.part === PART.head ? 2 : 2.7 * furry(kit.wool(p, s))) : plate.length,
-      nap: skull.nap && ((p, s) => (s.part === PART.head ? skull.nap!(kit.unhead(p)) : 0)),
+      nap: skull.nap ? (p, s) => (s.part === PART.head ? skull.nap!(kit.unhead(p)) : 0) : downy && youth ? (p, s) => (s.part === PART.head ? sleek(kit.unhead(p)) : 0) : undefined,
       paint: (p, n, s, open) => coat.paint(p, n, s, kit.unhead(p), open),
-    })
+    }, mesh.n && mesh.s && { n: mesh.n, s: mesh.s })
   }
 
   // Ventral shields. Every ray starts inside the body and finds the skin.
@@ -329,12 +336,22 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const fluff = (q: V) => {
     if (skull.fur) return skull.fur(q)
     const [ex, ey, ez] = face.eye
-    const ahead = q[0] - (ex - (body.plate.shape ? 64 : 58) + (body.plate.shape ? 100 : 128) * age * (1 - (pelt?.face ?? 0)))
+    // The muzzle stays downy until the face starts to harden.
+    const molt = age * step(age, 0.3, 1)
+    const ahead = q[0] - (ex - (body.plate.shape ? 64 : 58) - 12 * youth + (body.plate.shape ? 100 : 128) * molt * (1 - (pelt?.face ?? 0)))
     if (skull.leather && skull.leather(q) > 0.3) return 0
     if (ahead < 0) return 0
     const lid = Math.hypot(q[0] - ex, q[1] - ey, Math.abs(q[2]) - ez) / skull.eye.r
     if (lid < 1.3) return 0
-    return (pelt ? 0.03 - 0.008 * age : 0.03) + 0.045 * step(q[0], ex - 20, ex + 38) * step(lid, 1.3, 4)
+    // Short and fine where it begins, so it never ends in a hard line.
+    const short = 1 - youth * (1 - Math.max(0.5, step(ahead, 0, 34)))
+    return (pelt ? 0.03 - 0.008 * age : 0.03) * short + 0.045 * step(q[0], ex - 20, ex + 38) * step(lid, 1.3, 4)
+  }
+  // Around the nose and eyes it lies flat.
+  const sleek = (q: V) => {
+    const [ex, ey, ez] = face.eye
+    const lid = Math.hypot(q[0] - ex, q[1] - ey, Math.abs(q[2]) - ez) / skull.eye.r
+    return step(youth, 0, 0.4) * Math.max(1 - step(q[0], ex - 24, ex + 22), 0.8 * (1 - step(lid, 1.6, 3.4)))
   }
   const coat: Coating = {
     base: (p, n, s, q) =>
@@ -376,11 +393,19 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         coat.groove = mixC(coat.groove, top, 0.8 * light)
       }
       // A pale bib on cubs without belly shields.
-      const bib = belly || s.part === PART.limb || s.part === PART.paw ? 0 : youth ** 0.6 * (s.part === PART.head ? step(-n[1], 0.2, 0.8) : step(-n[0] * 0.8 - n[1] * 0.6, 0.12, 0.62))
-      return { ...coat, top: bib ? mixC(top, palette.belly, 0.95 * bib) : top }
+      const front = s.part === PART.head ? step(-n[1], 0.2, 0.8) : step(-n[0] * 0.8 - n[1] * 0.6, 0.12, 0.62)
+      // The breast makes a shelf under the jaw that faces up. It lies in the
+      // jaw's shadow already, so it keeps little of its own.
+      const shelf = s.part === PART.neck ? step(hinge[0] - p[0], 0, 0.2) : 0
+      const bib = belly || s.part === PART.limb || s.part === PART.paw ? 0 : youth ** 0.6 * Math.max(front, shelf)
+      if (!bib) return { ...coat, top }
+      // The skin under it is pale too, or gaps in the feathers look like holes.
+      const lit = 1 + bib * shelf * step(n[1], -0.3, 0.2) * (Math.min(2.6, 0.9 / Math.max(open, 0.05)) - 1)
+      const pale = dim(mixC(top, palette.belly, 0.95 * bib), Math.max(1, lit))
+      return { ...coat, top: pale, groove: mixC(coat.groove, pale, 0.8 * bib) }
     },
     size: (p, n, s, q) => {
-      if (s.part === PART.head && skull.fur && skull.base(p, n, s, q)) return 0
+      if (s.part === PART.head && (skull.fur || (downy && youth)) && skull.base(p, n, s, q)) return 0
       if (s.part === PART.head) return downy && (youth || pelt) ? fluff(q) : 0
       if (belly && s.part !== PART.limb && s.part !== PART.paw && underside(p) < 0.93) return 0
       return body.coat.size(p, n, s, q)
@@ -394,17 +419,59 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         size: (p, n, s, q) => (skull.jawCoat.base?.(p, n, s, q) || n[1] > 0.35 ? 0 : fluff(q)),
         paint: (p, n, s, q, open) => {
           const coat = skull.jawCoat.paint(p, n, s, q, open)
-          const top = fluff(q) ? mixC(coat.top, palette.belly, 0.5) : coat.top
+          // A cub's jaw ends inside the cheek, so it takes on its color there.
+          const cheek = Math.min(1, 2 * youth) * step(q[0], skull.hinge[0] - 62, skull.hinge[0] - 34)
+          const top = fluff(q) ? mixC(coat.top, palette.belly, 0.5 * (1 - cheek)) : coat.top
           return { ...coat, top, groove: mixC(coat.groove, top, 0.5) }
         },
       }
     : skull.jawCoat
+  // A cub's mouth is shut at rest. Whatever shows then is skin, darkening into
+  // the seam where the lips touch, and the lining only appears in a yawn.
+  const swing = -0.12 * skull.bite - skull.shut * shut,
+    sin = Math.sin(swing),
+    cos = Math.cos(swing)
+  const lips = (p: V, lower: boolean) => {
+    const x = p[0] - hinge[0],
+      y = p[1] - hinge[1],
+      s = lower ? sin : -sin
+    const q: V = [hinge[0] + x * cos - y * s, hinge[1] + x * s + y * cos, p[2]]
+    return (lower ? field : jawField).at(...q) / hk
+  }
+  // Lining that would show around a closed mouth. Noses and nostrils lie further off.
+  const bared = (p: V, s: { part: number }, q: V, lower: boolean) => {
+    if (s.part !== PART.head || (!lower && (skull.leather?.(q) ?? 0) > 0.3)) return false
+    const gap = lips(p, lower)
+    return gap > 0.3 && gap < 9
+  }
+  const sealed = (coat: Coating, lower: boolean): Coating =>
+    !youth || d.face === 1
+      ? coat
+      : {
+          ...coat,
+          base: (p, n, s, q) => {
+            const lining = coat.base?.(p, n, s, q)
+            return lining && bared(p, s, q, lower) ? undefined : lining
+          },
+          size: (p, n, s, q) => (downy && s.part === PART.head && coat.base?.(p, n, s, q) && bared(p, s, q, lower) ? fluff(q) : coat.size(p, n, s, q)),
+          paint: (p, n, s, q, open) => {
+            const paint = coat.paint(p, n, s, q, open)
+            if (s.part !== PART.head) return paint
+            // Down hides where the jaw runs into the cheek.
+            const mouth = lower && downy && !skull.fur ? 1 - step(q[0] - skull.hinge[0], -50, -26) : 1
+            const seam = Math.min(1, 2 * youth) * mouth * (1 - step(lips(p, lower), 0.3, 4.2))
+            const dark = (c: Rgb) => mixC(c, dim(palette.deep, 0.22), (downy && !skull.fur ? 0.6 : 0.85) * seam)
+            return seam ? { ...paint, top: dark(paint.top), groove: dark(paint.groove) } : paint
+          },
+        }
+  const faceCoat = sealed(coat, false),
+    lipCoat = sealed(chinCoat, true)
   const jawMesh = jawField.mesh(fine * 0.94)
   const front = field.mesh(fine, (x, y, z) => ahead(x, y, z) > -fine && boxed(x, y, z), [corner, opposite])
-  skin(torso, field, coat, front)
-  cover(torso, field, coat, front, 1)
-  skin(mouth, jawField, chinCoat, jawMesh)
-  cover(mouth, jawField, chinCoat, jawMesh, 1)
+  skin(torso, field, faceCoat, front)
+  cover(torso, field, faceCoat, front, 1)
+  skin(mouth, jawField, lipCoat, jawMesh)
+  cover(mouth, jawField, lipCoat, jawMesh, 1)
   skull.jawOrnaments(mouth, jawField)
 
   const trunk = field.mesh(coarse, (x, y, z) => ahead(x, y, z) <= coarse * 0.5 || !boxed(x, y, z, fine * 2))
@@ -644,7 +711,8 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     return [dx / reach, dz / reach]
   })
   // The widest a jaw opens before its corners tear.
-  const gape = 0.42
+  // A cub's jaw starts from shut, and would swing into its chest.
+  const gape = 0.42 - 0.36 * skull.shut * shut
   function pose(t: number, gaze?: GazeInput, motion?: Motion) {
     const breath = Math.sin(t * 1.83)
     const mood = emotion(t)
@@ -664,7 +732,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     moveHead(head, mood, motion)
     look(mood)
     glows.forEach((g) => g.tick(t))
-    jaw.rotation.z = skull.bite * (mood.bite - 0.12) - skull.shut * youth
+    jaw.rotation.z = skull.bite * (mood.bite - 0.12) - skull.shut * shut
     if (motion) jaw.rotation.z += (gape - jaw.rotation.z) * Math.min(1, motion.gape)
     for (const [q, chain] of [tails, twins].entries())
       chain.forEach((b, i) => {

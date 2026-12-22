@@ -2,6 +2,7 @@ import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
 import { add, dim, mixC, mixV, step, thorn, unit, type Hide, type Rgb } from '../../plating.ts'
 import { hex } from '../tones.ts'
+import { milk } from '../youth.ts'
 import { fan } from '../webs.ts'
 import { PART, type Coating, type Head, type HeadPlan, type Kit } from '../types.ts'
 
@@ -226,11 +227,12 @@ function build(kit: Kit): Head {
   }
   function teeth(out: Hide, s: number, lower: boolean) {
     const n = 15
+    if (age < 0.45) return
     for (let i = lower ? 2 : 0; i < n; i++) {
       const t = i / (n - 1)
       const x = 530 + 72 * t,
         z = 4 + 27 * t ** 0.95
-      const L = (i === 1 || i === 4 ? 7.6 : 5 + 0.8 * Math.sin(i * 2.4)) * hk * (lower ? 0.8 : 1) * (0.12 + 0.88 * age ** 0.8)
+      const L = (i === 1 || i === 4 ? 7.6 : 5 + 0.8 * Math.sin(i * 2.4)) * hk * (lower ? 0.8 : 1) * milk(age)
       const o = h(x, lip(x) + (lower ? 3.5 : -2.5), s * (z + (lower ? 0.6 : 1.6)))
       const dir: V = [0.08, lower ? 1 : -1, 0.05 * s]
       thorn(out, [add(o, unit(dir), -1.5 * hk), add(o, dir, L * 0.5), add(o, dir, L)], [1.8 * hk, 1.4 * hk, 0], ivory, {
@@ -271,7 +273,7 @@ function build(kit: Kit): Head {
     jaw,
     hinge: [640, 374],
     bite: 0.15,
-    shut: 0.05,
+    shut: 0.07,
     cheek: [612, 383, 29, 15],
     eye: { at: eye, r: 8.8, tilt: 0.3, open: [0.36, 0.56], glow: 1.5 },
     paint,
