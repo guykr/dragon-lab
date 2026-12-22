@@ -702,7 +702,6 @@ export function studio(
       if (quality) progress(0, samples)
       return
     }
-    current.sparkles.visible = !mono
     for (const spark of [...current.accents, ...current.glows]) spark.visible = !mono
     floor.visible = ground()
     const paved = podium() && !shot && !closed()

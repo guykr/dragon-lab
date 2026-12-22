@@ -110,6 +110,9 @@ function build(kit: Kit): Body {
     pale = mixC(P.warm, P.tip, 0.6)
   const tail: V[] = [at(860, 655), at(935, 706, -12), at(985, 750, -38), at(1030, 777, -76), at(1068, 790, -122), at(1098, 796, -176)]
   function fur(out: Hide, f: Field) {
+    // Cubs are a ball of fluff.
+    if (kit.cub)
+      mane(out, f, kit, { path: [at(640, 610), at(720, 625), at(800, 640), at(890, 662)], kind: 'fur', count: 620 * kit.cub, spread: 2.1, young: 1, length: () => 0.46, width: 0.17, lift: 0.42, curl: [0.05, -0.2, 0], color: lock(mixC(P.deep, P.skin, 0.25), mixC(P.skin, pale, 0.35)) })
     const ruff = {
       path: [near(12, 2), at(632, 540), at(672, 578), at(716, 616)],
       up: [0.4, 1, 0] as V,

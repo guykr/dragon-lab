@@ -28,6 +28,7 @@ export interface Kit {
   d: DNA
   age: number
   youth: number
+  cub: number // one for a hatchling, zero from level three, see `infancy`
   preview: boolean
   // Sculpt a body that rests sitting on its feet instead.
   up: boolean
@@ -47,6 +48,8 @@ export interface Kit {
   hj: (x: number, y: number, z: number, r: number) => Joint
   hk: number // model units per head pixel
   unhead: (p: V) => V // back to head pixels
+  hs: number // model units per unit of the head group, see `eyeSpace`
+  face: (x: number, y: number, z?: number) => V // a point on a cub's skull, see `cubSkull`
   near: (dx: number, dy: number, dz?: number) => V // beside the nape, in head-sized body pixels
   bone: (t: number) => Rgb
   spike: ReturnType<typeof spiker>
@@ -82,6 +85,9 @@ export interface Plan {
   heads?: Partial<Record<number, HeadPlan>> // faces this lineage wears in its own way
   tones?: Partial<Record<number, Partial<Tones>>>
   wing: { at: V; size: number; yaw?: number; pitch?: number; roll?: number }
+  // How a hatchling carries its head: its size, and the point of it, seen from the
+  // middle of the skull, that rests on the nape.
+  cub?: { head?: number; seat?: [number, number] }
   build: (kit: Kit) => Body
 }
 // The coat of a furry lineage once grown.

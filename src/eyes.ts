@@ -152,85 +152,6 @@ export const eyeWidth = (d: DNA) => {
   return 1 + (n > 0 ? 0.5 : 0.8) * n
 }
 
-// Use the very same slanted frame for the bony socket and the cornea.
-function eyeFrame(d: DNA) {
-  const brow = d.face === 1 ? 0.102 : d.face === 2 ? -0.019 : 0.012
-
-  const young = d.body >= 10 ? 1 : 0.71
-  const wide = eyeWidth(d)
-  const width = (0.269 + young * (d.face === 1 ? 0.014 : 0.009)) * wide,
-    height = (0.273 - young * (d.face === 0 ? 0.009 : 0.003)) * wide
-
-  const slope = d.face === 0 || d.face === 3 ? 0.062 : 0
-  const matrix = new T.Matrix4().set(
-    0.684 * width,
-    0,
-    -0.729,
-    -0.68 - (d.body >= 10 ? 0.026 : 0),
-    young * [0.018, 0.032, 0.006, 0.024][d.face] + brow * 0.212,
-    height,
-    0,
-    0.083 - (d.body >= 10 ? 0.039 : 0),
-    0.729 * width,
-    -slope * 0.45,
-    0.684,
-    0.644 + slope * 0.58 - (d.body >= 10 ? 0.043 : 0),
-    0,
-    0,
-    0,
-    1,
-  )
-  // A taper at the corners is shared by the bony rim, lids and the lens.
-  // The arch is high on the cub, swept on the gryphon and round on the swimmer.
-  const taper = (u: number) => 1 - young * (0.127 - 0.068 * u) * Math.min(1, u * u)
-  // The inner corner drains toward the nose. Ease this displacement
-  // across the bridge, continuing the same line into the surrounding skin.
-  const cornerDrop = (u: number) => young * (d.face === 1 ? 0.122 : 0.182) * smooth(-u, 0.51, 1.09)
-  return { age: 0, brow, matrix, young, taper, cornerDrop }
-}
-
-export function sockets(g: T.BufferGeometry, d: DNA) {
-  const { matrix, age, young, taper, cornerDrop } = eyeFrame(d)
-
-  const inverse = matrix.clone().invert(),
-    p = new T.Vector3()
-  const pos = g.attributes.position
-  for (let i = 0; i < pos.count; i++) {
-    const side = Math.sign(pos.getZ(i))
-    p.fromBufferAttribute(pos, i)
-    p.z = abs(p.z)
-    p.applyMatrix4(inverse)
-    if (p.z < -0.36) continue
-    const drop = cornerDrop(p.x)
-    p.y += drop
-    const corner = T.MathUtils.clamp(p.x, -1, 1)
-    const r = Math.hypot(p.x, p.y / (1 - young * (1 - taper(corner)) * 0.69))
-    if (r > 2.25) continue
-    const brow = smooth(p.y, 0, 1.17)
-    const ridge = (0.024 + 0.054 * age) * brow
-    const base = -0.082 + (0.095 + ridge) * smooth(r, 0.75, 1.26) - 0.052 * Math.max(0, r - 1.35)
-    // Roll the lower lid onto the cheek and continue the upper arch
-    // toward the temple, leaving a fine recess for the wet margin.
-    const sweep = smooth(p.x, -0.66, 1.12)
-    const pad = smooth(-p.y, 0.16, 1.16) * (0.03 + 0.023 * sweep)
-    const arch = brow * (0.031 + 0.039 * sweep + (d.face === 0 ? 0.018 : 0))
-    const crease = 0.009 * brow * Math.exp(-(((r - 1.17) / 0.122) ** 2))
-    const lower = smooth(-p.y, 0.05, 0.73)
-    const target =
-      base +
-      young *
-        ((pad + 0.67 * arch) * smooth(r, 0.91, 1.43) -
-          crease +
-          0.052 * lower * Math.exp(-(((r - 1.038) / 0.32) ** 2)))
-    const weight = (1 - smooth(r, 1.19, 2.24)) * smooth(p.z, -0.36, -0.13)
-    p.z += (target - p.z) * weight
-    p.y -= drop
-    p.applyMatrix4(matrix)
-    pos.setXYZ(i, p.x, p.y, side * p.z)
-  }
-  g.computeVertexNormals()
-}
-
 export type GazeInput = {
   camera: T.OrthographicCamera
   pointer: T.Vector2 | null // normalized device coordinates on the canvas
@@ -240,12 +161,11 @@ export type GazeInput = {
 // Use one target for the pair. Bias its origin toward the nearer eye in
 // profile, then resolve the screen offset along the tilted head's axes.
 export function cursorGaze(head: T.Group, d: DNA) {
-  const { matrix: frame, age } = eyeFrame(d)
   // Curious, proud, fierce and wise. A dragon keeps its own timing as it grows.
   const rng = random(d.seed + 7193)
-  const tempo = [14, 9, 12, 8][d.face] * (0.92 + rng() * 0.16) * (1 - age * 0.22)
-  const range = [0.51, 0.38, 0.48, 0.43][d.face] * (0.94 + rng() * 0.12) * (1 - age * 0.18)
-  const tilt = [0.106, 0.032, 0.165, 0.069][d.face] * (1 - age * 0.6)
+  const tempo = [14, 9, 12, 8][d.face] * (0.92 + rng() * 0.16)
+  const range = [0.51, 0.38, 0.48, 0.43][d.face] * (0.94 + rng() * 0.12)
+  const tilt = [0.106, 0.032, 0.165, 0.069][d.face]
   const target = new T.Vector3(),
     lead = new T.Vector3(),
     turn = new T.Vector3()
@@ -274,24 +194,23 @@ export function cursorGaze(head: T.Group, d: DNA) {
       const facing = -e[2] / Math.hypot(e[0], e[1], e[2])
       attention = smooth(facing, -0.31, 0.12)
       const side = e[10] / Math.hypot(e[8], e[9], e[10])
-      origin.setFromMatrixPosition(frame)
+      origin.set(-0.68, 0.07, 0.65)
       origin.z *= Math.tanh(2 * side)
       origin.applyMatrix4(view).applyMatrix4(camera.projectionMatrix)
       const aspect = (camera.right - camera.left) / (camera.top - camera.bottom)
       const dx = (pointer.x - origin.x) * aspect,
         dy = pointer.y - origin.y
       up.set(e[4], e[5]).normalize()
-      // A soft elliptical limit keeps the iris under the lids. Adult
-      // eyes have less vertical clearance, especially during a squint.
+      // A soft elliptical limit keeps the iris under the lids.
       const horizontal = dx * up.y - dy * up.x,
         vertical = dx * up.x + dy * up.y
       const distance = Math.hypot(horizontal, vertical)
       const reach = Math.hypot(0.49, distance)
       const x = (horizontal * 0.353) / reach
-      const y = (vertical * (0.286 - 0.109 * age)) / reach
+      const y = (vertical * 0.286) / reach
       // Sample the resting pose each frame, so the turn never feeds back
       // into its own target. Leave small movements entirely to the eyes.
-      const effort = (attention * smooth(distance, 0.19 + age * 0.08, 1.12)) / Math.max(distance, 0.01)
+      const effort = (attention * smooth(distance, 0.19, 1.12)) / Math.max(distance, 0.01)
       target
         .set(horizontal * range, -vertical * range * 0.68, -horizontal * tilt)
         .multiplyScalar(effort)
@@ -317,168 +236,5 @@ export function cursorGaze(head: T.Group, d: DNA) {
     // Let the irises ease inward again as the muzzle catches up.
     mood.x = T.MathUtils.lerp(mood.x, aim.x - turn.x * 0.21, weight)
     mood.y = T.MathUtils.lerp(mood.y, aim.y + turn.y * 0.19, weight)
-  }
-}
-
-// Two continuous eyelids sweep over the fixed lens. Each strip starts at
-// the wet edge, rounds over the orbital rim and sinks back into the skull.
-export function eyes(head: T.Group, d: DNA, c: Style, m: Materials, preview: boolean) {
-  const { age, brow, matrix, young, taper, cornerDrop } = eyeFrame(d)
-  const point = new T.Vector3()
-
-  const cols = preview ? 16 : 36,
-    rows = preview ? 8 : 16
-  const pos: number[] = [],
-    idx: number[] = [],
-    uv: number[] = [],
-    rgb: number[] = [],
-    aim: number[] = []
-  const lidColor: number[] = [],
-    lidIdx: number[] = []
-  const skin = [c.black, c.ink, c.skin, c.skin, c.skin, c.skin, c.skin, c.skin, c.skin]
-  const coords: [number, number, number, number][] = []
-  const pigment = c.iris.clone().multiplyScalar(1)
-
-  const lens = (s: number, u: number, v: number, distance: number) => {
-    point.set(u, v - cornerDrop(u), distance).applyMatrix4(matrix)
-    point.z *= s
-    return point.toArray()
-  }
-  const depth = (x: number, y: number) =>
-    (0.096 - young * 0.013 - (0.073 + young * 0.008) * (x * x + y * y)) * (1 - 0.39 * age)
-  const index = (a: number, n: number, list: number[]) => list.push(a - n - 1, a - n, a, a - n - 1, a, a - 1)
-  for (const s of [-1, 1]) {
-    for (let i = 0; i <= cols; i++) {
-      const u = -cos((PI * i) / cols),
-        arc = sin((PI * i) / cols)
-      const h = arc * taper(u)
-      for (let j = 0; j <= rows; j++) {
-        const v = h * ((2 * j) / rows - 1)
-        if (i * j) index(pos.length / 3, rows + 1, idx)
-        pos.push(...lens(s, u, v, depth(u, v)))
-        uv.push(u, v)
-        aim.push(0, 0, age)
-        rgb.push(pigment.r, pigment.g, pigment.b)
-      }
-      for (const sign of [1, -1]) {
-        const palette =
-          sign > 0 ? skin : [c.ink, c.ink, c.skin, c.skin, c.skin, c.skin, c.skin, c.skin, c.skin]
-        for (let j = 0; j < skin.length; j++) {
-          if (i * j) {
-            // Mirroring the face and reversing the lower strip each
-            // invert winding. Point all four strips away from the skull.
-            const at = lidIdx.length
-            index(coords.length, 2 * skin.length, lidIdx)
-            if (s === sign)
-              for (let k = at; k < at + 6; k += 3) {
-                const b = lidIdx[k + 1]
-                lidIdx[k + 1] = lidIdx[k + 2]
-                lidIdx[k + 2] = b
-              }
-          }
-          coords.push([s, u, sign * h, j])
-          const col = palette[j]
-            .clone()
-            .multiplyScalar([0.37, 0.45, 0.62, 0.73, 0.825, 1, 0.96, 0.91, 0.86][j])
-
-          if (young) {
-            const lower = sign < 0
-            // Light from the muzzle is reflected in the lower fold.
-            const fold = c.skin.clone()
-            if (lower)
-              fold.lerp(d.body === 11 ? c.belly : c.light, (d.body === 11 ? 0.31 : 0.229) * arc)
-            const weight = lower
-              ? [0.048, 0.41, 0.65, 0.815, 0.93, 1, 1, 1, 1]
-              : [0.005, 0.016, 0.064, 0.182, 0.37, 0.62, 0.86, 1, 1]
-            const lid = c.ink
-              .clone()
-              .multiplyScalar(0.29)
-              .lerp(fold, weight[j] * (lower ? 0.16 + 0.84 * arc : 1))
-            if (lower && j === 1) lid.lerp(c.belly, 0.126 * arc)
-            col.lerp(lid, young)
-          }
-          lidColor.push(col.r, col.g, col.b)
-        }
-      }
-    }
-  }
-  const lensGeo = new T.BufferGeometry()
-  const look = new T.Float32BufferAttribute(aim, 3)
-  lensGeo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  lensGeo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
-  lensGeo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  lensGeo.setAttribute('look', look)
-  lensGeo.setIndex(idx)
-  const lidGeo = new T.BufferGeometry()
-  const lids = new T.Float32BufferAttribute(new Float32Array(coords.length * 3), 3)
-  lidGeo.setAttribute('position', lids)
-  lidGeo.setAttribute('color', new T.Float32BufferAttribute(lidColor, 3))
-  lidGeo.setIndex(lidIdx)
-  const rim = new T.Mesh(
-    lidGeo,
-    d.body === 10 || d.body === 12 ? m.nap : (d.body === 11 || d.body === 7) && !age ? m.pearl : m.satin,
-  )
-  rim.receiveShadow = true
-  rim.name = 'Eyelids'
-  head.add(new T.Mesh(lensGeo, m.cornea), rim)
-  let prev = -1,
-    lastSquint = 0,
-    lastRaise = 0,
-    lastAsym = 0,
-    lastWink = 0,
-    lastX = Infinity,
-    lastY = Infinity
-  // Tuck the outer folds of larger eyes under the brow.
-  const spare = 0.7 * Math.max(0, eyeWidth(d) - 1)
-  const radial = [0, 0.04, 0.077, 0.137, 0.21, 0.31, 0.44, 0.62, 0.82]
-  const relief = [0.011, 0.019, 0.022, 0.023, 0.022, 0.019, 0.011, -0.018, -0.115]
-  return ({ closed, wink, x, y, squint, raise, asym }: ReturnType<ReturnType<typeof expression>>) => {
-    if (x !== lastX || y !== lastY) {
-      lastX = x
-      lastY = y
-      for (let i = 0; i < look.count; i++)
-        look.setXY(
-          i,
-          -0.115 - (d.body >= 10 ? 0.033 * (1 - age) ** 3 : 0) + (i < look.count / 2 ? -x : x),
-          y + 0.026 + 0.02 * young,
-        )
-      look.needsUpdate = true
-    }
-    if (prev === closed && wink === lastWink && squint === lastSquint && raise === lastRaise && asym === lastAsym) return
-    lastSquint = squint
-    lastRaise = raise
-    lastAsym = asym
-    prev = closed
-    lastWink = wink
-    for (let i = 0; i < coords.length; i++) {
-      const [s, u, v, j] = coords[i]
-      const upper = i % (skin.length * 2) < skin.length
-      const rest = upper
-        ? 0.927 - brow - 0.106 * age + (0.041 * u - 0.142 * u * u) * (1 - age)
-        : 0.906 - 0.102 * age - (0.118 * u * u + 0.037 * u) * (1 - age)
-      // Vary the upper arc independently of the smile in the lower lid.
-      const juvenile = upper
-        ? [0.933, 0.878, 0.944, 0.89][d.face] + 0.116 * u - 0.077 * u * u
-        : [0.776, 0.852, 0.84, 0.817][d.face] - 0.077 * u + 0.106 * u * u
-      const gesture = upper ? raise + asym * s * (1 - 0.45 * u) - squint : -0.56 * squint + 0.33 * raise
-      const aperture = Math.min(0.977, rest + (juvenile - rest) * young + gesture * (1 - j / 8))
-      const shut = s > 0 ? Math.max(closed, wink) : closed
-      const fold = shut * (1 - (j / 8) ** 1.85)
-      const r = radial[j] * (1 - young * (0.15 + abs(v) * (upper ? -0.1 : 0.11)))
-      const px = u * (1 + r)
-      const py = v * ((aperture + r) * (1 - fold) + (upper ? -0.23 : 0.205) * fold)
-      const ridge = 0.91 + abs(v) * (upper ? 0.23 + 1.19 * age + 2 * squint + 0.58 * asym * s : -0.19)
-      const z =
-        depth(px, py) +
-        (1 - young * (0.34 + abs(v) * (upper ? -0.18 : 0.15))) * relief[j] * ridge +
-        young * (1 - fold) * abs(v) * (upper ? 0.011 : 0.004) * Math.exp(-(((j - 4.5) / 1.8) ** 2)) +
-        0.02 * r * (1 - fold) -
-        spare * smooth(j, 3, 8) -
-        young * (upper ? 0 : 0.019 * abs(v)) * smooth(j, 2, 5) * (1 - shut) +
-        shut * 0.044 * smooth(j, 4, 7)
-      lids.setXYZ(i, ...lens(s, px, py, z))
-    }
-    lids.needsUpdate = true
-    lidGeo.computeVertexNormals()
   }
 }

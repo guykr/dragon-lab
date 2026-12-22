@@ -1,7 +1,8 @@
+import { Color } from 'three'
 import type { Field, Joint } from '../field.ts'
 import type { V } from '../mesh.ts'
 import { add, mixC, step, type Rgb } from '../plating.ts'
-import { gazeAxis } from './gaze.ts'
+import { eyeSpace, gazeAxis } from './gaze.ts'
 import type { Style } from '../dragon.ts'
 import { rgb } from './tones.ts'
 import { knob, type DNA } from '../dna.ts'
@@ -12,6 +13,11 @@ import { PART, type Head, type HeadPlan, type Kit, type Palette, type Plan } fro
 // Everything childlike fades out with `youth`: one at hatching, zero for a
 // grown dragon, whose drawing is then used exactly as it stands.
 
+// What is left of the hatchling itself: all of it at level one, about half at level
+// two and nothing from level three on, when the jaw has formed.
+const WEANED = 1 - (2 / 7) ** 0.86
+export const infancy = (youth: number) => Math.max(0, (youth - WEANED) / (1 - WEANED))
+
 const BIG = 1.15 // how much larger the eyes open at hatching
 const REACH = 27 // and how far around them the face makes room, in head pixels
 
@@ -20,6 +26,7 @@ const REACH = 27 // and how far around them the face makes room, in head pixels
 export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
   const { k } = plan
   const { stout, neck, legs } = physique(d)
+  const cub = infancy(youth)
   const rise = stance(d, plan.ground, legs)
   const tuck = 0.52 * youth + neck
   const [ax, ay] = plan.chest,
@@ -56,7 +63,6 @@ export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
   const head = 1 + 0.7 * (knob(d, 'skull') / 100 - 1)
   // A borrowed head meets the neck it lands on halfway.
   const fit = (plan.head ?? 1) * (plan.girth / face.girth) ** 0.6 * (1 + 0.78 * youth) * head
-  const hk = face.k * fit
   const nape = at(...plan.nape)
   const [nx, ny] = face.nape,
     [ex, ey, ez] = face.eye
@@ -65,6 +71,12 @@ export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
     skull = 1 - 0.12 * youth,
     dome = 1 + 0.09 * youth,
     broad = 1 + 0.2 * youth
+  // A hatchling's head has a size of its own, and sits lower on the neck.
+  const { head: big = 0.86, seat: [sx, sy] = [0.3, -0.45] } = plan.cub ?? {}
+  const hk = face.k * fit + (((big * head * eyeSpace.z) / (ez * broad)) - face.k * fit) * cub
+  const hs = (ez * broad * hk) / eyeSpace.z
+  const back = cub * ((eyeSpace.x - sx) * hs - (ex - nx) * skull * hk),
+    down = cub * ((eyeSpace.y - sy) * hs - (ny - ey) * hk - lift)
   // The muzzle stretches ahead of the eyes, before anything else bends it.
   const muzzle = 1 + 1.4 * (knob(d, 'muzzle') / 100 - 1),
     front = ex - 16
@@ -83,7 +95,7 @@ export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
     // Short muzzle, high forehead.
     const px = u < ex ? (ex - nx) * skull + (u - ex) * snout : u < nx ? (u - nx) * skull : u - nx
     const py = v < ey ? ny - ey + (ey - v) * dome : ny - v
-    return [nape[0] + px * hk, nape[1] + py * hk + lift, z * hk * broad]
+    return [nape[0] + px * hk + back, nape[1] + py * hk + lift + down, z * hk * broad]
   }
   const hj = (x: number, y: number, z: number, r: number): Joint => [
     ...h(x, y, z),
@@ -91,8 +103,8 @@ export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
     r * hk * (1 + 0.6 * swell(x, y, z)) * (1 + 0.08 * youth) * (1 - 0.26 * youth * step(ex - x, 8, 34)),
   ]
   const unhead = (p: V): V => {
-    const px = (p[0] - nape[0]) / hk,
-      py = (p[1] - nape[1] - lift) / hk,
+    const px = (p[0] - nape[0] - back) / hk,
+      py = (p[1] - nape[1] - lift - down) / hk,
       z = p[2] / hk / broad
     const draw = (x: number) => (x < front ? front + (x - front) / muzzle : x)
     if (!youth && !large) return [draw(nx + px), ny - py, z]
@@ -114,7 +126,7 @@ export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
     const u = k * (1 + 0.6 * youth) * head
     return [nape[0] + (dx < 0 ? dx * skull : dx) * u, nape[1] - dy * u + lift, dz * u]
   }
-  return { at, j, h, hj, hk, nape, unhead, near, stout, eyes: 1 + 0.8 * large + 0.3 * youth }
+  return { cub, at, j, h, hj, hk, nape, unhead, near, stout, eyes: 1 + 0.8 * large + 0.3 * youth }
 }
 
 // Melt the bones of a grown skull into a round forehead and full cheeks. Brows,
@@ -201,6 +213,10 @@ export function nursery(own: Palette & { eye: Rgb }, c: Style, plan: Plan, youth
     bone: dark,
     eye: rgb(c.iris),
   }
+  // Leathery wings are thin and brown under the down.
+  if (plan.pelt) first.web = mixC(first.web!, rgb(new Color('#bd7f52')), 0.6)
+  // Young horn is golden.
+  else if (!plan.fins) first.horn = mixC(own.horn, rgb(new Color('#d9a24c')), 0.6)
   if (plan.down || plan.fins) first.horn = mixC(dark, rgb(c.ink), plan.down ? 0.5 : 0)
   for (const [key, color] of Object.entries(first) as [keyof Palette | 'eye', Rgb][])
     own[key] = mixC(own[key], color, youth ** 0.8)

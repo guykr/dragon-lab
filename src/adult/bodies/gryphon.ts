@@ -47,7 +47,10 @@ const standing: Hindleg = {
 function build(kit: Kit): Body {
   const { at, near, j, d, palette: P, rng, spikes, k, preview, up } = kit
   const hind = up ? standing : seated
-  const tail: [number, number, number, number][] = up ? [
+  // The tail of a chick is short.
+  type Knot = [x: number, y: number, z: number, r: number]
+  const short = ([x, y, z, r]: Knot): Knot => (up ? [905 + (x - 905) * (1 - 0.55 * kit.cub), 698 + (y - 698) * (1 - 0.4 * kit.cub), z, r] : [x, y, z, r])
+  const tail = ((up ? [
     [905, 698, 0, 50],
     [972, 730, 0, 42],
     [1030, 782, 0, 35],
@@ -63,7 +66,7 @@ function build(kit: Kit): Body {
     [862, 896, 166, 25],
     [790, 895, 184, 17],
     [742, 891, 192, 8],
-  ]
+  ]) as Knot[]).map(short)
   function field(f: Field) {
     const plumed = { part: PART.neck, blend: 0.18, flow: [0.08, -1, 0] as V }
     const trunk = { part: PART.body, scale: 0.055, blend: 0.18 }
@@ -100,6 +103,11 @@ function build(kit: Kit): Body {
   const tuft = (t: number, x: number): Rgb =>
     dim(mixC(mixC(P.deep, P.skin, 0.8), mixC(P.tip, P.glow, 0.3), step(t, 0.15, 1)), 0.94 + 0.12 * x)
   function ornaments(out: Hide, f: Field) {
+    // A chick's plumage is loose and shaggy.
+    if (kit.cub)
+      mane(out, f, kit, { path: [at(630, 600), at(690, 690), at(785, up ? 700 : 742), at(890, up ? 704 : 790)], count: 520 * kit.cub, spread: 2.4, young: 1, length: () => 0.56, width: 0.2, lift: 0.36, curl: [0.04, -0.16, 0], color: (t, x, tone) => dim(mixC(mixC(P.deep, P.skin, 0.5), mixC(P.skin, P.tip, 0.15 + 0.45 * tone), step(t, 0.1, 1)), 0.94 + 0.12 * x) })
+    if (kit.cub)
+      mane(out, f, kit, { path: [near(8, 14), at(644, 560), at(640, 640), at(676, 740)], up: [-1, 0, 0], count: 230 * kit.cub, spread: 1.15, young: 1, length: (t) => 0.42 - 0.08 * t, width: 0.2, lift: 0.4, curl: [0, -0.14, 0], color: (t, x, tone) => dim(mixC(mixC(P.belly, P.skin, 0.45), mixC(P.belly, [1, 1, 1], 0.3 * tone), step(t, 0.05, 0.7)), 0.94 + 0.12 * x) })
     // A loose mane behind the neck, then barbed plumes down the back and tail.
     mane(out, f, kit, {
       path: [near(20, 0), at(664, 500), at(668, 550), at(690, 604)],

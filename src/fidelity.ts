@@ -1,8 +1,7 @@
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Materials } from './mesh.ts'
-import { strandGeometry, strandMaterial, vaneStrands } from './groom.ts'
-import { fibers } from './hide.ts'
+import { strandMaterial, vaneStrands } from './groom.ts'
 import { gem, plated, plume, sail } from './scales.ts'
 
 export const samples = 16
@@ -15,10 +14,9 @@ export function offset(index: number) {
 }
 
 // Finishes with a richer version for stills. A finish missing here only gains
-// smoother edges and light, so extend this whenever adults get a new one.
+// smoother edges and light, so extend this whenever dragons get a new one.
 export function stillFinishes(materials: Materials) {
   return new Map<T.Material, T.Material>([
-    [materials.plume, fibers(true, true)],
     [materials.crust, plated('crust', true)],
     [materials.slick, plated('slick', true)],
     [materials.claw, plated('claw', true)],
@@ -45,7 +43,7 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
   }
   // Keep the live scene unchanged outside a sample. Children are disposed
   // with their parent dragon, including when changing parents in Combine.
-  const prepared = new WeakMap<T.Group, { detail: (on: boolean) => void; sculpted: boolean }>()
+  const prepared = new WeakMap<T.Group, (on: boolean) => void>()
   function prepare(root: T.Group) {
     const swaps: [T.Mesh, T.Material, T.Material][] = [],
       strands: T.Mesh[] = [],
@@ -54,13 +52,7 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
       if (!(obj instanceof T.Mesh)) return
       const still = stills.get(obj.material)
       if (still) swaps.push([obj, obj.material, still])
-      const down = obj.material === materials.plume
-      const geometry =
-        obj.material === materials.vane
-          ? vaneStrands(obj.geometry)
-          : down || obj.material === materials.pelt
-            ? strandGeometry(obj.geometry, down)
-            : undefined
+      const geometry = obj.material === materials.vane ? vaneStrands(obj.geometry) : undefined
       if (!geometry) return
       let hairs: T.Mesh
       if (obj instanceof T.SkinnedMesh) {
@@ -80,9 +72,8 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
       for (const [mesh, live, still] of swaps) mesh.material = on ? still : live
       for (const mesh of strands) mesh.visible = on
     }
-    const entry = { detail, sculpted: swaps.some(([, live]) => live === materials.crust || live === materials.slick) }
-    prepared.set(root, entry)
-    return entry
+    prepared.set(root, detail)
+    return detail
   }
   // Average linear, premultiplied RGBA with constant blend weights. This
   // avoids a third full-size texture and preserves transparent PNG edges.
@@ -132,7 +123,7 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
     key: T.DirectionalLight,
     i: number,
   ) {
-    const { detail, sculpted } = prepared.get(root) ?? prepare(root)
+    const detail = prepared.get(root) ?? prepare(root)
     renderer.getDrawingBufferSize(size)
     const scale = Math.min(1, Math.sqrt(4400000 / (size.x * size.y)))
     const width = Math.max(1, Math.round(size.x * scale)),
@@ -159,7 +150,7 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
       key.position.z += Math.sin(angle) * radius
       // Plates are thinner than the live offset, which hides the shadows they
       // cast on each other. Moving the key averages out the noise it prevents.
-      if (sculpted) key.shadow.normalBias = 0.004
+      key.shadow.normalBias = 0.004
       renderer.setRenderTarget(shot)
       renderer.render(scene, view)
       renderer.setRenderTarget(average)

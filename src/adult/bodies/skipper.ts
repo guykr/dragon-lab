@@ -7,13 +7,18 @@ import { PART, type Body, type Kit, type Plan } from '../types.ts'
 // Skipper, grown: an upright, long-necked wader with capable hands.
 // Landmarks come from docs/references/adult-tide-turnaround.png.
 function build(kit: Kit): Body {
-  const { at, near, j, d, age, palette: P, rng, spike, spikes, arms } = kit
+  const { at, near, j, d, age, cub, palette: P, rng, spike, spikes, arms } = kit
   // Arms hang from the shoulder and lengthen away from it.
   const A = (x: number, y: number, z: number): [number, number, number] => [
     684 + (x - 684) * arms,
     536 + (y - 536) * arms,
     z,
   ]
+  // A hatchling holds its short tail up behind it.
+  const drawn: [number, number, number][] = [[785, 724, 0], [850, 775, 0], [918, 834, 6], [968, 876, 38], [985, 893, 92], [905, 899, 146], [824, 905, 178], [764, 911, 192]]
+  const held: [number, number, number][] = [[785, 730, 0], [845, 782, 0], [905, 812, 4], [955, 808, 10], [995, 780, 16], [1024, 742, 20], [1044, 706, 22], [1058, 676, 22]]
+  const swing = (points: V[], up = 0) => points.map((p, i) => mixV(p, [held[i][0], held[i][1] + up, held[i][2]], cub) as [number, number, number])
+  const line = swing(drawn)
   function field(f: Field) {
     const neck = { part: PART.neck, blend: 0.14, scale: 0.08 }
     const trunk = { part: PART.body, scale: 0.082 }
@@ -29,16 +34,9 @@ function build(kit: Kit): Body {
       squash: [[0, 0, 1], 0.96],
     })
     f.cone(j(742, 698, 0, 62), j(790, 728, 0, 54), { ...trunk, blend: 0.16 })
-    const tail = [
-      j(785, 724, 0, 55),
-      j(850, 775, 0, 44),
-      j(918, 834, 6, 32),
-      j(968, 876, 38, 23),
-      j(985, 893, 92, 17),
-      j(905, 899, 146, 13.5),
-      j(824, 905, 178, 8.5),
-      j(764, 911, 192, 1.5),
-    ]
+    // A round tummy.
+    if (cub) f.cone(j(672, 640, 0, 84 * cub), j(716, 704, 0, 92 * cub), { ...trunk, blend: 0.2 })
+    const tail = line.map((p, i) => j(...p, [55, 44, 32, 23, 17, 13.5, 8.5, 1.5][i] + [0, 4, 5, 5, 4, 2, 4, 9][i] * cub))
     tail.slice(1).forEach((p, i) =>
       f.cone(tail[i], p, { part: PART.tail, blend: 0.09, scale: [0.1, 0.095, 0.085, 0.072, 0.067, 0.05, 0.045][i] }),
     )
@@ -164,7 +162,7 @@ function build(kit: Kit): Body {
         talon(out, [b, c], i === 3 ? 0.11 : 0.25, i === 3 ? 0.032 : 0.056, dir, [0, -0.75, 0])
       }
     }
-    if (d.element === 4 && d.tail === 2) splash(out)
+    if (d.element === 4 && d.tail === 2 && !cub) splash(out)
   }
   function talon(out: Hide, digit: V[], L: number, r: number, dir: V, curl: V) {
     const c = digit[digit.length - 1],
@@ -236,10 +234,7 @@ function build(kit: Kit): Body {
         at(690, 630),
         at(735, 696),
         at(782, 734),
-        at(845, 780),
-        at(912, 836, 5),
-        at(962, 876, 34),
-        at(984, 894, 88),
+        ...swing([[782, 734, 0], [845, 780, 0], [912, 836, 5], [962, 876, 34], [984, 894, 88]]).slice(1).map((p) => at(...p)),
       ],
       down: [
         [-0.8, -0.6, 0],
@@ -268,11 +263,7 @@ function build(kit: Kit): Body {
         at(716, 560),
         at(740, 640),
         at(780, 696),
-        at(850, 760),
-        at(918, 824, 6),
-        at(970, 868, 38),
-        at(986, 886, 92),
-        at(905, 893, 146),
+        ...swing([[780, 696, 0], [850, 760, 0], [918, 824, 6], [970, 868, 38], [986, 886, 92], [905, 893, 146]], -8).slice(1).map((p) => at(...p)),
       ],
       count: 23,
       size: (t) => {
@@ -289,22 +280,13 @@ function build(kit: Kit): Body {
         { angle: 0.6, from: 0.46, to: 0.9, count: 14, size: 0.13, rise: 0.3 },
       ],
     },
-    tail: [
-      at(775, 716),
-      at(850, 775),
-      at(918, 834, 6),
-      at(968, 876, 38),
-      at(985, 893, 92),
-      at(905, 899, 146),
-      at(824, 905, 178),
-      at(764, 911, 192),
-    ],
+    tail: [at(775, 716), ...line.slice(1).map((p) => at(...p))],
     limbs: [
       ['hind', [[768, 690, 40], [702, 772, 82], [770, 831, 86], [716, 899, 93], [660, 907, 99]]],
       ['arm', [A(686, 536, 72), A(708, 622, 93), A(639, 682, 97), A(626, 700, 98), A(612, 746, 90)]],
     ],
     tip: 0.09,
-    bareTail: d.element === 4 ? [2] : [],
+    bareTail: d.element === 4 && !cub ? [2] : [],
     ornaments,
     still: { yaw: 0.05, pitch: 0, roll: 0 },
   }

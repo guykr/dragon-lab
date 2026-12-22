@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { random } from '../dna.ts'
-import type { expression } from '../eyes.ts'
+import { random, type DNA } from '../dna.ts'
+import { eyeWidth, type expression } from '../eyes.ts'
 import type { Materials, V } from '../mesh.ts'
 import { add, cross, dim, mixC, step, unit, type Rgb } from '../plating.ts'
 import type { Head, Kit, Skin } from './types.ts'
@@ -9,8 +9,16 @@ import type { Head, Kit, Skin } from './types.ts'
 export const gazeAxis: V = unit([-0.729, 0.03, 0.684])
 export const eyeSpace = new T.Vector3(-0.63, 0.07, 0.67)
 
-// Glossy eyes under lids that can blink and narrow. The lens shares its shader
-// and gaze channel with the modular dragons.
+export const cubLens = (d: DNA) => 0.315 * eyeWidth(d)
+// Radius of the lens in the units of the head. Hatchlings have eyes of one size,
+// whichever face they wear.
+export const lensSize = (kit: Kit, eye: Head['eye'], hs: number) => {
+  const R = (eye.r * kit.hk * kit.eyes) / hs
+  return R + (cubLens(kit.d) - R) * kit.cub
+}
+
+// Glossy eyes under lids that can blink and narrow. The lens has its own
+// shader and gaze channel.
 export function gazers(
   head: T.Group,
   eye: Head['eye'],
@@ -23,8 +31,10 @@ export function gazers(
   grain: number, // strength of the fine scales on the lids
 ) {
   const center = kit.h(...eye.at)
-  const R = (eye.r * kit.hk * kit.eyes) / hs
+  const R = lensSize(kit, eye, hs)
   const O: V = [(center[0] - seat.x) / hs, (center[1] - seat.y) / hs, center[2] / hs]
+  // A cub's round skull stands further out around them.
+  for (let i = 0; i < 3; i++) O[i] -= 0.015 * kit.cub * gazeAxis[i]
   const pigment = new T.Color(...kit.eye).multiplyScalar(eye.glow + (1 - eye.glow) * kit.youth)
   // Cubs look out of round, wide-open eyes with large pupils.
   const ripe = (eye.age ?? 1) * kit.age,
