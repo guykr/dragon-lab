@@ -30,6 +30,7 @@ import {
   Network,
   Egg,
   Volume2,
+  Camera,
   createIcons,
 } from 'lucide'
 import {
@@ -73,7 +74,9 @@ import {
 import { earns, keep, lucky, recall } from './line.ts'
 import { link, linked, open, pack, unpack } from './share.ts'
 import { chime, knock, sound, sounding } from './sound.ts'
-import { studio, type Focus } from './stage.ts'
+import { studio, type Focus, type Shot } from './stage.ts'
+import { scenes, shapes, type Scene, type Shape } from './backdrop.ts'
+import { poses, posesOf, type PoseName } from './poses.ts'
 
 const el = (id: string) => document.getElementById(id)!
 let timer: number
@@ -94,7 +97,8 @@ function setup() {
         button.querySelector('span')!.textContent =
           busy && done ? 'Refining ' + done + '/' + total : 'High fidelity'
         const download = el('download') as HTMLButtonElement
-        download.disabled = busy
+        // Photo mode renders its export separately.
+        download.disabled = busy && !posing
         download.title = busy ? 'Finishing high fidelity render' : 'Download transparent PNG'
       },
       attend,
@@ -104,6 +108,7 @@ function setup() {
     throw e
   }
 }
+let posing = false
 const view = setup()
 const storage = 'dragon-lab:1'
 const fresh = () => generate(Math.floor(Math.random() * 1e6))
@@ -204,6 +209,7 @@ function icons() {
       Network,
       Egg,
       Volume2,
+      Camera,
     },
   })
 }
@@ -344,6 +350,7 @@ ages.onchange = () => {
   if (pendingAge) update()
 }
 function update(reset = true, scrubbing = false, hatched?: () => void) {
+  if (posing) endPhoto()
   const n = ages.valueAsNumber
   const model = project(n)
   const stage = stageNames[n - 1] ?? 'Adult'
@@ -839,7 +846,11 @@ el('more').onclick = () => {
   gallery('collection', [...batch, ...extra])
 }
 el('close').onclick = () => dialog.close()
-el('tab').onclick = () => (crossing ? studioMode() : view.fit())
+el('tab').onclick = () => {
+  if (posing) endPhoto()
+  if (crossing) studioMode()
+  else view.fit()
+}
 function store(next: DNA[]) {
   try {
     localStorage.setItem(storage, JSON.stringify(next))
@@ -910,7 +921,7 @@ function welcome() {
 window.addEventListener('hashchange', welcome)
 // Links to a screen work on load and in an open tab.
 function visit() {
-  const to = ['combine', 'atlas', 'growth-gallery'].find((id) => location.hash === '#' + id)
+  const to = ['combine', 'atlas', 'growth-gallery', 'photo'].find((id) => location.hash === '#' + id)
   if (!to) return
   const enter = () => {
     if (to !== 'combine' || !crossing) el(to).click()
@@ -943,7 +954,10 @@ el('save').onclick = () => {
 }
 el('reset').onclick = () => choose(original)
 el('fit').onclick = () => view.portrait(false)
-el('download').onclick = () => void view.exportPNG(called(d).replace(/[^\p{L}\p{N} _-]/gu, '') + '-' + d.seed)
+el('download').onclick = () => {
+  if (posing) return void shoot()
+  void view.exportPNG(called(d).replace(/[^\p{L}\p{N} _-]/gu, '') + '-' + d.seed)
+}
 el('portrait').onclick = () => view.portrait(el('portrait').getAttribute('aria-pressed') !== 'true')
 for (const k of ['rotate', 'silhouette', 'light', 'fidelity'] as const)
   el(k).onclick = () => {
@@ -1039,10 +1053,121 @@ function mode(on: boolean) {
   else if (on || location.hash) location.replace(on ? '#combine' : '#')
   el('tab').classList.toggle('chosen', !on)
   el('combine').classList.toggle('chosen', on)
-  el('brood').hidden = el('breeding').hidden = el('line').hidden = !on
-  el('explore').hidden = el('studio-controls').hidden = on
-  document.body.classList.toggle('breeding', on)
+  arrange()
 }
+// Studio, Combine and Photo share the viewer. Each brings a tray and a panel.
+function arrange() {
+  const breeding = crossing && !posing
+  el('line').hidden = !crossing
+  el('brood').hidden = el('breeding').hidden = !breeding
+  el('explore').hidden = el('studio-controls').hidden = crossing || posing
+  el('poses').hidden = el('photo-controls').hidden = !posing
+  document.body.classList.toggle('breeding', breeding)
+  document.body.classList.toggle('posing', posing)
+}
+// Photo mode: hold a pose, turn the dragon, pick a frame and export it.
+const shot: Shot = { pose: 'regal', scene: 'stage', shape: 'square' }
+function choices(id: string, list: [string, string][], key: 'scene' | 'shape') {
+  el(id).replaceChildren(
+    ...list.map(([value, title]) => {
+      const b = document.createElement('button'),
+        swatch = document.createElement('i')
+      swatch.className = key + ' ' + value
+      b.dataset.value = value
+      b.append(swatch, title)
+      b.onclick = () => {
+        if (shooting) return
+        if (key === 'scene') shot.scene = value as Scene
+        else shot.shape = value as Shape
+        showShot()
+      }
+      return b
+    }),
+  )
+}
+choices('shapes', Object.entries(shapes).map(([k, v]) => [k, v.title]), 'shape')
+choices('scenes', Object.entries(scenes), 'scene')
+function showShot() {
+  view.photo({ ...shot })
+  for (const [id, value] of [['pose-list', shot.pose], ['shapes', shot.shape], ['scenes', shot.scene]])
+    for (const b of el(id).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.value === value))
+  const [w, h] = shapes[shot.shape].size
+  el('shoot').title = w + ' × ' + h + ' pixels'
+}
+let sitting = 0,
+  shooting = false
+function startPhoto() {
+  if (posing || document.body.classList.contains('hatching')) return
+  // These modes show something other than a posed dragon.
+  for (const id of ['silhouette', 'rotate']) if (el(id).getAttribute('aria-pressed') === 'true') el(id).click()
+  slide(false)
+  posing = true
+  const id = ++sitting,
+    model = project(ages.valueAsNumber),
+    names = posesOf(model)
+  if (!names.includes(shot.pose)) shot.pose = 'regal'
+  const cards = new Map<PoseName, HTMLImageElement>()
+  el('pose-list').replaceChildren(
+    ...names.map((name) => {
+      const b = document.createElement('button'),
+        img = new Image()
+      b.dataset.value = name
+      b.style.setProperty('--tone', colors[model.element])
+      img.alt = ''
+      img.style.visibility = 'hidden'
+      cards.set(name, img)
+      b.append(img, poses[name].title)
+      b.onclick = () => {
+        if (shooting) return
+        shot.pose = name
+        showShot()
+      }
+      return b
+    }),
+  )
+  arrange()
+  showShot()
+  el('pose-list').querySelector<HTMLElement>('[aria-pressed=true]')?.focus({ preventScroll: true })
+  void view.stances(model, names, (name, url) => {
+    if (!posing || id !== sitting) return false
+    const img = cards.get(name)!
+    img.src = url
+    img.style.visibility = ''
+    return true
+  })
+}
+function endPhoto() {
+  posing = false
+  // The link works again after leaving.
+  if (location.hash === '#photo') location.hash = ''
+  arrange()
+  view.photo()
+}
+async function shoot() {
+  const button = el('shoot'),
+    text = button.querySelector('span')!
+  if (shooting) return
+  // The picture keeps its settings until it is done. Disabling would drop the focus.
+  shooting = true
+  button.setAttribute('aria-disabled', 'true')
+  try {
+    const name = called(project(ages.valueAsNumber)).replace(/[^\p{L}\p{N} _-]/gu, '')
+    const done = await view.photograph(name + '-' + poses[shot.pose].title.replace(' ', '-'), (n) => {
+      text.textContent = 'Rendering ' + n + '/16'
+    })
+    if (done) notify('Picture exported, ' + shapes[shot.shape].size.join(' × ') + '.')
+  } finally {
+    shooting = false
+    button.removeAttribute('aria-disabled')
+    text.textContent = 'Export PNG'
+  }
+}
+el('photo').onclick = startPhoto
+el('photo-done').onclick = endPhoto
+el('shoot').onclick = () => void shoot()
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && posing && !dialog.open) endPhoto()
+})
 function studioMode() {
   mode(false)
   d = working
@@ -1476,6 +1601,7 @@ function clutch(which = 0) {
   else hatchChild(which)
 }
 el('combine').onclick = () => {
+  if (posing) endPhoto()
   if (crossing) return
   const moved = key(d) !== key(working)
   working = d

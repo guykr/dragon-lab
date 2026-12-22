@@ -17,6 +17,7 @@ const channels = [
   'look', // head to one side
   'tilt', // ear toward the shoulder
   'reach', // head forward
+  'hoist', // head up
   'gape', // 0 leaves the jaw to the expression, 1 opens it all the way
   'wing', // wings up
   'late', // the second pair of a seraph, which trails the first
@@ -363,6 +364,7 @@ export function moveHead(head: T.Object3D, mood: ReturnType<ReturnType<typeof ex
   head.rotateY(m.look).rotateZ(m.nod).rotateX(m.tilt)
   head.position.sub(pivot.set(back, 0, 0).applyQuaternion(head.quaternion))
   head.position.x -= m.reach
+  head.position.y += m.hoist
   // The eyes stay on their target while the head moves around them.
   mood.x -= 0.21 * T.MathUtils.clamp(m.look, -0.5, 0.5)
   mood.y += 0.19 * T.MathUtils.clamp(m.nod, -0.5, 0.5)

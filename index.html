@@ -48,6 +48,9 @@
           >
             <i data-lucide="sparkles"></i><span>High fidelity</span>
           </button>
+          <button id="photo" title="Pose this dragon for a picture" aria-label="Photo">
+            <i data-lucide="camera"></i><span>Photo</span>
+          </button>
           <div class="age-tools">
             <div class="age-slider" title="Show this dragon at any level. Save keeps the level on display.">
               <output id="age-label" for="age"></output>
@@ -116,6 +119,10 @@
           </div>
           <div id="lineup"></div>
         </section>
+        <section class="tray" id="poses" hidden>
+          <div class="bar"><h2>Poses</h2></div>
+          <div id="pose-list"></div>
+        </section>
         <section class="tray" id="brood" hidden>
           <div class="bar">
             <h2>Siblings</h2>
@@ -150,6 +157,25 @@
           <button id="breed" title="Choose a mate and start a bloodline with this dragon">
             <i data-lucide="egg"></i>Breed
           </button>
+        </div>
+      </aside>
+
+      <aside id="photo-controls" hidden>
+        <div class="bar">
+          <h2><i data-lucide="camera"></i>Photo</h2>
+        </div>
+        <div>
+          <h3>Shape</h3>
+          <div id="shapes" class="opts choices" role="group" aria-label="Shape"></div>
+        </div>
+        <div>
+          <h3>Background</h3>
+          <div id="scenes" class="opts choices" role="group" aria-label="Background"></div>
+        </div>
+        <p id="photo-note">Drag to turn your dragon. Scroll or pinch to move in on the face.</p>
+        <div class="photo-actions">
+          <button id="shoot"><i data-lucide="download"></i><span>Export PNG</span></button>
+          <button id="photo-done">Done</button>
         </div>
       </aside>
 

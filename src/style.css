@@ -2349,3 +2349,258 @@ dialog.comparing {
     display: none;
   }
 }
+
+/* Photo mode */
+#photo {
+  position: absolute;
+  top: var(--s);
+  right: calc(var(--s) + 134px);
+  color: #e0dcf1;
+  background: #1c1b2be6;
+  border: 1px solid #ffffff26;
+  font-size: 12px;
+}
+#stage.day ~ #photo,
+#stage.mono ~ #photo {
+  color: #48425e;
+  background: #fff;
+  border-color: #ddd8e6;
+}
+.hatching #photo {
+  visibility: hidden;
+}
+.posing :is(.identity, .age-tools, #photo, #fidelity, #rotate, #silhouette, #light) {
+  display: none !important;
+}
+.posing #stage {
+  top: 0;
+  bottom: 0;
+}
+.posing #viewer,
+#stage.shooting {
+  background: #0b0c13;
+}
+#stage.shooting:after,
+#stage.shooting:before {
+  display: none !important;
+}
+.shooting canvas:not(.board, .veil) {
+  position: relative;
+}
+.board,
+.mask {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  pointer-events: none;
+}
+.board {
+  border-radius: 6px;
+}
+.board.clear {
+  background: repeating-conic-gradient(#2a2b38 0 25%, #20212c 0 50%) center/22px 22px;
+}
+.mask {
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px #ffffff40,
+    0 0 0 2000px #0b0c13e0;
+}
+.veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#poses .bar {
+  padding-top: 13px;
+}
+#pose-list {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+#pose-list button {
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 5px 4px 8px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--text);
+  border: 1px solid #ffffff12;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--tone) 18%, #1b1c2a), #1b1c29 88%);
+}
+#pose-list img {
+  height: clamp(54px, 8.4svh, 82px);
+}
+#pose-list button:hover,
+#pose-list button[aria-pressed='true'] {
+  color: white;
+  border-color: var(--lav);
+  box-shadow: inset 0 0 0 1px var(--lav);
+}
+.choices {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.choices button {
+  --tone: var(--lav);
+  padding: 11px 0 9px;
+  gap: 8px;
+}
+.choices i {
+  display: block;
+  height: 26px;
+  border-radius: 4px;
+}
+.choices .shape {
+  border: 2px solid currentColor;
+}
+.shape.square {
+  width: 26px;
+}
+.shape.portrait {
+  width: 21px;
+}
+.shape.wide {
+  width: 40px;
+  height: 23px;
+  margin-block: 1.5px;
+}
+.shape.story {
+  width: 15px;
+}
+.choices .scene {
+  width: 40px;
+  border: 1px solid #ffffff40;
+}
+.scene.stage {
+  background: radial-gradient(#3a3a55, #14151f);
+}
+.scene.light {
+  background: radial-gradient(#fff 40%, #ddd6d0);
+}
+.scene.color {
+  background: radial-gradient(#fff, #ffb27a 40%, #b98cff);
+}
+.scene.none {
+  background: repeating-conic-gradient(#6a6b7d 0 25%, #3a3b4a 0 50%) center/10px 10px;
+}
+#photo-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.photo-actions {
+  display: grid;
+  gap: 4px;
+  margin-top: auto;
+}
+#shoot {
+  background: var(--lav);
+  color: #22193b;
+  padding: 14px;
+  font-size: 15px;
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#shoot:not([aria-disabled]):hover {
+  background: #d8cdff;
+}
+#shoot[aria-disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+#photo-done {
+  color: var(--lav);
+}
+.posing #status:not(:empty) {
+  bottom: auto;
+  top: 88px;
+  left: 24px;
+  z-index: 4;
+}
+@media (max-width: 850px) {
+  #photo {
+    top: 99px;
+    right: 12px;
+    padding: 8px;
+  }
+  #photo span,
+  #photo-note,
+  #photo-controls > .bar,
+  #poses .bar,
+  #photo-controls h3 {
+    display: none;
+  }
+  .posing #status:not(:empty) {
+    top: auto;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    left: 50%;
+    width: max-content;
+    transform: translateX(-50%);
+  }
+  .posing .tools {
+    bottom: 8px;
+    right: 8px;
+  }
+  #poses {
+    padding: 0;
+  }
+  #pose-list {
+    display: flex;
+    gap: 7px;
+    margin: 0;
+    padding: 10px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #pose-list button {
+    flex: 0 0 92px;
+  }
+  #pose-list img {
+    height: 58px;
+  }
+  #photo-controls {
+    gap: 8px;
+    padding: 4px 12px calc(12px + env(safe-area-inset-bottom));
+    background: #101119;
+  }
+  .choices button {
+    flex-direction: row;
+    justify-content: center;
+    height: 42px;
+    padding: 0;
+    gap: 6px;
+    font-size: 11.5px;
+  }
+  .choices i {
+    zoom: 0.65;
+  }
+  .photo-actions {
+    grid-template-columns: 1fr auto;
+    margin: 0;
+  }
+  #photo-done {
+    padding-inline: 20px;
+  }
+}
+@media (min-width: 851px) and (max-width: 1120px) {
+  #pose-list {
+    gap: 6px;
+  }
+  #pose-list button {
+    font-size: 11px;
+    padding-inline: 0;
+  }
+  #photo-controls .choices {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 360px) {
+  .choices i {
+    display: none;
+  }
+}
