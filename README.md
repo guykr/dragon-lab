@@ -33,11 +33,17 @@ Adult expressions follow the inherited Face trait. Classic tilts its head to inv
 
 ## Combining dragons
 
-In Studio choose a starter, a saved dragon or your own edited design. Open Combine to use it as A. Click either parent portrait to pick a replacement. A new clutch arrives as six eggs in the style of their element. The first hatches by itself, tap the others or use Hatch all. Gold flecks mean something rare is inside. The speaker button turns on hatching sounds. Eggs are skipped when the system asks for reduced motion, and the 3D egg is skipped in close-ups, silhouette and high fidelity. Choose an elemental to compare the offspring, each with the source of its traits labeled A or B. Switch between elementals on the same sibling to keep its seed and proportions fixed. New clutch mixes the family again.
+In Studio choose a starter, a saved dragon or your own edited design and press **Breed** to pick its mate. Parent A is your dragon and leads the bloodline, parent B is the mate. Mates come from four shelves. **Base breeds** has one founder for each of the 13 bodies, in its native element or any other. **Saved** is your collection, with search. **This line** holds the ancestors and the hatched siblings of the current clutch. **Wild** holds the random dragons of the Studio lineup. Each card lists the parts it would bring. **Surprise me**, or the shuffle button beside Combine, picks a random base breed.
+
+**Continue with** the selected sibling keeps it as your dragon and asks for its next mate, with the last one offered first. That adds a generation. The row of portraits under the name shows the line so far, and each opens the family tree, where **Breed from here** goes back to an ancestor. The current pair and its ancestors are stored, so Combine resumes the line after a reload. Breed in Studio, or a new parent A, starts another line. The old one is added to Saved first if it had any offspring.
+
+A **Lucky clutch** skips ahead to a clutch of the same pair with at least one rare egg, if possible a mutation missing from the discovery book. You start with one, and carrying a line on earns another every third generation.
+
+Click either parent portrait to pick a replacement. A new clutch arrives as six eggs in the style of their element. The first hatches by itself, tap the others or use Hatch all. Gold flecks mean something rare is inside. The speaker button turns on hatching sounds. Eggs are skipped when the system asks for reduced motion, and the 3D egg is skipped in close-ups, silhouette and high fidelity. Choose an elemental to compare the offspring, each with the source of its traits labeled A or B. Switch between elementals on the same sibling to keep its seed and proportions fixed. New clutch mixes the family again.
 
 The A and B buttons beside each trait assign it to a parent for the whole clutch. The outline marks an assigned trait. Press it again to let the clutch decide. **All A** and **All B** assign every trait at once and **Mix** clears them. An assigned trait brings its own proportions along: the face its muzzle, eyes and head size, the body its arms and legs, the wings their span and rotation, the crown its size, the build its mass and the pattern its hue.
 
-Use as parent A advances one generation. Edit offspring in Studio copies the current preview into the editor. Save keeps the displayed dragon, including its generation and secondary element. Save any parents you want to keep before reloading. The last 30 promoted or edited offspring are available as parents during the session. Families of saved dragons are kept with the collection. On phones the parents, elementals and actions sit in a bar at the bottom, and Traits slides up the inheritance panel.
+Edit offspring in Studio copies the current preview into the editor. Save keeps the displayed dragon, including its generation and secondary element. Save any siblings you want to keep before moving on. Families of saved dragons are kept with the collection. On phones the parents, elementals and actions sit in a bar at the bottom, and Traits slides up the inheritance panel.
 
 Left to the clutch, each sibling gets body, build, face, crown, wings, tail and pattern from a balanced combination of parents. Its proportions and hue blend both parents with seeded variation, leaning toward the donor of the part they belong to. The chosen elemental shapes the mane, spine and wing trim. The wing donor passes on its primary element for the tail and accent colors. When that matches the catalyst, the other parent's element is used instead. The tail shape and its element can have different sources.
 
@@ -45,7 +51,7 @@ Left to the clutch, each sibling gets body, build, face, crown, wings, tail and 
 
 Starters are level 1. Each merge yields six candidates at one level above the higher parent. The saved generation counts merges along the longest branch, so a level 4 dragon has generation 3. Existing saves use the same rule.
 
-Drag the level slider or use its arrow keys to inspect stages from level 1 through 8 in 3D. For older dragons the slider extends to their actual level. The #adult link starts with a projection of Ashling at level 8. Return the slider to the dragon’s actual level to end the preview. Export PNG and Save use the displayed level. Combine starts from the actual dragon. To breed from a grown one, save it at that level and select it from Saved. A preview never adds a mutation.
+Drag the level slider or use its arrow keys to inspect stages from level 1 through 8 in 3D. For older dragons the slider extends to their actual level. The #adult link starts with a projection of Ashling at level 8. Return the slider to the dragon’s actual level to end the preview. Export PNG and Save use the displayed level. Breeding starts from the actual dragon. To breed from a grown one, save it at that level and select it from Saved. A preview never adds a mutation.
 
 Click Growth beside the level to see the same design at four levels under a fixed camera. Click a portrait to examine that stage in 3D. This comparison holds inherited traits constant. A real merge can change the whole body plan. The percentage reports the overall scale multiplier relative to level 1. Actual height and length depend on the evolving silhouette. The body matures through level 8. After that, growth in scale and ornaments continues. Growth slows as levels increase. Additional crown branches, cheek fans, wing spurs, flight feathers, back scales and tail streamers appear in stages. The preview leaves the dragon unchanged until you save it.
 
@@ -53,7 +59,7 @@ From level 4, each candidate has an 8% chance of a new mutation. When one or bot
 
 A candidate without one of those has a 5% chance of a rare coat at any level: Albino, Midnight or Gilded. Before level 4 a parent's coat passes on with a 35% chance. The Rare badge marks affected siblings. Changing the catalyst keeps the mutation fixed, while New clutch gives fresh rolls.
 
-For a repeatable example, reload the studio, open Combine and keep the first sibling selected. Use as parent A four times to reach level 6. The fourth sibling has Twin tails.
+For a repeatable example, open Combine in an empty browser profile and keep the first sibling selected. Continue four times with the same mate to reach level 6. The fourth sibling has Twin tails.
 
 ## Development
 
@@ -79,6 +85,7 @@ Run individual scripts from the project root. They default to the Vite server on
 | `node test/maturity.js` | Level slider, growth previews, actual breeding levels and adult links |
 | `node test/growth-gallery.js` | All 39 body portraits, four views, selection and mobile layout |
 | `node test/collection.js` | Names, search, sorting, family tree, discoveries and backup |
+| `node test/bloodline.js` | Shelves of mates, lucky clutches and resuming a line |
 | `node test/hatch.js` | Egg hatching with motion on, and Combine on phones |
 | `node test/fidelity.js` | Refinement, interruption, camera controls, Combine and transparent export |
 
@@ -103,6 +110,7 @@ Four additional scripts import TypeScript modules directly and require a running
 - `src/comparison.ts` queues visible portraits, reuses their encoded images and aligns each row from the orthographic camera bounds.
 - `src/adult.ts` assembles every dragon from level 2 up: one body plan, one head, and the crown, wings, tail and mutation it inherited, then skins, plates and rigs them. The parts live in `src/adult/`. `bodies/` and `heads/` hold one file per gene with landmarks in sheet pixels, colors and ornaments. `types.ts` documents the coordinate helpers. `pelt.ts` decides where a furry lineage keeps its fur for life and shortens the locks toward the scales. A plan can wear a face in its own way through `heads`: Lynx is a wolf on Wolfkin and a dragon everywhere else. Wolfkin's body, Skipper and Gryphon follow their turnaround sheets. The other ten bodies are original designs. `youth.ts` bends the landmarks toward the hatchling at early levels, seats large young eyes in the face, rounds the cheeks and applies the build and proportions. `beak.ts` lofts both halves of a Griffin bill, golden on a chick and bronze on an adult, and `gaze.ts` shapes the lens and lids. Hatchlings use the modular model above.
 - `src/field.ts` blends tapered capsules into a distance field and extracts the skin. `src/plating.ts` grows plates, belly shields, blades and spikes on it and binds them to the skeleton. `src/scales.ts` shades the fine hide, horn, wing membranes and water. `test/adult.test.js` covers growth and budgets, `test/adult-breeds.test.js` crosses bodies with every inherited part and checks what a lineage keeps for life, `test/adult-motion.test.js` covers repeatability, motion and trait edits, `test/beaks.test.js` keeps the bill at every age, and `test/eyes.test.js` keeps young eyes from bulging.
+- `src/line.ts` holds the search behind a lucky clutch and the stored pair.
 - `src/main.ts` manages controls and local saves.
 
 This is an appearance prototype. The modular surfaces can intersect at extreme proportions. The idle pose uses groups. A production rig, locomotion and combat are outside this version. Levels currently affect visual growth and mutation eligibility.

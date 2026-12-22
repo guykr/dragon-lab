@@ -23,7 +23,7 @@
       </div>
       <nav>
         <button id="tab" class="chosen"><i data-lucide="box"></i>Studio</button
-        ><button id="combine"><i data-lucide="dna"></i>Combine</button
+        ><button id="combine"><i data-lucide="dna"></i>Combine <span id="line-level" hidden></span></button
         ><button id="saved"><i data-lucide="heart"></i>Saved <span id="count">0</span></button>
       </nav>
       <div class="actions">
@@ -70,6 +70,7 @@
               </button>
             </div>
             <div id="subtitle"></div>
+            <div id="line" role="group" aria-label="Your bloodline" hidden></div>
           </div>
           <div class="tools">
             <button
@@ -122,7 +123,10 @@
             <button id="sound" title="Hatching sounds" aria-label="Hatching sounds" aria-pressed="false">
               <i data-lucide="volume-2"></i></button
             ><button id="hatch-all" hidden><i data-lucide="egg"></i>Hatch all</button
-            ><button id="reroll"><i data-lucide="dices"></i>New clutch</button>
+            ><button id="reroll"><i data-lucide="dices"></i>New clutch</button
+            ><button id="lucky" title="A new clutch with at least one rare egg. Every third generation earns one." hidden>
+              ✦ <span>Lucky clutch</span> <b></b>
+            </button>
           </div>
           <div id="siblings"></div>
         </section>
@@ -141,20 +145,25 @@
           <button id="atlas"><i data-lucide="layout-grid"></i>Dragon atlas</button>
         </div>
         <div id="fields"></div>
-        <button id="generate"><i data-lucide="dices"></i>Generate dragon</button>
+        <div class="studio-actions">
+          <button id="generate" title="Generate a random dragon"><i data-lucide="dices"></i>Generate</button>
+          <button id="breed" title="Choose a mate and start a bloodline with this dragon">
+            <i data-lucide="egg"></i>Breed
+          </button>
+        </div>
       </aside>
 
       <aside id="breeding" hidden>
         <div class="bar">
           <h2><i data-lucide="dna"></i>Combine</h2>
-          <button id="pair-shuffle" title="Random parents" aria-label="Random parents">
+          <button id="pair-shuffle" title="Surprise mate" aria-label="Surprise mate">
             <i data-lucide="shuffle"></i>
           </button>
         </div>
         <div class="parents">
-          <button id="parentA" aria-label="Choose parent A"></button>
+          <button id="parentA" aria-label="Choose your dragon, parent A"></button>
           <span>+</span>
-          <button id="parentB" aria-label="Choose parent B"></button>
+          <button id="parentB" aria-label="Choose a mate, parent B"></button>
         </div>
         <div class="spark">
           <h3>Elemental</h3>
@@ -174,7 +183,9 @@
         </div>
         <div class="cross-actions">
           <button id="sheet" aria-expanded="false" aria-controls="legacy">Traits<i data-lucide="chevron-down"></i></button>
-          <button id="next-gen"><i data-lucide="git-branch"></i>Use as parent A</button>
+          <button id="next-gen" title="Keep this dragon and choose its mate">
+            <i data-lucide="git-branch"></i><span></span>
+          </button>
           <button id="edit" aria-label="Edit offspring in Studio">Edit<span> offspring in Studio</span></button>
         </div>
       </aside>
@@ -213,6 +224,17 @@
           ></label>
         </div>
       </div>
+      <div id="mates" hidden>
+        <p id="mates-note"></p>
+        <div class="mates-bar">
+          <div class="tabs" role="group" aria-label="Choose from"></div>
+          <div class="sift">
+            <input id="mate-search" type="search" placeholder="Name or body" aria-label="Search saved dragons" />
+            <div id="mate-element" class="chips" role="group"></div>
+            <button id="surprise" title="Any base breed in any element" aria-label="Surprise me"><i data-lucide="dices"></i><span>Surprise me</span></button>
+          </div>
+        </div>
+      </div>
       <div id="collection"></div>
       <section id="book" hidden>
         <p>Dragons you hatch, generate or save fill in the book.</p>
@@ -223,7 +245,10 @@
       <section id="family" hidden>
         <p id="family-note"></p>
         <div id="tree"></div>
-        <button id="family-open"><i data-lucide="box"></i>Open in Studio</button>
+        <div class="family-actions">
+          <button id="family-open"><i data-lucide="box"></i>Open in Studio</button>
+          <button id="family-breed"><i data-lucide="egg"></i>Breed from here</button>
+        </div>
       </section>
       <section id="comparison" hidden>
         <div class="study-tools">

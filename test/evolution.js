@@ -48,7 +48,10 @@ try {
   await page.locator('#collection button').first().click()
   await click('#combine')
   for (let i = 2; i <= 6; i++) {
-    if (i > 2) await click('#next-gen')
+    if (i > 2) {
+      await click('#next-gen')
+      await click('#collection .again')
+    }
     await wait('#siblings', 6)
     assert.equal(await page.locator('#level').innerText(), 'Level ' + i)
     assert.ok(await page.locator('#scale').isVisible())
@@ -60,9 +63,13 @@ try {
   await capture('mutation', 'body')
   await click('#save')
   // The same founders also exercise the other rare meshes in later clutches.
+  await page.evaluate(() => localStorage.removeItem('dragon-lab:1:line'))
   await page.reload()
   if (!(await page.locator('#breeding').isVisible())) await click('#combine')
-  for (let i = 0; i < 3; i++) await click('#next-gen')
+  for (let i = 0; i < 3; i++) {
+    await click('#next-gen')
+    await click('#collection .again')
+  }
   for (let i = 1; i <= 4; i++) {
     await click('#reroll')
     if (i < 3) continue

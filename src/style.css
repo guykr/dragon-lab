@@ -102,7 +102,8 @@ nav .chosen {
   color: var(--lav);
   border-color: currentColor;
 }
-#count {
+#count,
+#line-level {
   font-size: 11px;
   background: #272833;
   border-radius: 7px;
@@ -414,23 +415,6 @@ input:disabled {
   opacity: 0.34;
   cursor: default;
 }
-#generate {
-  background: var(--lav);
-  color: #22193b;
-  padding: 14px;
-  font-size: 15px;
-  gap: 10px;
-  margin-top: auto;
-  border-radius: 12px;
-}
-#generate:hover {
-  background: #d8cdff;
-}
-#generate svg {
-  width: 20px;
-  height: 20px;
-  stroke-width: 2.2;
-}
 dialog {
   border: 1px solid var(--border);
   border-radius: 20px;
@@ -504,8 +488,8 @@ dialog::backdrop {
     aspect-ratio: auto;
     height: clamp(76px, 12.6vh, 110px);
   }
-  #generate {
-    padding: 11px;
+  .studio-actions button {
+    padding-block: 11px;
   }
 }
 @media (max-width: 1050px) {
@@ -565,9 +549,6 @@ dialog::backdrop {
   #fields {
     grid-template-columns: 1fr 1fr;
     gap: 18px;
-  }
-  #generate {
-    position: static;
   }
 }
 @media (max-width: 600px) {
@@ -2089,5 +2070,282 @@ dialog.comparing {
   }
   header nav button {
     padding-inline: 4px;
+  }
+}
+
+/* The bloodline, oldest first. */
+#line {
+  display: flex;
+  align-items: center;
+  margin-top: 12px;
+  pointer-events: auto;
+  width: max-content;
+}
+#line small {
+  font-size: 11px;
+  font-weight: 700;
+  margin-right: 6px;
+}
+#line small:empty {
+  display: none;
+}
+#line button {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  padding: 3px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--tone) 55%, #1b1c2a);
+  background: color-mix(in srgb, var(--tone) 14%, #1b1c2a);
+}
+#line button + button {
+  margin-left: 12px;
+}
+#line button + button:before {
+  content: '';
+  position: absolute;
+  right: calc(100% + 1.5px);
+  width: 12px;
+  height: 2px;
+  background: #ffffff3d;
+}
+#line button:hover {
+  border-color: var(--lav);
+}
+#line .now {
+  border-color: var(--lav);
+}
+#line .mutant {
+  border-color: #ffcc65;
+}
+#next-gen {
+  min-width: 0;
+}
+#next-gen svg {
+  flex: none;
+}
+#next-gen span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#next-gen:disabled {
+  opacity: 0.45;
+  cursor: progress;
+}
+#brood .bar #lucky {
+  color: #ffcf76;
+  border: 1px solid #ffcf7655;
+  background: #ffcf7612;
+  padding: 7px 11px;
+  gap: 6px;
+  margin-left: 8px;
+}
+#brood .bar #lucky:hover {
+  background: #ffcf7628;
+}
+#siblings em {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #1d3a37ef;
+  color: #83e4ce;
+  font-size: 11px;
+  font-style: normal;
+}
+.studio-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: auto;
+}
+.studio-actions button {
+  padding: 14px 8px;
+  font-size: 15px;
+  gap: 9px;
+  border-radius: 12px;
+}
+#generate {
+  background: #29263c;
+  border: 1px solid #514b68;
+  color: var(--lav);
+}
+#generate:hover {
+  background: #373051;
+}
+#breed {
+  background: var(--lav);
+  color: #22193b;
+}
+#breed:hover,
+#next-gen:not(:disabled):hover {
+  background: #d8cdff;
+  color: #22193b;
+}
+.studio-actions svg {
+  width: 20px;
+  height: 20px;
+}
+.family-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.family-actions button {
+  color: var(--lav);
+}
+#family-open {
+  margin: 0;
+}
+
+/* Choosing a mate */
+#mates-note {
+  margin: 6px 0 14px;
+  font-size: 13px;
+  color: var(--text);
+}
+.mates-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-bottom: 14px;
+}
+.tabs small {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.chips {
+  display: flex;
+  gap: 4px;
+}
+.chips button {
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: #20212e;
+  color: var(--tone, var(--text));
+}
+.chips .any {
+  padding: 0 12px;
+}
+.chips button[aria-pressed='true'] {
+  border-color: var(--tone, var(--lav));
+  background: color-mix(in srgb, var(--tone, var(--lav)) 22%, #20212e);
+}
+#surprise {
+  color: var(--lav);
+}
+.mating #collection {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.mating #collection button {
+  justify-content: flex-start;
+  gap: 3px;
+  padding: 8px 8px 11px;
+}
+.mating #collection img {
+  height: clamp(84px, 13svh, 150px);
+}
+.mating #collection strong {
+  font-size: 14px;
+}
+.mating #collection span {
+  font-size: 11.5px;
+  font-weight: 550;
+  line-height: 1.4;
+  color: var(--text);
+  text-wrap: balance;
+}
+.mating #collection .again {
+  border-color: #c6b2ff88;
+}
+.mating #collection button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  border-color: #ffffff12;
+  box-shadow: none;
+}
+@media (max-width: 850px) {
+  .mating #collection {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 6px;
+  }
+  .mating #collection img {
+    height: 76px;
+  }
+  .mates-bar .tabs button {
+    padding: 8px 4px;
+    font-size: 12px;
+  }
+  .mates-bar .sift {
+    justify-content: space-between;
+  }
+  .mates-bar .chips {
+    gap: 3px;
+  }
+  .mates-bar .any {
+    padding: 0 8px;
+  }
+  #line,
+  #line-level {
+    display: none;
+  }
+  #brood .bar #lucky {
+    margin-left: 2px;
+    padding: 6px 8px;
+  }
+  #lucky span,
+  #surprise span {
+    display: none;
+  }
+  .mates-bar .sift #surprise {
+    flex: none;
+    width: 40px;
+    padding: 0;
+  }
+  .mates-bar .tabs button {
+    gap: 5px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 510px) {
+  #brood #odds {
+    display: none;
+  }
+  #brood .bar button {
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 370px) {
+  #brood :is(#hatch-all, #reroll) svg {
+    display: none;
+  }
+  #brood .bar button,
+  .mates-bar .tabs button {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+  .mates-bar .tabs small {
+    display: none;
+  }
+}
+.parents button span {
+  white-space: nowrap;
+}
+@media (min-width: 851px) and (max-width: 1120px) {
+  .parents button span {
+    font-size: 11px;
+    gap: 5px;
+  }
+}
+@media (max-width: 510px) {
+  #next-gen svg {
+    display: none;
   }
 }

@@ -197,6 +197,10 @@ export const hatchlings: DNA[] = [
   horns: 92,
   size: 100,
 }))
+// One founder for every body, in menu order: the breeds a player starts from.
+export const bases: DNA[] = traits.body.map(
+  (_, body) => [...hatchlings, ...specimens, ...starters].find((d) => d.body === body)!,
+)
 // Regular level-one DNA. The portrait links only project these to level eight.
 export const portraitStudies: DNA[] = [
   { ...hatchlings[0], seed: 78163, element: 1, hue: 6, horns: 113 },
