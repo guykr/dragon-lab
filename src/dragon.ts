@@ -8,6 +8,7 @@ import { anatomy, skull } from './anatomy.ts'
 import { accents } from './sparks.ts'
 import { fluke, lure, lureRoot, plumed } from './breeds.ts'
 import { sculptAdult, sculpted } from './adult.ts'
+import { moveBody, moveHead, type Motion } from './gestures.ts'
 import * as T from 'three'
 import { flipper, muzzle as stretch, raise, turn, youngStance } from './shape.ts'
 import { Part, grad, plus, times, lerp, type V, type Materials, type Tint } from './mesh.ts'
@@ -735,8 +736,8 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
       preview,
     )
     const sparks = accents(d, materials, torso, model.head, wings, 0.3)
-    const pose = (t: number, gaze?: GazeInput) => {
-      model.pose(t, gaze)
+    const pose = (t: number, gaze?: GazeInput, motion?: Motion) => {
+      model.pose(t, gaze, motion)
       sparks.update(t)
     }
     return { ...model, pose, sparkles: new T.Points(), accents: sparks.all, glows }
@@ -754,7 +755,8 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   const socket = plus(frame.socket, [0, rise(frame.socket[0], frame.socket[1]), 0])
   coat(body, d, false, preview)
   const { advance, glow } = features(body, d, c, frame, materials, root)
-  root.scale.setScalar(0.86 * growth(d))
+  const size = 0.86 * growth(d)
+  root.scale.setScalar(size)
   raise(root, rise)
   const fx = elemental(
     d,
@@ -834,7 +836,8 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
   const sparks = accents(d, materials, torso, head, wings)
   const follow = cursorGaze(head, d)
   const sweep = (knob(d, 'sweep') * PI) / 180
-  function pose(t: number, gaze?: GazeInput) {
+  function pose(t: number, gaze?: GazeInput, motion?: Motion) {
+    moveBody(root, undefined, size)
     advance(t)
     fx.tick(t)
     sparks.update(t)
@@ -847,10 +850,12 @@ export function dragon(d: DNA, materials: Materials, preview = false) {
       mood.pitch + (d.body >= 10 ? 0.086 : 0) + 0.021 * b - 0.033,
     )
     follow(mood, gaze)
+    moveBody(root, motion, size)
+    moveHead(head, mood, motion)
     emote(mood)
     lamp.rotation.set(0.07 * sin(t * 1.21), 0, 0.09 * sin(t * 0.97))
     wings.forEach((g, i) => {
-      g.rotation.x = sides[i] * b * 0.034
+      g.rotation.x = sides[i] * (b * 0.034 - (motion?.wing ?? 0))
       g.rotation.z = (d.build === 1 ? 0.033 : d.build === 0 ? -0.084 : 0.049) + 0.033 * b - sweep
     })
   }

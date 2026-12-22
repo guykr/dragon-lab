@@ -78,6 +78,7 @@ function build(kit: Kit): Head {
   const nostril = (q: V) => Math.hypot((q[0] - 495.5) * 0.7, q[1] - 542, Math.abs(q[2]) - 13)
   const socket = (q: V) => Math.hypot((q[0] - 531) * 0.55, q[1] - 526 + (q[0] - 531) * 0.33, 0) + (Math.abs(q[2]) < 14 ? 9 : 0)
   const palate = (n: V, q: V) => n[1] < -0.2 && q[0] > 504 && q[1] > 540 && q[0] < 590 && Math.abs(q[2]) < 35 - 0.42 * (560 - q[0])
+  const leather = (q: V) => 1 - step(Math.hypot((q[0] - 491) / 9.5, (q[1] - 540.5) / 7.5, q[2] / 11.5), 0.8, 1.05)
   const paint: Coating['paint'] = (p, n, s, q, open) => {
     const back = step(-q[1], -518, -498)
     const lit = step(open, 0.42, 0.97)
@@ -88,12 +89,12 @@ function build(kit: Kit): Head {
     const socketGlow = fire ? 1 - step(socket(q), 3, 9) : 0
     top = mixC(top, dim([0.98, 0.2, 0.03], 1 / open), 0.85 * socketGlow * age)
     // Cubs keep the dark nose leather they hatched with.
-    const nose = step(-q[0], -507, -500) * step(-q[1], -551, -545) * (1 - step(Math.abs(q[2]), 11, 17))
-    top = mixC(top, hex('17120f'), 0.92 * nose * step(kit.youth, 0.2, 0.6))
+    top = mixC(top, hex('17120f'), 0.92 * leather(q) * step(kit.youth, 0.2, 0.6))
     return { top, groove: dim(P.deep, 0.6), edge: mixC(top, P.tip, 0.34) }
   }
   const base: Head['base'] = (p, n, s, q) => {
-    if (nostril(q) < 3.2) return hex('120605')
+    if (nostril(q) < 3.2 && (kit.youth < 0.2 || leather(q) > 0)) return hex('120605')
+    if (kit.youth > 0.45 && leather(q) > 0.45) return mixC(hex('0d0b0c'), hex('453f42'), step(n[1], 0.2, 0.95))
     if (palate(n, q) && (kit.youth < 0.3 || q[0] < 536)) return gullet(q)
   }
   const mouthSide = (n: V, q: V) => n[1] - n[0] * 0.3 > 0.25 && Math.abs(q[2]) < 33 - 0.36 * (575 - q[0])
@@ -274,6 +275,7 @@ function build(kit: Kit): Head {
     eye: { at: eye, r: 6.8, tilt: 0.4, open: [0.5, 0.6], glow: fire ? 2.1 : 1.5, age: fire ? 1.2 : 1 },
     paint,
     base,
+    leather,
     jawCoat,
     ornaments,
     jawOrnaments,

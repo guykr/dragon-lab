@@ -184,7 +184,8 @@ export interface Coat {
   lift: number // how far the free edge rises over the next row
   // Feathers and fur overlap instead of tiling, `length` times their width.
   shape?: (p: V, s: Sample) => 'plate' | 'feather' | 'fur'
-  length?: number
+  length?: number | ((p: V, s: Sample) => number)
+  nap?: (p: V, s: Sample) => number // one where fur lies fine and flat
 }
 
 // Pack scales over the skin, relax them, then cut each one to its Voronoi cell.
@@ -324,24 +325,27 @@ export function plates(out: Hide, finish: Finish, field: Field, skin: number[], 
     const shape = coat.shape?.(c.p, c.s) ?? 'plate'
     if (shape !== 'plate') {
       const fur = shape === 'fur'
-      const long = c.r * (coat.length ?? 2.6) * (fur ? 1.7 : 1) * (0.85 + 0.3 * rng())
-      const sway = (rng() - 0.5) * (fur ? 0.5 : 0.22)
+      const reach = typeof coat.length === 'function' ? coat.length(c.p, c.s) : (coat.length ?? 2.6)
+      const nap = (fur && coat.nap?.(c.p, c.s)) || 0
+      const long = c.r * reach * (1 + 0.8 * nap) * (fur ? 1.7 : 1) * (0.85 + 0.3 * rng())
+      const sway = (rng() - 0.5) * (fur ? 0.5 - 0.25 * nap : 0.22)
       const f = unit(add(c.f, c.b, sway))
       const root = add(c.p, f, -long * 0.3)
-      vane(out, root, add(f, c.n, fur ? 0.3 : 0.16), cross(c.n, f), long, c.r * (fur ? 0.5 : 0.82), (t, x) => {
+      vane(out, root, add(f, c.n, fur ? 0.3 - 0.25 * nap : 0.16), cross(c.n, f), long, c.r * (fur ? 0.5 : 0.82), (t, x) => {
         const tip = paint.edge ? mixC(paint.top, paint.edge, t * t) : paint.top
-        return dim(mixC(paint.groove, tip, step(t, 0.08, 0.5)), shade * vary * (0.94 + 0.12 * x))
+        return dim(mixC(paint.groove, tip, Math.max(nap, step(t, 0.08, 0.5))), shade * (vary + (1 - vary) * 0.45 * nap) * (0.94 + 0.12 * x * (1 - nap)))
       }, {
         kind: fur ? 2 : 0,
         seed: Math.floor(rng() * 16),
         rows: fur ? 4 : 5,
-        curl: add([0, 0, 0], c.n, fur ? -0.12 : -0.13),
-        camber: 0.24,
+        curl: add([0, 0, 0], c.n, fur ? -0.12 * (1 - nap) : -0.13),
+        camber: 0.24 * (1 - 0.7 * nap),
         point: fur ? 0.8 : 0.45,
         anchor: c.p,
         hug: (p) => {
           const d = field.at(...p)
-          return d < 0.012 ? add(p, c.n, 0.012 - d) : p
+          const clear = 0.012 - 0.008 * nap
+          return d < clear ? add(p, c.n, clear - d) : p
         },
       })
       continue

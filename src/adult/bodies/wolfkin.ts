@@ -1,9 +1,12 @@
 import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
 import { dim, mixC, step, type Hide, type Rgb } from '../../plating.ts'
+import { wolf } from '../heads/wolf.ts'
+import { mane } from '../mane.ts'
+import { lock } from '../pelt.ts'
 import { claws, foreleg, hindleg, muscle, type Foreleg, type Hindleg } from '../limbs.ts'
 import { hex } from '../tones.ts'
-import { PART, type Body, type Kit, type Plan } from '../types.ts'
+import { PART, type Body, type Kit, type Pelt, type Plan } from '../types.ts'
 
 // Wolfkin, grown: a heavy-shouldered quadruped, low and powerful.
 // Landmarks come from docs/references/adult-ember-turnaround.png.
@@ -27,8 +30,15 @@ const hind: Hindleg = {
   paw: { size: 0.78 },
 }
 
+// The chest, shoulders and tail keep the fur it hatched in. The rest grows scales.
+// Borrowed faces keep it on the cheeks, the wolf's head everywhere.
+const pelt: Pelt = {
+  face: 0.36,
+  grown: (x, y, s) =>
+    s.part === PART.tail ? (x - 885) / 40 : s.part === PART.limb ? Math.min((752 - x) / 50, (640 - y) / 40) : (752 - x) / 60,
+}
 function build(kit: Kit): Body {
-  const { at, near, j, d, age, youth, palette: P, spike, spikes } = kit
+  const { at, near, j, d, age, youth, palette: P, spike, spikes, wool } = kit
   const fire = d.element === 1
   const hot = (heat: number): Rgb => {
     const glow = fire ? ([1, 0.24, 0.035] as Rgb) : P.glow
@@ -71,7 +81,10 @@ function build(kit: Kit): Body {
   const tone = muscle(kit)
   const coat: Body['coat'] = {
     // Plates grow on the neck, shoulder, forearm and thigh. The rest is hide.
-    size: (p, n, s) => (s.scale < 0.066 ? 0 : s.scale),
+    size: (p, n, s) => {
+      const fur = wool(p, s)
+      return fur > 0 ? Math.min(0.086, Math.max(0.062, s.scale)) : s.scale < 0.066 ? 0 : s.scale
+    },
     paint(p, n, s, q, open) {
       let { top, v } = tone(p, n, open, step(n[1], 0.15, 0.95))
       let groove = s.part === PART.limb ? mixC(P.deep, top, 0.3) : dim(P.deep, 0.6)
@@ -81,37 +94,55 @@ function build(kit: Kit): Body {
         top = mixC(top, dim(P.deep, 0.7), (0.35 + 0.5 * v) * char * (fire ? 1 : 0.3))
         if (fire) groove = mixC(groove, hot(0.25), char * step(0.5 + 0.5 * Math.sin(p[0] * 9 + 2 * Math.sin(p[1] * 7) + p[2] * 3), 0.3, 0.9))
       }
-      return { top, groove, edge: mixC(top, P.tip, 0.34) }
+      const fur = Math.min(1, Math.max(0, wool(p, s) * 3 + 0.4))
+      if (fur) {
+        // A dark saddle over pale flanks, breast and breeches.
+        const grown = mixC(mixC(P.skin, P.deep, 0.72 * step(n[1], 0, 0.75)), P.belly, 0.62 * step(-n[1] - 0.6 * n[0], -0.1, 0.8))
+        const coat = mixC(top, grown, 0.85 * age)
+        top = mixC(top, coat, fur)
+        groove = mixC(groove, mixC(P.deep, coat, 0.4), fur)
+      }
+      return { top, groove, edge: mixC(top, P.tip, 0.34 + 0.12 * fur) }
     },
   }
-  const tan = (t: number) => mixC(mixC(P.deep, P.horn, 0.45), mixC(P.horn, P.tip, 0.35), t)
+  const dark = mixC(P.deep, P.skin, 0.35),
+    pale = mixC(P.warm, P.tip, 0.6)
+  const tail: V[] = [at(860, 655), at(935, 706, -12), at(985, 750, -38), at(1030, 777, -76), at(1068, 790, -122), at(1098, 796, -176)]
+  function fur(out: Hide, f: Field) {
+    const ruff = {
+      path: [near(12, 2), at(632, 540), at(672, 578), at(716, 616)],
+      up: [0.4, 1, 0] as V,
+      kind: 'fur' as const,
+      width: 0.1,
+      drape: 0.5,
+    }
+    // Long over the shoulders, and standing out behind the jaw.
+    mane(out, f, kit, { ...ruff, from: 0.42, to: 1, count: 190, spread: 2.9, length: () => 0.62, lift: 0.34, curl: [0.08, -0.2, 0], color: lock(dark, mixC(P.skin, pale, 0.55)) })
+    mane(out, f, kit, { ...ruff, from: 0.08, to: 0.55, count: 230, spread: 3.1, length: () => 0.6, lift: 0.7, curl: [0.12, -0.18, 0], color: lock(dark, pale) })
+    // Hackles.
+    mane(out, f, kit, { path: [at(690, 590), at(760, 606), at(830, 620), at(890, 652)], kind: 'fur', count: 50, to: 0.4, spread: 0.5, length: (t) => 0.44 - 0.1 * t, width: 0.12, lift: 0.5, color: lock(P.deep, P.skin) })
+    // A brush of a tail, fullest past the middle. An inherited tip shows beyond it.
+    mane(out, f, kit, {
+      path: tail,
+      kind: 'fur',
+      from: 0.12,
+      to: d.tail === 0 ? 1 : 0.84,
+      count: 300,
+      spread: Math.PI,
+      length: (t) => 0.28 + 0.42 * Math.sin(Math.PI * t ** 1.3),
+      width: 0.1,
+      lift: 0.42,
+      curl: [0, -0.06, 0],
+      color: lock(dark, mixC(P.skin, pale, 0.7)),
+    })
+  }
   function ornaments(out: Hide, f: Field) {
+    fur(out, f)
     for (const s of [1, -1]) {
-      // Rough points behind the elbow.
-      for (let i = 0; i < 4; i++)
-        spike(
-          out,
-          f,
-          at(736 - 10 * i, 686 + 13 * i, 96 * s),
-          [0.88, 0.36 - 0.06 * i, 0.3 * s],
-          (0.36 - 0.06 * i) * spikes,
-          0.082 - 0.008 * i,
-          [0, 0.5, 0],
-          tan,
-        )
       for (let i = 0; i < 3; i++)
         spike(out, f, at(872 - 4 * i, 728 + 13 * i, 76 * s), [1, 0.35, 0.1 * s], 0.15 * spikes, 0.045)
-      // Shoulder studs.
-      for (let i = 0; i < 3; i++)
-        spike(
-          out,
-          f,
-          at(716 + 10 * i, 578 + 18 * i, (68 + 10 * i) * s),
-          [0.6, 0.7, 0.6 * s],
-          (0.2 - 0.03 * i) * spikes,
-          0.07,
-          [0.4, 0, 0],
-        )
+      // Feathering down the back of the foreleg.
+      mane(out, f, kit, { path: [at(734, 676, 86 * s), at(696, 742, 90 * s)], kind: 'fur', up: [1, 0.2, 0], count: 30, spread: 0.8, length: (t) => 0.42 - 0.18 * t, width: 0.11, lift: 0.6, color: lock(dark, pale) })
       claws(out, kit, s, fore.ball, fore.paw)
       claws(out, kit, s, hind.ball, hind.paw)
     }
@@ -128,64 +159,34 @@ function build(kit: Kit): Body {
     },
     belly: {
       path: [
-        at(604, 545),
-        at(640, 575),
-        at(672, 622),
         at(720, 640),
         at(790, 645),
         at(850, 655),
         at(905, 685),
-        at(960, 730, -25),
-        at(1010, 766, -58),
-        at(1055, 787, -104),
       ],
       down: [
-        [-0.55, -0.85, 0],
-        [-0.8, -0.6, 0],
-        [-0.72, -0.7, 0],
         [-0.1, -1, 0],
         [0, -1, 0],
         [0.05, -1, 0],
         [-0.4, -0.9, 0],
-        [-0.4, -0.9, 0],
-        [-0.25, -1, 0],
-        [0, -1, 0],
       ],
-      wide: [0.95, 0.95, 0.86, 0.78, 0.74, 0.8, 0.9, 0.95, 0.95, 0.9],
-      bands: 34,
+      wide: [0.78, 0.74, 0.8, 0.9],
+      bands: 12,
       chevron: 2.6,
       lift: 0.66,
     },
+    // Blades break through where the fur ends.
     spine: {
-      path: [
-        near(8, -10),
-        at(640, 536),
-        at(700, 580),
-        at(770, 622),
-        at(835, 636),
-        at(885, 658),
-        at(938, 704, -12),
-        at(988, 750, -39),
-        at(1034, 778, -80),
-        at(1070, 790, -124),
-      ],
-      count: 19,
-      size: (t) => {
-        const w = 0.3 * (1 - step(t, 0.55, 1)) + 0.06
-        return { width: (0.3 + 0.55 * step(t, 0, 0.3) + 0.5 * step(t, 0.5, 0.62)) * w + 0.04, length: 0.36 - 0.17 * t, height: 0.05 }
-      },
+      path: [at(752, 610), at(800, 630), at(835, 636), at(885, 658), at(905, 670)],
+      count: 5,
+      size: (t) => ({ width: 0.31 + 0.12 * t, length: 0.29 - 0.03 * t, height: 0.05 }),
       blade: (t) => {
-        const under = Math.exp(-(((t - 0.36) / 0.09) ** 2)) // low between the wings
-        const r = (1 - 0.62 * step(t, 0.62, 1)) * (1 - 0.6 * under) * spikes
+        const r = (0.55 + 0.45 * step(t, 0, 0.6)) * spikes
         return { length: 0.42 * r, height: 0.31 * r, width: 0.12 * r }
       },
-      flanks: [
-        { angle: 0.62, from: 0.02, to: 0.27, count: 7, size: 0.17 },
-        { angle: 1.15, from: 0.05, to: 0.24, count: 5, size: 0.15 },
-        { angle: 1.12, from: 0.52, to: 0.93, count: 12, size: 0.2, rise: 0.32 },
-      ],
+      flanks: [],
     },
-    tail: [at(860, 655), at(935, 706, -12), at(985, 750, -38), at(1030, 777, -76), at(1068, 790, -122), at(1098, 796, -176)],
+    tail,
     tip: 0.08,
     bareTail: [0],
     ornaments,
@@ -195,6 +196,8 @@ function build(kit: Kit): Body {
 
 export const wolfkin: Plan = {
   down: true,
+  pelt,
+  heads: { 2: wolf },
   k: 0.01,
   x0: 760,
   ground: 805,

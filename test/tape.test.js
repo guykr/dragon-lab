@@ -24,7 +24,7 @@ function snapshot({ root, pose }) {
 test('a dragon played back from a tape matches one built directly', () => {
   const m = finishes()
   for (let body = 0; body < 13; body++)
-    for (const generation of body % 4 ? [7] : [0, 2, 7]) {
+    for (const generation of body % 4 && body !== 10 ? [7] : [0, 2, 7]) {
       const d = { ...generate(500 + body), body, face: body % 4, generation }
       if (generation === 7 && body % 3 === 0) d.mutation = mutations[(body / 3) % 3]
       const preview = body % 2 === 1

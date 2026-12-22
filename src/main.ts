@@ -636,6 +636,7 @@ el('save').onclick = () => {
     ? saved.filter((v) => key(v) !== key(shown))
     : [{ ...shown }, ...saved]
   if (store(next)) {
+    if (el('save').classList.contains('active')) void view.celebrate()
     if (shown !== d)
       notify(
         (el('save').classList.contains('active') ? 'Saved ' : 'Removed ') +

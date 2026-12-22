@@ -2,6 +2,8 @@ import * as T from 'three'
 import { createRefiner, samples } from './fidelity.ts'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { dragon } from './dragon.ts'
+import { performer, taps, touched } from './gestures.ts'
+import { auras, bursts } from './sparks.ts'
 import { random, maturity, type DNA } from './dna.ts'
 import { Part, dispose, finishes, type V } from './mesh.ts'
 import { builder } from './builder.ts'
@@ -259,6 +261,10 @@ export function studio(
     if (quality && !dirty) progress(0, samples)
     dirty = true
   }
+  const act = performer(),
+    burst = bursts()
+  stage.add(burst.points)
+  let shown: DNA
   const pointer = new T.Vector2()
   let hovering = false
   function releaseGaze() {
@@ -376,6 +382,59 @@ export function studio(
   }
   resize()
   new ResizeObserver(resize).observe(host)
+  // Stills, silhouettes and reduced motion hold the resting pose. A soft glow
+  // around the canvas takes the place of a gesture there. It is drawn by the
+  // page, so it neither restarts a still nor reaches an exported image.
+  const resting = () => quality || mono || motion.matches
+  function glow(power: number) {
+    const color = auras[shown.element]
+    const halo = (radius: number, strength: number) =>
+      `drop-shadow(0 0 ${radius}px color-mix(in srgb, ${color} ${strength}%, transparent))`
+    canvas.animate(
+      {
+        filter: [[0, 0], [1, 100], [1, 80], [0, 0]].map(
+          ([r, a]) => halo(9 * r, 0.7 * a * power) + ' ' + halo(30 * r, a * power),
+        ),
+      },
+      { duration: 1700, easing: 'ease-in-out' },
+    )
+  }
+  function breathe() {
+    const { head, root } = current
+    const jaw = head.getObjectByName('Jaw')
+    const bite = root.getObjectByName('Bite')
+    if (!jaw || !(bite instanceof T.Mesh)) return
+    const ahead = new T.Vector3(-1, 0.3, 0).transformDirection(head.matrixWorld)
+    // The lower jaw runs from its hinge to the lips.
+    bite.geometry.boundingBox ?? bite.geometry.computeBoundingBox()
+    const { min, max } = bite.geometry.boundingBox!
+    const length = (max.x - min.x) * root.scale.x
+    const mouth = jaw.getWorldPosition(new T.Vector3()).addScaledVector(ahead, 0.8 * length)
+    burst.breath(shown.element, shown.seed, mouth, ahead, Math.max(0.5, length), 0.72)
+  }
+  // The dragon that was saved may still be on its way to the screen.
+  async function celebrate() {
+    await waiting
+    if (!current) return
+    if (resting()) return glow(1)
+    act.play('celebrate')
+    const crown = current.head.getWorldPosition(new T.Vector3())
+    // Center it over the shoulders, or on the face when the camera is close.
+    if (!closeup) crown.x *= 0.6
+    burst.celebrate(shown.element, shown.seed, crown, Math.min(1.35, (0.36 * cam.top) / cam.zoom))
+  }
+  taps(canvas, (x, y, touch) => {
+    if (!current || quality || mono) return
+    const rect = canvas.getBoundingClientRect()
+    const spot = new T.Vector2((2 * (x - rect.left)) / rect.width - 1, 1 - (2 * (y - rect.top)) / rect.height)
+    const reach = (2 * (touch ? 18 : 9)) / rect.height
+    const at = touched(current.root, cam, spot, reach, rect.width / rect.height)
+    if (!at) return
+    if (motion.matches) return glow(0.6)
+    if (act.play() === 'roar') breathe()
+    const toward = cam.getWorldDirection(new T.Vector3()).negate()
+    burst.touch(shown.element, shown.seed, at, toward, Math.min(1.5, (0.42 * cam.top) / cam.zoom))
+  })
   // The dragon on screen stays until its successor is ready. Only the latest
   // request counts, and a new framing it asked for carries over.
   const sculptor = builder()
@@ -399,6 +458,8 @@ export function studio(
     })
   }
   function present(d: DNA, next: ReturnType<typeof dragon>, reset: boolean) {
+    if (act.meet(d)) burst.clear()
+    shown = d
     if (current) {
       dispose(current.root)
       dispose(base)
@@ -417,7 +478,8 @@ export function studio(
       render()
     }
   }
-  function render(dt = 0) {
+  // An export asks for a still, so it never catches a gesture midway.
+  function render(dt = 0, still = false) {
     if (!current) {
       if (quality) progress(0, samples)
       return
@@ -429,10 +491,17 @@ export function studio(
     stage.overrideMaterial = mono ? flat : null
     // Hold a neutral, open-eyed pose during a photograph. Never blend
     // different poses, cameras, models or canvas sizes into one image.
-    const live = !quality && !mono && !motion.matches
+    const live = !resting()
+    act.hold(!live)
+    if (!live && burst.active) burst.clear()
+    burst.points.visible = live && !still
+    const gesture = still ? undefined : act.motion()
+    // The painted contact shadow softens while the feet leave the ground.
+    contact.mesh.material.opacity = 1 - Math.min(0.55, 2.6 * Math.max(0, gesture?.lift ?? 0))
     current.pose(
       quality || motion.matches ? 0 : t,
       live ? { camera: cam, pointer: hovering ? pointer : null, dt } : undefined,
+      gesture,
     )
     particles.rotation.y = (quality ? 0 : t) * 0.026
     dirty = false
@@ -447,6 +516,13 @@ export function studio(
     if (dt < 0.016) return
     last = now
     if (!quality && !motion.matches) t += dt
+    if (!resting()) {
+      burst.advance(dt)
+      if (act.advance(dt, hovering) === 'roar') breathe()
+    }
+    // Browser tests watch this attribute.
+    const doing = act.current ?? ''
+    if (host.dataset.gesture !== doing) host.dataset.gesture = doing
     const moving = controls.update(dt)
     if (moving || dirty || (!quality && !motion.matches)) render(dt)
     else if (quality && !waiting && completed < samples && now >= settleAt) {
@@ -539,6 +615,7 @@ export function studio(
     invalidate,
     fit,
     show,
+    celebrate,
     thumb,
     portrait(on: boolean) {
       closeup = on
@@ -569,12 +646,13 @@ export function studio(
     },
     async exportPNG(name: string) {
       await waiting
-      if (!quality) render()
+      if (!quality) render(0, true)
       else if (completed < samples || dirty) return
       const link = document.createElement('a')
       link.download = name + '.png'
       link.href = canvas.toDataURL()
       link.click()
+      if (!quality) render()
     },
   }
 }

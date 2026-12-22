@@ -1,8 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { generate, mutations, traits, valid } from '../src/dna.ts'
+import { generate, hatchlings, mutations, traits, valid } from '../src/dna.ts'
 import { dragon } from '../src/dragon.ts'
 import { finishes, dispose } from '../src/mesh.ts'
+import { heads, plans } from '../src/adult/index.ts'
+import { lynx } from '../src/adult/heads/lynx.ts'
+import { wolf } from '../src/adult/heads/wolf.ts'
 import { bodies, grown, meshes, sound } from './adults.js'
 
 test('every body carries every face, crown, wing, tail and mutation', () => {
@@ -39,6 +42,78 @@ test('every body carries every face, crown, wing, tail and mutation', () => {
       pose(1.24)
       sound(root, 160000)
       dispose(root)
+    }
+})
+
+test('Wolfkin keep a fur ruff and tail on every face, and scales in between', () => {
+  const materials = finishes()
+  for (let face = 0; face < traits.face.length; face++)
+    for (const generation of [2, 7]) {
+      const d = { ...hatchlings[0], face, generation, mutation: generation > 2 ? 'Twin tails' : undefined }
+      const { root } = dragon(d, materials, true)
+      const fur = new Set()
+      let ruff = 0,
+        hide = 0
+      for (const mesh of meshes(root)) {
+        const { uv, skinIndex, skinWeight } = mesh.geometry.attributes
+        if (mesh.material === materials.crust) hide += uv.count
+        if (mesh.material !== materials.vane || !skinIndex) continue
+        for (let i = 0; i < uv.count; i++)
+          if (uv.getY(i) >= 4)
+            for (let k = 0; k < 4; k++) {
+              const bone = skinIndex.getComponent(i, k),
+                weight = skinWeight.getComponent(i, k)
+              if (weight > 0.5) fur.add(bone)
+              // Only the neck shares its weight with the head, bone 2.
+              if (bone === 2 && weight > 0.1 && weight < 0.95) ruff++
+            }
+      }
+      assert.ok(ruff > 1000, `face ${face} level ${generation + 1} ruff ${ruff}`)
+      // Bones 5 and 8 are the middle of each tail.
+      for (const bone of generation > 2 ? [5, 8] : [5]) assert.ok(fur.has(bone), `face ${face} level ${generation + 1} bone ${bone}`)
+      assert.ok(hide > 10000, `face ${face} level ${generation + 1} hide ${hide}`)
+      sound(root, 160000)
+      dispose(root)
+    }
+})
+
+test('the Lynx face is a wolf on Wolfkin and a dragon on every other body', () => {
+  assert.equal(traits.face[2], 'Lynx')
+  assert.equal(heads[2], lynx)
+  const materials = finishes()
+  plans.forEach((plan, body) => {
+    const own = plan.heads?.[2]
+    assert.equal(own ?? heads[2], traits.body[body] === 'Wolfkin' ? wolf : lynx, traits.body[body])
+  })
+  const wolfkin = { ...hatchlings[0], face: 2, generation: 7 }
+  for (const body of [wolfkin.body, 0, 3]) {
+    const { root } = dragon({ ...wolfkin, body }, materials, true)
+    assert.ok(root.getObjectByName('Jaw') && root.getObjectByName('Bite'))
+    sound(root, 160000)
+    dispose(root)
+  }
+})
+
+test('Ironback keep their golden nose horn on every face', () => {
+  const materials = finishes()
+  // Horn with much more red than blue, counted against the same head on a Drake.
+  const gold = (d) => {
+    const { root } = dragon(d, materials, true)
+    let n = 0
+    for (const { geometry, material } of meshes(root)) {
+      const { color } = geometry.attributes
+      if (material !== materials.claw || !color) continue
+      for (let i = 0; i < color.count; i++) if (color.getX(i) > 4 * color.getZ(i)) n++
+    }
+    dispose(root)
+    return n
+  }
+  const ironback = { ...grown(hatchlings[0], 9), body: 3, crown: 1, element: 2, echo: 2, mutation: undefined }
+  for (let face = 0; face < traits.face.length; face++)
+    for (const generation of [1, 7]) {
+      const d = { ...ironback, face, generation }
+      const extra = gold(d) - gold({ ...d, body: 0 })
+      assert.ok(extra > 40, `face ${face} level ${generation + 1} gold ${extra}`)
     }
 })
 
