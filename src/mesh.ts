@@ -1,5 +1,6 @@
 import { cornea } from './eyes.ts'
 import { flame, gauze, gem, plated, plume, sail, water } from './scales.ts'
+import { isHair, strandMaterial } from './groom.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -26,6 +27,7 @@ export function finishes() {
     sail: sail(),
     water: water(),
     vane: plume(),
+    hair: strandMaterial(),
     gem: gem(),
     flame: flame(),
     gauze: gauze(),
@@ -141,6 +143,8 @@ export class Part {
     return this.group
   }
 }
+// Hairs are drawn from a template, so their vertices say nothing about where they are.
+export const solid = (o: T.Object3D): o is T.Mesh => o instanceof T.Mesh && !isHair(o)
 export function dispose(group: T.Object3D) {
   group.traverse((o) => {
     if (o instanceof T.Mesh) o.geometry.dispose()

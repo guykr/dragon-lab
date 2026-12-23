@@ -1,11 +1,19 @@
 import * as T from 'three'
+import type { Materials } from './mesh.ts'
+import { replaying, worked } from './tape.ts'
 
+// Every guide grows this many hairs. The live view draws fewer of them, and leaves the
+// full coat to high fidelity.
+const perGuide = 3,
+  livePerGuide = 2,
+  corners = 24
 type Guides = Record<'starts' | 'bends' | 'tips' | 'normals' | 'pigment', number[]> & {
   bones?: number[]
   weights?: number[]
 }
-function instances({ starts, bends, tips, normals, pigment, bones, weights }: Guides) {
-  if (!starts.length) return
+type Combed = Partial<Record<keyof Guides, Float32Array | Uint16Array>>
+function instances({ starts, bends, tips, normals, pigment, bones, weights }: Combed) {
+  if (!starts || !bends || !tips || !normals || !pigment) return
   const geo = new T.InstancedBufferGeometry()
   geo.instanceCount = starts.length / 3
   for (const [name, data] of Object.entries({
@@ -15,17 +23,17 @@ function instances({ starts, bends, tips, normals, pigment, bones, weights }: Gu
     normal: normals,
     color: pigment,
   }))
-    geo.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(data), 3))
+    geo.setAttribute(name, new T.InstancedBufferAttribute(data, 3))
 
   if (bones && weights) {
-    geo.setAttribute('skinIndex', new T.InstancedBufferAttribute(new Uint16Array(bones), 4))
-    geo.setAttribute('skinWeight', new T.InstancedBufferAttribute(new Float32Array(weights), 4))
+    geo.setAttribute('skinIndex', new T.InstancedBufferAttribute(bones, 4))
+    geo.setAttribute('skinWeight', new T.InstancedBufferAttribute(weights, 4))
   }
 
   // A single draw expands each guide into three tapered, curved silhouettes.
   const vertices: number[] = [],
     indices: number[] = []
-  for (let hair = 0; hair < 3; hair++) {
+  for (let hair = 0; hair < perGuide; hair++) {
     for (let j = 0; j <= 4; j++) {
       const k = vertices.length / 3
       vertices.push(-1, j / 4, hair, 1, j / 4, hair)
@@ -40,7 +48,8 @@ function instances({ starts, bends, tips, normals, pigment, bones, weights }: Gu
 // Dragons draw each feather and lock of fur as one strip, three
 // vertices to a row. Fray feathers into barbs along both edges and comb locks
 // into hairs. Leaves stay whole. The colors already include occlusion.
-export function vaneStrands(source: T.BufferGeometry) {
+export const vaneStrands = (source: T.BufferGeometry) => instances(comb(source))
+function comb(source: T.BufferGeometry): Combed {
   const { uv, position, normal, color, skinIndex, skinWeight } = source.attributes
   const out = { starts: [], bends: [], tips: [], normals: [], pigment: [] } as Guides
   if (skinIndex) Object.assign(out, { bones: [], weights: [] })
@@ -93,18 +102,60 @@ export function vaneStrands(source: T.BufferGeometry) {
         }
     first = last + 3
   }
-  return instances(out)
+  if (!out.starts.length) return {}
+  return Object.fromEntries(Object.entries(out).map(([k, list]) => [k, k === 'bones' ? new Uint16Array(list) : new Float32Array(list)]))
 }
 
-export function strandMaterial() {
+// Lay hairs over every feather and lock of a finished dragon. Combing them takes a while,
+// so the worker does it and the page reads the result from the tape.
+const parts = ['starts', 'bends', 'tips', 'normals', 'pigment', 'bones', 'weights'] as const
+export function groomed<M extends { root: T.Object3D }>(model: M, materials: Materials): M {
+  const owners: T.Mesh[] = []
+  model.root.traverse((o) => {
+    if (o instanceof T.Mesh && o.material === materials.vane) owners.push(o)
+  })
+  for (const owner of owners) {
+    const made = replaying() ? {} : comb(owner.geometry),
+      geometry = instances(Object.fromEntries(parts.map((k) => [k, worked(() => made[k])])))
+    if (geometry) grow(owner, geometry, materials.hair)
+  }
+  return model
+}
+function grow(owner: T.Mesh, geometry: T.InstancedBufferGeometry, material: ReturnType<typeof strandMaterial>) {
+  let hairs: T.Mesh
+  if (owner instanceof T.SkinnedMesh) {
+    const skinned = new T.SkinnedMesh(geometry, material)
+    skinned.bind(owner.skeleton, owner.bindMatrix)
+    hairs = skinned
+  } else hairs = new T.Mesh(geometry, material)
+  hairs.frustumCulled = false
+  hairs.receiveShadow = true
+  hairs.onBeforeRender = (renderer) => {
+    material.userData.tall.value = renderer.getDrawingBufferSize(film).y
+  }
+  owner.add(hairs)
+  full(hairs, false)
+}
+const film = new T.Vector2()
+export const full = (hairs: T.Mesh, on: boolean) => hairs.geometry.setDrawRange(0, corners * (on ? perGuide : livePerGuide))
+export const isHair = (o: T.Object3D): o is T.Mesh => o instanceof T.Mesh && o.geometry instanceof T.InstancedBufferGeometry
+
+// The samples of a `still` resolve hairs far thinner than a pixel. A live frame would let
+// them flicker, so it draws fewer and wider ones the farther away the dragon is.
+export function strandMaterial(still = false) {
+  const tall = { value: 1000 }
   const material = new T.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.81,
     side: T.DoubleSide,
   })
+  material.userData.tall = tall
+  material.customProgramCacheKey = () => (still ? 'strand-still' : 'strand')
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.tall = tall
     shader.vertexShader =
       `
+      uniform float tall;
       attribute vec3 rootPoint, midPoint, endPoint;
       varying vec3 fiberTangent;
       vec3 seedHair(float n){
@@ -129,9 +180,24 @@ export function strandMaterial() {
       // Orient the thin edge to the camera, including non-uniform head scales.
       vec3 cameraAxis=vec3(modelViewMatrix[0].z,modelViewMatrix[1].z,modelViewMatrix[2].z);
       vec3 width=normalize(cross(tangent,cameraAxis)+vec3(1.e-6));
-      float radius=clamp(.0063*len,.00056,.00151)*(.86+.54*seed.z)*(1.-.98*t*t);
+      float radius=clamp(.0063*len,.00056,.00151)*(.86+.54*seed.z);
+      float point=.98;
+      ${
+        still
+          ? ''
+          : `// Nine tenths of a pixel to each side, in the units of the model.
+      float least=.9*2./(projectionMatrix[1][1]*tall*length(modelViewMatrix[0].xyz));
+      float share=min(1.,radius/least);
+      radius=max(radius,least)*smoothstep(0.,.12,share-.94*fract(seed.x*37.7+seed.y*91.3));
+      // A tip finer than a pixel would come and go as well.
+      point=mix(.6,.98,share);`
+      }
+      radius*=1.-point*t*t;
       vec3 transformed=mix(mix(root,bend,t),mix(bend,end,t),t)+position.x*width*radius;
-      vColor.rgb*=(.53+.69*t)*(.89+.79*seed.y);
+      float shade=(.53+.69*t)*(.89+.79*seed.y);
+      // A widened hair stands for its neighbors too, and dark roots would read as dirt.
+      ${still ? '' : 'shade=mix(.96,shade,.75*share);'}
+      vColor.rgb*=shade;
     `,
       )
     shader.fragmentShader =
@@ -142,6 +208,8 @@ export function strandMaterial() {
       #include <normal_fragment_maps>
       // The strand is double sided. Its underlying scalp normal stays outward.
       normal*=faceDirection;
+      // A live strip is lit on the side it shows. Hairs lit from behind would lie on it like pale wire.
+      ${still ? '' : 'normal*=normal.z<0.?-1.:1.;'}
       vec3 axis=normalize(fiberTangent);
       float sheen=pow(max(0.,1.-abs(axis.z-.09)),5.);
       // The highlight runs along each strand, and shifts with the key.

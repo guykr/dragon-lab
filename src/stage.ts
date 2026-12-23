@@ -8,9 +8,10 @@ import { closeOf, hold, standsFor, type PoseName } from './poses.ts'
 import { paint, ratio, shapes, type Scene, type Shape } from './backdrop.ts'
 import { auras, bursts } from './sparks.ts'
 import { random, maturity, type DNA } from './dna.ts'
-import { Part, dispose, finishes, type V } from './mesh.ts'
+import { Part, dispose, finishes, solid, type V } from './mesh.ts'
 import { builder } from './builder.ts'
 import { diorama, veil } from './diorama.ts'
+import { groomed, isHair } from './groom.ts'
 import { egg } from './egg.ts'
 import { replay } from './tape.ts'
 import { trail } from './trail.ts'
@@ -48,7 +49,7 @@ function frame(camera: T.OrthographicCamera, root: T.Group, aspect: number, stag
     bounds = new T.Box3()
   const modelView = new T.Matrix4()
   const measure = (o: T.Object3D) => {
-    if (!(o instanceof T.Mesh)) return
+    if (!solid(o)) return
     modelView.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld)
     const pos = o.geometry.attributes.position
     for (let i = 0; i < pos.count; i += posed ? 5 : 1)
@@ -215,7 +216,7 @@ export function contactShadow() {
     const weights = new Float32Array(size * size)
     root.updateMatrixWorld()
     root.traverseVisible((o) => {
-      if (!(o instanceof T.Mesh)) return
+      if (!solid(o)) return
       const pos = o.geometry.attributes.position
       for (let k = 0; k < pos.count; k += 17) {
         point.fromBufferAttribute(pos, k).applyMatrix4(o.matrixWorld)
@@ -466,7 +467,7 @@ export function studio(
   stage.add(particles)
   const key = lighting(stage)
   const flat = new T.MeshBasicMaterial({ color: 0x101221, side: T.DoubleSide })
-  let current: ReturnType<typeof dragon>, base: T.Group
+  let current: ReturnType<typeof dragon>, base: T.Group, hairs: T.Mesh[] = []
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let last = 0,
     t = 0,
@@ -850,7 +851,7 @@ export function studio(
       const same = up && !raised && shown && rises(shown) && dna.seed === shown.seed
       raised = up
       folded = same && !motion.matches ? 1 : 0
-      present(dna, replay(tape, () => dragon(dna, mat, false, up)), fresh)
+      present(dna, replay(tape, () => groomed(dragon(dna, mat, false, up), mat)), fresh)
     })
   }
   function present(d: DNA, next: ReturnType<typeof dragon>, reset: boolean) {
@@ -861,6 +862,8 @@ export function studio(
       dispose(base)
     }
     current = next
+    hairs = []
+    current.root.traverse((o) => isHair(o) && hairs.push(o))
     base = dais(mat, current.c)
     base.scale.setScalar(1 + 0.176 * maturity(d))
     path.tint(current.c.skin, current.c.dark, current.c.light)
@@ -886,6 +889,8 @@ export function studio(
       return
     }
     for (const spark of [...current.accents, ...current.glows]) spark.visible = !mono
+    // A silhouette takes its shape from the strips alone.
+    for (const o of hairs) o.visible = !mono
     floor.visible = ground()
     const paved = podium() && !shot && !closed()
     contact.mesh.visible = (floor.visible || (paved && going > 0)) && !closed()
@@ -1052,7 +1057,7 @@ export function studio(
     const up = standsFor(pose, d),
       tape = await assistant.build(d, false, up)
     if (!step(0)) return
-    const model = replay(tape, () => dragon(d, mat, false, up))
+    const model = replay(tape, () => groomed(dragon(d, mat, false, up), mat))
     try {
       return await paintable(model, d, pose, size, step)
     } finally {
