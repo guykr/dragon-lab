@@ -291,12 +291,24 @@
       <section id="card-room" hidden>
         <div id="card-face">
           <div id="card-leaf" role="img"><canvas id="card-back"></canvas></div>
-          <video id="card-video" playsinline muted hidden></video>
+          <div id="card-finder" hidden>
+            <div class="lens">
+              <video id="card-video" playsinline muted></video>
+              <svg id="card-trace" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+            </div>
+            <div class="aim" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <p id="card-tip" role="status"></p>
+          </div>
         </div>
         <div class="card-side">
-          <h3>Pose</h3>
+          <h3 class="card-pose">Pose</h3>
           <div id="card-poses" role="group" aria-label="Pose on the card"></div>
           <button id="card-save"><i data-lucide="download"></i><span>Download card</span></button>
+          <ol id="card-steps" hidden>
+            <li><i data-lucide="image"></i><span><b>Show the card</b>Hold it up, dragon side to the camera.</span></li>
+            <li><i data-lucide="scan"></i><span><b>All four corners</b>Each one lights up when it is found.</span></li>
+            <li><i data-lucide="sparkles"></i><span><b>Hold still</b>Your dragon comes out by itself.</span></li>
+          </ol>
           <div class="card-load">
             <h3>Load a card</h3>
             <div>

@@ -150,9 +150,12 @@ test('a card is found at any angle, tilted, bent, shaded and small', () => {
 test('other pictures hold no card', () => {
   const none = () => undefined,
     roll = noise(2)
-  assert.deepEqual(scan({ data: new Uint8Array(40000).fill(200), width: 200, height: 200 }, none), { seen: false })
-  assert.deepEqual(scan({ data: Uint8Array.from({ length: 90000 }, () => roll() * 256), width: 300, height: 300 }, none), { seen: false })
-  assert.deepEqual(scan({ data: new Uint8Array(1), width: 1, height: 1 }, none), { seen: false })
+  const nothing = { seen: false, ring: undefined, marks: [] }
+  assert.deepEqual(scan({ data: new Uint8Array(40000).fill(200), width: 200, height: 200 }, none), nothing)
+  // Grain may hold a round speck or two, but never a card.
+  const speckled = scan({ data: Uint8Array.from({ length: 90000 }, () => roll() * 256), width: 300, height: 300 }, none)
+  assert.deepEqual([speckled.seen, speckled.ring], [false, undefined])
+  assert.deepEqual(scan({ data: new Uint8Array(1), width: 1, height: 1 }, none), nothing)
   // Too much is hidden to say which dragon it was, but it was a card.
   const { result, seen } = see(cards[1], { thumb: [0, 1000, 420] })
   assert.equal(result, undefined)

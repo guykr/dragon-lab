@@ -1,6 +1,7 @@
 import { decipher, type Card, type Trouble } from './cardcode.ts'
+import type { Sight } from './coach.ts'
 import { scan, type Gray } from './scan.ts'
-import { uncarve } from './teeth.ts'
+import { cardSize, uncarve } from './teeth.ts'
 
 // Read dragon cards from picture files and from a live camera. Everything stays
 // on this device.
@@ -8,7 +9,8 @@ export type Glimpse = Card | Trouble | 'no picture' | 'no code' | 'blurry'
 const meaning = (teeth: number[]) => uncarve(teeth, decipher)
 
 type Source = ImageBitmap | HTMLVideoElement
-function gray(source: Source, width: number, height: number, long: number): Gray {
+// `left` and `top` say where the part of the source begins that is looked at.
+function gray(source: Source, width: number, height: number, long: number, left = 0, top = 0): Gray {
   const scale = Math.min(1, long / Math.max(width, height)),
     canvas = document.createElement('canvas'),
     ctx = canvas.getContext('2d', { willReadFrequently: true })!
@@ -18,7 +20,7 @@ function gray(source: Source, width: number, height: number, long: number): Gray
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, w, h)
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(source, 0, 0, w, h)
+  ctx.drawImage(source, left, top, width, height, 0, 0, w, h)
   const { data } = ctx.getImageData(0, 0, w, h),
     light = new Uint8Array(w * h)
   for (let i = 0; i < light.length; i++) light[i] = (data[4 * i] * 77 + data[4 * i + 1] * 150 + data[4 * i + 2] * 29) >> 8
@@ -53,8 +55,9 @@ export async function readPicture(file: Blob): Promise<Glimpse> {
   }
 }
 
-// Watch the camera until `found` accepts what it reads. Call the result to stop.
-export async function watch(video: HTMLVideoElement, found: (glimpse: Card | Trouble) => boolean) {
+// Watch the camera until `see` accepts what it is shown. Call the result to stop.
+export type Glance = Sight & { glimpse?: Card | Trouble }
+export async function watch(video: HTMLVideoElement, see: (glance: Glance) => boolean) {
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
   })
@@ -64,18 +67,38 @@ export async function watch(video: HTMLVideoElement, found: (glimpse: Card | Tro
     live = false
     clearTimeout(timer)
     for (const track of stream.getTracks()) track.stop()
-    video.srcObject = null
+    if (video.srcObject === stream) video.srcObject = null
   }
   const facing = stream.getVideoTracks()[0]?.getSettings().facingMode
   // People expect a mirror from a camera that faces them.
-  video.classList.toggle('mirror', facing !== 'environment')
+  video.parentElement!.classList.toggle('mirror', facing !== 'environment')
   video.srcObject = stream
   await video.play().catch(() => {})
   const look = () => {
     if (!live) return
-    if (video.videoWidth) {
-      const { result } = scan(gray(video, video.videoWidth, video.videoHeight, 1280), meaning, false)
-      if (result && found(result)) return stop()
+    const { videoWidth: w, videoHeight: h, clientWidth, clientHeight } = video
+    if (w && clientWidth) {
+      // Look at what the page shows of the picture and a little around it. That
+      // way what is on screen counts, and the card is seen in more detail.
+      const zoom = Math.max(clientWidth / w, clientHeight / h),
+        wide = Math.min(w, (1.12 * clientWidth) / zoom),
+        high = Math.min(h, (1.12 * clientHeight) / zoom),
+        left = (w - wide) / 2,
+        top = (h - high) / 2
+      const image = gray(video, wide, high, 1280, left, top),
+        { result, ring, marks } = scan(image, meaning, false),
+        scale = wide / image.width
+      let light = 0
+      for (let i = 0; i < image.data.length; i += 97) light += image.data[i]
+      const placed = <P extends { x: number; y: number }>(p: P): P => ({ ...p, x: left + p.x * scale, y: top + p.y * scale })
+      const done = see({
+        glimpse: result,
+        ring: ring?.map(placed),
+        marks: marks.map((m) => ({ ...placed(m), unit: m.unit * scale })),
+        light: light / Math.ceil(image.data.length / 97),
+        room: Math.min(clientWidth, (clientHeight * cardSize[0]) / cardSize[1]) / zoom,
+      })
+      if (done) return
     }
     timer = window.setTimeout(look, 90)
   }

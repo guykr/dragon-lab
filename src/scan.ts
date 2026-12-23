@@ -3,7 +3,7 @@ import { bites, eye, eyes, jaw, slots } from './teeth.ts'
 // Find a dragon card in a picture and read its teeth: from a downloaded card, a
 // small recompressed copy, or a photo taken at an angle in uneven light.
 export type Gray = { data: Uint8Array | Uint8ClampedArray; width: number; height: number }
-type Point = { x: number; y: number }
+export type Point = { x: number; y: number }
 type Eye = Point & { unit: number; hits: number }
 type Bits = { dark: Uint8Array; width: number; height: number }
 
@@ -248,12 +248,20 @@ function halve({ data, width, height }: Gray): Gray {
     }
   return { data: small, width: w, height: h }
 }
-// `seen` tells a card that would not read from a picture without one. `check`
-// judges a row of teeth and answers with what they mean.
-export type Scan<Result> = { result?: Result; seen: boolean }
+// `seen` tells a card that would not read from a picture without one, and `ring`
+// is where its corners lie. `marks` are the corner eyes in view, also when there
+// are too few of them for a card. `check` judges a row of teeth and answers with
+// what they mean.
+export type Mark = { x: number; y: number; unit: number }
+export type Scan<Result> = { result?: Result; seen: boolean; ring?: Point[]; marks: Mark[] }
+// A real eye is met by nearly every line through its middle, three units tall.
+// Grain makes small ones, on a scale where no card could be read.
+const sure = 1.8,
+  grain = 2.2
 export function scan<Result>(image: Gray, check: (teeth: number[]) => Result | undefined, thorough = true): Scan<Result> {
   const small = halve(image)
-  let seen = false
+  let ring: Point[] | undefined,
+    marks: Mark[] = []
   const passes: [Gray, number, number][] = [
     [small, 0.05, 0.96],
     [image, 0.05, 0.96],
@@ -263,22 +271,26 @@ export function scan<Result>(image: Gray, check: (teeth: number[]) => Result | u
   ]
   for (const [view, reach, bias] of passes.slice(0, thorough ? 5 : 2)) {
     const bits = ink(view, Math.max(7, Math.round(reach * Math.max(view.width, view.height))), bias)
-    for (const { at } of corners(eyesIn(bits))) {
+    const found = eyesIn(bits),
+      zoom = image.width / view.width,
+      clear = found.filter((f) => f.hits > sure * f.unit && f.unit * zoom > grain)
+    if (clear.length > marks.length) marks = clear.map(({ x, y, unit }) => ({ x: x * zoom, y: y * zoom, unit: unit * zoom }))
+    for (const { at } of corners(found)) {
       for (const [turn, flip] of [[0, false], [2, false], [0, true], [2, true]] as const) {
-        const ring = [0, 1, 2, 3].map((i) => at[(turn + (flip ? 5 - i : i)) % 4])
-        const map = plane(eyes, ring)
+        const four = [0, 1, 2, 3].map((i) => at[(turn + (flip ? 5 - i : i)) % 4])
+        const map = plane(eyes, four)
         if (!map) continue
         for (const adapt of [false, true]) {
           const { teeth, doubt } = read(view, map, adapt)
           // A real frame scores well under one at once. Anything else that
           // happens to have four round marks scores above two.
           if (doubt > 1.6) break
-          seen = true
+          ring ??= four.map((p) => ({ x: p.x * zoom, y: p.y * zoom }))
           const result = check(teeth)
-          if (result !== undefined) return { result, seen }
+          if (result !== undefined) return { result, seen: true, ring, marks }
         }
       }
     }
   }
-  return { seen }
+  return { seen: !!ring, ring, marks }
 }

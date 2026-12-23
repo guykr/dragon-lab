@@ -89,6 +89,7 @@ import { earns, keep, lucky, recall } from './line.ts'
 import { link, linked, open, pack, unpack } from './share.ts'
 import { cardFile, cardPose, paintBack, paintCard, portraitSize } from './card.ts'
 import type { Card } from './cardcode.ts'
+import { coach, type Advice } from './coach.ts'
 import { readPicture, watch, type Glimpse } from './reader.ts'
 import { chime, knock, sound, sounding } from './sound.ts'
 import { closeExposures, exposures, studio, type Detail, type Focus, type Shot } from './stage.ts'
@@ -1331,6 +1332,7 @@ const plainName = (name: string) => name.replace(/[^\p{L}\p{N} _-]/gu, '')
 // cards back in. `deal` counts the cards, so a late one never replaces a newer.
 let deal = 0,
   dealt: { face: HTMLCanvasElement; name: string } | undefined,
+  looking: object | undefined,
   stopCamera: (() => void) | undefined
 const cardHint = 'The teeth around the card hold the whole dragon. Load the picture, or a sharp photo of a printed card, and it comes back to life.'
 // The card lies face down while it is painted, swaying a little, and turns over
@@ -1351,7 +1353,7 @@ function turn(up: boolean, label = 'A card, face down') {
 }
 const turned = () => Promise.all(leaf.getAnimations().map((a) => a !== sway && a.finished.catch(() => {})))
 function idle() {
-  if (still.matches || sway) return
+  if (still.matches || sway || !el('card-finder').hidden) return
   const at = (y: number, lift: number) => ({ rotate: `y ${y}deg`, translate: `0 ${lift}px` })
   sway = leaf.animate([at(0, 0), at(9, -4), at(0, 0), at(-9, -4), at(0, 0)], { duration: 5200, iterations: Infinity, easing: 'ease-in-out' })
 }
@@ -1424,7 +1426,12 @@ function tell(text: string, trouble = false) {
 function closeCamera() {
   stopCamera?.()
   stopCamera = undefined
-  el('card-video').hidden = true
+  clearTimeout(freed)
+  if (!el('card-finder').hidden) {
+    finder(false)
+    sway?.play()
+    if (dialog.open && !leaf.classList.contains('up')) idle()
+  }
   el('card-camera').setAttribute('aria-pressed', 'false')
   el('card-camera').querySelector('span')!.textContent = 'Camera'
 }
@@ -1491,33 +1498,79 @@ cardPicker.onchange = () => {
   cardPicker.value = ''
   if (file) void loadCard(file)
 }
+// The camera takes over the window: hints in the picture, steps beside it, and
+// nothing painted behind it.
+let freed = 0
+function finder(on: boolean) {
+  el('card-finder').hidden = el('card-steps').hidden = !on
+  el('card-room').classList.toggle('scanning', on)
+  view.rest(on)
+  if (on) guideBy({ step: 0, tip: 'Allow the camera if your browser asks', corners: [], whole: false })
+}
+function guideBy({ step, tip, corners, whole }: Advice, found = false) {
+  const box = el('card-finder')
+  box.classList.toggle('whole', whole)
+  box.classList.toggle('found', found)
+  if (el('card-tip').textContent !== tip) el('card-tip').textContent = tip
+  for (const [i, row] of [...el('card-steps').children].entries()) {
+    row.classList.toggle('done', found || i < step)
+    if (!found && i === step) row.setAttribute('aria-current', 'step')
+    else row.removeAttribute('aria-current')
+  }
+  const video = el('card-video') as HTMLVideoElement,
+    trace = el('card-trace'),
+    at = corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+  trace.setAttribute('viewBox', `0 0 ${video.videoWidth || 1} ${video.videoHeight || 1}`)
+  // Round dots of one size on screen, however large the camera's picture is.
+  trace.innerHTML = (whole ? `<polygon points="${at.join(' ')}"/>` : '') + at.map((p) => `<path d="M${p}h0"/>`).join('')
+}
 el('card-camera').onclick = async () => {
   if (el('card-camera').getAttribute('aria-pressed') === 'true') {
     closeCamera()
     return tell(cardHint)
   }
   const room = opened,
-    video = el('card-video') as HTMLVideoElement
+    video = el('card-video') as HTMLVideoElement,
+    // Tells this look through the camera from a later one.
+    look = {}
+  looking = look
   el('card-camera').setAttribute('aria-pressed', 'true')
   el('card-camera').querySelector('span')!.textContent = 'Stop'
-  tell('Hold up the whole card, so that all four corner eyes are in view.')
-  video.hidden = false
+  tell('')
+  sway?.pause()
+  finder(true)
   try {
-    const stop = await watch(video, (glimpse) => {
-      if (typeof glimpse !== 'string') {
-        admit(glimpse)
+    let advise: ReturnType<typeof coach> | undefined
+    const stop = await watch(video, ({ glimpse, ...sight }) => {
+      if (looking !== look) return true
+      const now = performance.now()
+      advise ??= coach(now)
+      if (glimpse && typeof glimpse !== 'string') {
+        // Show for a moment that it worked, on the picture that did it.
+        video.pause()
+        guideBy({ step: 2, tip: 'Here comes your dragon!', corners: sight.ring ?? [], whole: true }, true)
+        freed = window.setTimeout(() => {
+          closeCamera()
+          admit(glimpse)
+        }, 900)
         return true
       }
-      tell(troubles[glimpse], true)
+      guideBy(advise({ ...sight, trouble: glimpse && troubles[glimpse] }, now))
       return false
     })
     // The window may have closed while the browser asked for permission.
-    if (room !== opened || video.hidden) stop()
+    if (looking !== look || room !== opened || el('card-finder').hidden) stop()
     else stopCamera = stop
-  } catch {
-    if (room !== opened) return
+  } catch (error) {
+    if (looking !== look || room !== opened) return
     closeCamera()
-    tell('The camera is not available here. Choose a picture instead.', true)
+    const refused = error instanceof DOMException && error.name === 'NotAllowedError'
+    tell(
+      refused
+        ? 'The camera is blocked. Allow it for this page in your browser, or choose a picture instead.'
+        : 'The camera is not available here. Choose a picture instead.',
+      true,
+    )
   }
 }
 // A card can also be dropped anywhere on the page.

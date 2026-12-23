@@ -315,7 +315,8 @@ function kickers(scene: T.Scene) {
     return l
   })
 }
-export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes>) {
+// `pause` answers with a promise while the painting has to wait.
+export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes>, pause: () => Promise<void> | undefined = () => undefined) {
   const scene = new T.Scene(),
     lens = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 60),
     key = lighting(scene),
@@ -367,6 +368,10 @@ export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes
         renderer.setSize(home.x, home.y)
         if (!step(++done)) return false
         await new Promise((next) => setTimeout(next))
+        if (pause()) {
+          await pause()
+          if (!step(done)) return false
+        }
       }
       return true
     }
@@ -924,8 +929,17 @@ export function studio(
     if (quality) progress(0, samples)
     renderer.render(stage, cam)
   }
+  // While the camera looks for a card, nothing behind it is drawn. Whatever was
+  // being painted carries on from there afterwards.
+  let hush: Promise<void> | undefined,
+    wake = () => {}
+  function rest(on: boolean) {
+    if (on === !!hush) return
+    wake()
+    hush = on ? new Promise((done) => (wake = done)) : undefined
+  }
   renderer.setAnimationLoop((now) => {
-    if (document.hidden || !current || exposing) return
+    if (hush || document.hidden || !current || exposing) return
     const dt = Math.min(0.06, (now - last) / 1000)
     if (dt < 0.016) return
     last = now
@@ -988,7 +1002,9 @@ export function studio(
   lighting(scene)
   small.setSize(320, 232)
   async function thumb(d: DNA) {
+    await hush
     const tape = await assistant.build(d, true)
+    await hush
     const model = replay(tape, () => dragon(d, mat, true))
     scene.add(model.root)
     frame(lens, model.root, 320 / 232, false)
@@ -999,7 +1015,9 @@ export function studio(
   }
   // A close look at one part, for choosing it.
   async function peek(d: DNA, detail: Detail) {
+    await hush
     const tape = await assistant.build(d, true)
+    await hush
     const model = replay(tape, () => dragon(d, mat, true)),
       aspect = 320 / 232
     scene.add(model.root)
@@ -1027,7 +1045,9 @@ export function studio(
   // The reader answers false once it has lost interest.
   async function stances(d: DNA, names: PoseName[], ready: (name: PoseName, url: string) => boolean) {
     const make = async (up: boolean) => {
+      await hush
       const tape = await assistant.build(d, true, up)
+      await hush
       return replay(tape, () => dragon(d, mat, true, up))
     }
     const sitting = await make(false)
@@ -1047,15 +1067,17 @@ export function studio(
       scene.remove(model.root)
       if (!ready(name, small.domElement.toDataURL('image/webp', 0.93))) break
       await new Promise((done) => setTimeout(done))
+      await hush
     }
     for (const model of new Set([sitting, upright])) dispose(model.root)
   }
   // The dragon on a card holds a pose of its own, whatever the viewer shows.
   // `step` counts samples and answers false once nobody is waiting.
-  const paintable = easel(small, mat)
+  const paintable = easel(small, mat, () => hush)
   async function sitting(d: DNA, pose: PoseName, size: readonly [number, number], step: (done: number) => boolean) {
     const up = standsFor(pose, d),
       tape = await assistant.build(d, false, up)
+    await hush
     if (!step(0)) return
     const model = replay(tape, () => groomed(dragon(d, mat, false, up), mat))
     try {
@@ -1208,6 +1230,7 @@ export function studio(
     eggThumb,
     stances,
     sitting,
+    rest,
     photograph,
     // Enter, adjust or leave photo mode. It previews in high fidelity.
     photo(next?: Shot) {
