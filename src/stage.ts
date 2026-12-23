@@ -10,6 +10,7 @@ import { auras, bursts } from './sparks.ts'
 import { random, maturity, type DNA } from './dna.ts'
 import { Part, dispose, finishes, type V } from './mesh.ts'
 import { builder } from './builder.ts'
+import { diorama } from './diorama.ts'
 import { egg } from './egg.ts'
 import { replay } from './tape.ts'
 import { trail } from './trail.ts'
@@ -238,6 +239,121 @@ export function contactShadow() {
     map.needsUpdate = true
   }
   return { mesh, update }
+}
+// Expose one posed dragon away from the viewer, for its card: once standing in
+// the world of its element, and once alone, so that a card can let a wing or a
+// horn reach over the edge of the art.
+// A close-up is cut off by the window, so nothing of it reaches out.
+export type Sitting = { place: HTMLCanvasElement; figure?: HTMLCanvasElement }
+export const exposures = 2 * samples + 1,
+  closeExposures = samples
+// The empty share of a picture under its subject.
+function below(picture: HTMLCanvasElement) {
+  const [w, h] = [72, 96],
+    small = Object.assign(document.createElement('canvas'), { width: w, height: h }),
+    ctx = small.getContext('2d')!
+  ctx.drawImage(picture, 0, 0, w, h)
+  const { data } = ctx.getImageData(0, 0, w, h)
+  for (let i = data.length - 1; i > 0; i -= 4) if (data[i] > 90) return 1 - (Math.floor(i / 4 / w) + 1) / h
+  return 0
+}
+export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes>) {
+  const scene = new T.Scene(),
+    lens = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 60),
+    key = lighting(scene),
+    [sky, , , rim] = scene.children as [T.HemisphereLight, ...T.DirectionalLight[]],
+    lamps = [sky.color, sky.groundColor, rim.color].map((c) => [c, c.clone()] as const),
+    lampAt = key.position.clone(),
+    contact = contactShadow()
+  let refiner: ReturnType<typeof createRefiner> | undefined
+  return async function sit(
+    model: ReturnType<typeof dragon>,
+    d: DNA,
+    pose: PoseName,
+    [w, h]: readonly [number, number],
+    step: (done: number) => boolean,
+  ): Promise<Sitting | undefined> {
+    const motion = hold(pose, d),
+      close = closeOf(pose),
+      home = renderer.getSize(new T.Vector2())
+    model.pose(0)
+    contact.update(model.root)
+    contact.mesh.material.opacity = 1 - Math.min(0.55, 2.6 * Math.max(0, motion.lift))
+    model.pose(0, undefined, motion)
+    if (close) closeup(lens, model, w / h, close)
+    else frame(lens, model.root, w / h, false, {})
+    // The card has a margin of its own.
+    lens.zoom = close ? 1 : 1.05
+    lens.updateProjectionMatrix()
+    refiner ??= createRefiner(renderer, mat)
+    const tall = (lens.top - lens.bottom) / lens.zoom,
+      unit = tall / 7,
+      reach = Math.max(1, unit)
+    const world = diorama(d.element, d.seed, 1 - maturity(d))
+    const film = () => Object.assign(document.createElement('canvas'), { width: w, height: h })
+    const figure = film(),
+      place = film()
+    let done = 0
+    // The thumbnails share this renderer, so hand it back after every sample.
+    const expose = async (count: number, into: HTMLCanvasElement) => {
+      for (let i = 0; i < count; i++) {
+        renderer.setSize(w, h)
+        renderer.shadowMap.enabled = true
+        scene.add(model.root)
+        refiner!.sample(scene, lens, model.root, key, i)
+        if (i + 1 === count) into.getContext('2d')!.drawImage(renderer.domElement, 0, 0)
+        scene.remove(model.root)
+        renderer.shadowMap.enabled = false
+        renderer.setSize(home.x, home.y)
+        if (!step(++done)) return false
+        await new Promise((next) => setTimeout(next))
+      }
+      return true
+    }
+    try {
+      // The place throws its own light back on the dragon.
+      for (const [i, [c, plain]] of lamps.entries()) c.copy(plain).lerp(new T.Color([world.above, world.under, world.rim][i]), [0.4, 0.6, 0.6][i])
+      key.position.copy(lampAt).multiplyScalar(reach)
+      Object.assign(key.shadow.camera, { left: -8 * reach, right: 8 * reach, top: 8 * reach, bottom: -8 * reach, far: 20 * reach })
+      key.shadow.camera.updateProjectionMatrix()
+      if (!close) {
+        // Every dragon stands at one height, also a long and low one.
+        if (!(await expose(1, figure))) return
+        const up = (below(figure) - 0.105) * tall
+        lens.top += up
+        lens.bottom += up
+        figure.getContext('2d')!.clearRect(0, 0, w, h)
+      }
+      const away = 30 * unit
+      lens.position.addScaledVector(direction, away)
+      lens.far = 18 + away + 40 * unit
+      lens.updateProjectionMatrix()
+      if (!close && !(await expose(samples, figure))) return
+
+      const right = new T.Vector3(1, 0, 0).applyQuaternion(lens.quaternion)
+      world.root.rotation.y = Math.atan2(direction.x, direction.z)
+      world.root.scale.setScalar(unit)
+      if (close) {
+        // A head shows no ground, so the world waits behind it.
+        world.root.position
+          .copy(lens.position)
+          .addScaledVector(direction, -18 - away - 9 * unit)
+          .addScaledVector(new T.Vector3(0, 1, 0).applyQuaternion(lens.quaternion), -3.5 * unit)
+      } else {
+        world.root.position.copy(right).multiplyScalar(lens.position.dot(right))
+        scene.add(contact.mesh)
+      }
+      scene.add(world.root)
+      scene.fog = new T.Fog(world.haze, 18 + away + (close ? 11 : 3) * unit, 18 + away + (close ? 31 : 23) * unit)
+      if (!(await expose(samples, place))) return
+    } finally {
+      scene.fog = null
+      scene.remove(contact.mesh)
+      dispose(world.root)
+      refiner.release()
+    }
+    return close ? { place } : { place, figure }
+  }
 }
 export type Focus = 'body' | 'face'
 // The part of a dragon that a preview shows.
@@ -862,6 +978,20 @@ export function studio(
     }
     for (const model of new Set([sitting, upright])) dispose(model.root)
   }
+  // The dragon on a card holds a pose of its own, whatever the viewer shows.
+  // `step` counts samples and answers false once nobody is waiting.
+  const paintable = easel(small, mat)
+  async function sitting(d: DNA, pose: PoseName, size: readonly [number, number], step: (done: number) => boolean) {
+    const up = standsFor(pose, d),
+      tape = await assistant.build(d, false, up)
+    if (!step(0)) return
+    const model = replay(tape, () => dragon(d, mat, false, up))
+    try {
+      return await paintable(model, d, pose, size, step)
+    } finally {
+      dispose(model.root)
+    }
+  }
   // Render the framed picture at its full size with the high fidelity samples.
   async function photograph(name: string, step: (done: number) => void) {
     if (!waiting && wanted() !== raised) show(shown, false)
@@ -1005,6 +1135,7 @@ export function studio(
     peek,
     eggThumb,
     stances,
+    sitting,
     photograph,
     // Enter, adjust or leave photo mode. It previews in high fidelity.
     photo(next?: Shot) {

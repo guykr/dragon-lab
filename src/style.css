@@ -2257,7 +2257,8 @@ dialog.comparing {
 
 /* Photo mode */
 #photo,
-#walk {
+#walk,
+#card {
   position: absolute;
   top: var(--s);
   right: calc(var(--s) + 134px);
@@ -2269,7 +2270,10 @@ dialog.comparing {
 #walk {
   right: calc(var(--s) + 230px);
 }
-#stage:is(.day, .mono) ~ :is(#photo, #walk) {
+#card {
+  right: calc(var(--s) + 319px);
+}
+#stage:is(.day, .mono) ~ :is(#photo, #walk, #card) {
   color: #48425e;
   background: #fff;
   border-color: #ddd8e6;
@@ -2279,10 +2283,10 @@ dialog.comparing {
   background: var(--lav);
   border-color: var(--lav);
 }
-.hatching :is(#photo, #walk) {
+.hatching :is(#photo, #walk, #card) {
   visibility: hidden;
 }
-.posing :is(.identity, .age-tools, #photo, #fidelity, #walk, #rotate, #silhouette, #light) {
+.posing :is(.identity, .age-tools, #photo, #fidelity, #walk, #card, #rotate, #silhouette, #light) {
   display: none !important;
 }
 .posing #stage {
@@ -2478,7 +2482,8 @@ dialog.comparing {
 }
 @media (max-width: 850px) {
   #photo,
-  #walk {
+  #walk,
+  #card {
     top: 99px;
     right: 12px;
     padding: 8px;
@@ -2486,8 +2491,12 @@ dialog.comparing {
   #walk {
     top: 143px;
   }
+  #card {
+    top: 187px;
+  }
   #photo span,
   #walk span,
+  #card span,
   #photo-note,
   #photo-controls > .bar,
   #poses .bar,
@@ -2817,5 +2826,187 @@ dialog.comparing {
   }
   .tiles {
     grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  }
+}
+
+/* The card window: the finished card on one side, poses and actions on the other. */
+dialog.carding {
+  width: min(900px, 96vw);
+}
+#card-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 26px;
+  margin-top: 14px;
+}
+#card-face {
+  --tall: min(72svh, 640px);
+  position: relative;
+  height: var(--tall);
+  display: grid;
+  place-items: center;
+}
+#card-face > * {
+  grid-area: 1 / 1;
+}
+#card-face canvas {
+  height: var(--tall);
+  max-width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 30px #0009);
+}
+#card-face video {
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 18px;
+  background: #0b0c13;
+}
+#card-face .mirror {
+  transform: scaleX(-1);
+}
+.card-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: min(72svh, 640px);
+  min-height: 0;
+}
+.card-side h3 {
+  font-size: 13px;
+  color: var(--text);
+}
+#card-poses {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+  scrollbar-width: thin;
+}
+#card-poses button {
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 5px 0 8px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--text);
+  border: 1px solid #ffffff12;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--tone) 18%, #1b1c2a), #1b1c29 88%);
+}
+#card-poses img {
+  width: 100%;
+  height: 66px;
+  object-fit: contain;
+}
+#card-poses .near {
+  overflow: hidden;
+  padding-top: 0;
+}
+#card-poses .near img {
+  object-fit: cover;
+}
+#card-poses button:is(:hover, [aria-pressed='true']) {
+  color: white;
+  border-color: var(--lav);
+  box-shadow: inset 0 0 0 1px var(--lav);
+}
+#card-save {
+  background: var(--lav);
+  color: #22193b;
+  padding: 14px;
+  font-size: 15px;
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#card-save:not([aria-disabled]):hover {
+  background: #d8cdff;
+}
+#card-save[aria-disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.card-load {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.card-load > div {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.card-load button {
+  flex: 1;
+  min-height: 46px;
+  font-size: 14px;
+  border: 1px solid #c6b2ff55;
+  border-radius: 12px;
+  color: var(--lav);
+  background: #c6b2ff10;
+}
+.card-load button:hover {
+  background: #c6b2ff28;
+}
+#card-camera[aria-pressed='true'] {
+  color: #22193b;
+  background: var(--lav);
+}
+#card-note {
+  margin: 0;
+  min-height: 58px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text);
+}
+#card-note.trouble {
+  color: #ffc9a3;
+}
+dialog #status:not(:empty) {
+  z-index: 3;
+}
+@media (max-width: 850px) {
+  dialog.carding {
+    padding: 12px;
+  }
+  #card-room {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 6px;
+  }
+  /* The card takes what the controls leave. */
+  #card-face {
+    --tall: clamp(230px, calc(95svh - 385px), 620px);
+  }
+  .card-side {
+    height: auto;
+    gap: 9px;
+  }
+  .card-side > h3,
+  .card-load h3 {
+    display: none;
+  }
+  #card-poses {
+    display: flex;
+    flex: none;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  #card-poses button {
+    flex: 0 0 88px;
+  }
+  #card-poses img {
+    height: 52px;
+  }
+  .card-load {
+    padding-top: 0;
+    border: 0;
+  }
+  .card-load > div {
+    margin-top: 0;
   }
 }

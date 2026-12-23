@@ -54,6 +54,12 @@
           <button id="walk" title="Take this dragon for a walk" aria-label="Walk" aria-pressed="false">
             <i data-lucide="footprints"></i><span>Walk</span>
           </button>
+          <button id="card" title="Make a card of this dragon, or load one" aria-label="Dragon card">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4.5" y="2" width="15" height="20" rx="2.5" />
+              <path d="M8.5 6.5h7V10q0 3-3.5 4.5Q8.5 13 8.5 10ZM8.5 18h7" />
+            </svg><span>Card</span>
+          </button>
           <div class="age-tools">
             <div class="age-slider" title="Show this dragon at any level. Save keeps the level on display.">
               <output id="age-label" for="age"></output>
@@ -229,11 +235,11 @@
       <div class="bar">
         <h2 id="dialog-title">Saved dragons</h2>
         <div class="actions">
-          <button id="import" title="Add dragons from a backup file" hidden>
+          <button id="import" title="Add dragons from a backup file or a dragon card" hidden>
             <i data-lucide="upload"></i>Import</button
           ><button id="backup" title="Download every saved dragon as a file" hidden>
             <i data-lucide="download"></i>Back up</button
-          ><input id="backup-file" type="file" accept=".json,application/json" hidden />
+          ><input id="backup-file" type="file" accept=".json,application/json,image/*" hidden />
           <button id="more"><i data-lucide="shuffle"></i>New batch</button
           ><button id="close" aria-label="Close"><i data-lucide="x"></i></button>
         </div>
@@ -280,6 +286,25 @@
         <div class="family-actions">
           <button id="family-open"><i data-lucide="box"></i>Open in Studio</button>
           <button id="family-breed"><i data-lucide="egg"></i>Breed from here</button>
+        </div>
+      </section>
+      <section id="card-room" hidden>
+        <div id="card-face">
+          <video id="card-video" playsinline muted hidden></video>
+        </div>
+        <div class="card-side">
+          <h3>Pose</h3>
+          <div id="card-poses" role="group" aria-label="Pose on the card"></div>
+          <button id="card-save"><i data-lucide="download"></i><span>Download card</span></button>
+          <div class="card-load">
+            <h3>Load a card</h3>
+            <div>
+              <button id="card-open"><i data-lucide="image"></i>Picture</button>
+              <button id="card-camera" aria-pressed="false"><i data-lucide="camera"></i><span>Camera</span></button>
+            </div>
+            <input id="card-file" type="file" accept="image/*" aria-label="Picture of a dragon card" hidden />
+          </div>
+          <p id="card-note" role="status"></p>
         </div>
       </section>
       <section id="comparison" hidden>

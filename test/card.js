@@ -1,0 +1,246 @@
+import { chromium } from '@playwright/test'
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+// Dragon cards: exporting one, and getting the same dragon back from its picture.
+const url = process.env.LAB_URL || 'http://127.0.0.1:5188/'
+const flags = ['--enable-unsafe-swiftshader']
+const browser = await chromium.launch({ channel: 'chrome', args: flags })
+const errors = []
+async function open(options = {}, hash = '', from = browser) {
+  const page = await from.newPage({ viewport: { width: 1320, height: 852 }, reducedMotion: 'reduce', ...options })
+  page.setDefaultTimeout(60000)
+  page.on('pageerror', (e) => errors.push(String(e)))
+  await page.goto(url + hash)
+  await page.waitForFunction(() => document.querySelectorAll('#lineup img[src]').length === 6)
+  return page
+}
+const painted = (page) => page.waitForFunction(() => document.querySelector('#card-save').textContent === 'Download card' && document.querySelector('#card-face canvas:not(.draft)'))
+const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('dragon-lab:1') || '[]'))
+const title = (page) => page.locator('h1').innerText()
+async function exported(page) {
+  await painted(page)
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#card-save')])
+  return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) }
+}
+// Shrink, turn, blur and recompress a card, the way chats and cameras do.
+const worn = (page, bytes, look) =>
+  page.evaluate(
+    async ([data, { width, quality, turn = 0, room = 1, shade = 0, blur = 0, grain = 0 }]) => {
+      const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + data)).blob())
+      const w = width,
+        h = (width * image.height) / image.width,
+        canvas = document.createElement('canvas'),
+        ctx = canvas.getContext('2d')
+      canvas.width = w * room
+      canvas.height = h * room
+      ctx.fillStyle = '#7c5d43'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.translate(canvas.width / 2, canvas.height / 2)
+      ctx.rotate(turn)
+      ctx.filter = blur ? `blur(${blur}px)` : 'none'
+      ctx.drawImage(image, -w / 2, -h / 2, w, h)
+      ctx.filter = 'none'
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      const g = ctx.createLinearGradient(0, 0, canvas.width, canvas.height)
+      g.addColorStop(0, '#0000')
+      g.addColorStop(1, `rgba(0,0,0,${shade})`)
+      ctx.fillStyle = g
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      if (grain) {
+        const px = ctx.getImageData(0, 0, canvas.width, canvas.height)
+        for (let i = 0; i < px.data.length; i++) if (i % 4 < 3) px.data[i] += grain * (Math.random() - 0.5)
+        ctx.putImageData(px, 0, 0)
+      }
+      return canvas.toDataURL('image/jpeg', quality).split(',')[1]
+    },
+    [bytes.toString('base64'), look],
+  ).then((s) => Buffer.from(s, 'base64'))
+const feed = (page, buffer, name = 'card.jpg', mimeType = 'image/jpeg', input = '#card-file') =>
+  page.setInputFiles(input, { name, mimeType, buffer })
+const closed = (page) => page.waitForFunction(() => !document.querySelector('dialog').open)
+const note = (page, text) => page.waitForFunction((t) => document.querySelector('#card-note').textContent.includes(t), text)
+
+// An edited, renamed dragon at a level of the slider makes the round trip.
+const page = await open()
+await page.fill('#age', '5')
+await page.click('#part-face')
+await page.fill('#muzzle', '131')
+await page.fill('#iris', '-77')
+await page.click('#save')
+await page.click('#edit-name')
+await page.fill('#rename', 'Old Smoke 龍')
+await page.press('#rename', 'Enter')
+const [dragon] = await saved(page)
+assert.equal(dragon.generation, 4)
+assert.equal(dragon.muzzle, 131)
+await page.click('#card')
+const card = await exported(page)
+assert.equal(card.name, 'Old Smoke 龍-card.png')
+await page.screenshot({ path: 'previews/card-window.png' })
+await writeFile('previews/card.png', card.bytes)
+assert.deepEqual([card.bytes.readUInt32BE(16), card.bytes.readUInt32BE(20)], [1500, 2100])
+assert.equal(card.bytes.toString('latin1', 37, 41), 'pHYs')
+assert.equal(card.bytes.readUInt32BE(41), 23622)
+
+async function roundTrip() {
+  const guest = await open({}, '#card')
+  // Back in an empty browser: the file itself, and worn copies of it.
+  const looks = {
+    original: undefined,
+    small: { width: 600, quality: 0.6 },
+    tiny: { width: 430, quality: 0.5 },
+    photo: { width: 900, quality: 0.7, turn: 0.21, room: 1.6, shade: 0.55, blur: 1, grain: 30 },
+    sideways: { width: 1000, quality: 0.8, turn: Math.PI / 2 + 0.05, room: 1.5, shade: 0.3 },
+  }
+  for (const [name, look] of Object.entries(looks)) {
+    const bytes = look ? await worn(guest, card.bytes, look) : card.bytes
+    if (look) await writeFile(`previews/card-${name}.jpg`, bytes)
+    if (!(await guest.locator('dialog').isVisible())) await guest.click('#card')
+    await feed(guest, bytes)
+    await closed(guest)
+    assert.equal(await title(guest), 'Old Smoke 龍', name)
+    assert.match(await guest.locator('#status').innerText(), /came out of the card/)
+    assert.deepEqual(await saved(guest), [], 'a card is shown, not saved')
+    await guest.click('#save')
+    assert.deepEqual(await saved(guest), [dragon], name)
+    await guest.click('#save')
+    // Another dragon takes the stage before the next copy.
+    await guest.click('#lineup button >> nth=2')
+  }
+  // The Saved window and a dropped file accept a card as well.
+  await guest.click('#saved')
+  await feed(guest, card.bytes, 'card.png', 'image/png', '#backup-file')
+  await closed(guest)
+  assert.equal(await title(guest), 'Old Smoke 龍')
+  await guest.click('#lineup button >> nth=2')
+  await guest.evaluate((data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
+      files = new DataTransfer()
+    files.items.add(new File([bytes], 'card.png', { type: 'image/png' }))
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: files, bubbles: true, cancelable: true }))
+  }, card.bytes.toString('base64'))
+  await guest.waitForFunction(() => document.querySelector('h1').textContent === 'Old Smoke 龍')
+  console.log('PASS round trip')
+}
+async function refusals() {
+  const guest = await open({}, '#card')
+  await painted(guest)
+  await feed(guest, Buffer.from('not a picture'), 'cat.png', 'image/png')
+  await note(guest, 'not a picture')
+  await feed(guest, await guest.screenshot({ clip: { x: 0, y: 0, width: 600, height: 300 } }), 'page.png', 'image/png')
+  await note(guest, 'can’t find a dragon card')
+  // Scratch out so many teeth that it cannot be mended.
+  const scratched = await guest.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + data)).blob())
+    const canvas = document.createElement('canvas'),
+      ctx = canvas.getContext('2d')
+    canvas.width = 1500
+    canvas.height = 2100
+    ctx.drawImage(image, 0, 0)
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(1380, 200, 120, 1700)
+    ctx.fillRect(300, 1980, 1000, 120)
+    return canvas.toDataURL('image/png').split(',')[1]
+  }, card.bytes.toString('base64'))
+  await feed(guest, Buffer.from(scratched, 'base64'))
+  await note(guest, 'can’t read it')
+  assert.ok(await guest.locator('dialog').isVisible())
+  // Without a window open, the message appears on the page.
+  await guest.click('#close')
+  await guest.click('#saved')
+  await feed(guest, Buffer.from('junk'), 'junk.png', 'image/png', '#backup-file')
+  await guest.waitForFunction(() => document.querySelector('dialog #status')?.textContent.includes('not a picture'))
+  console.log('PASS refusals')
+}
+async function poses() {
+  const guest = await open()
+  await guest.click('#card')
+  await painted(guest)
+  const before = await exported(guest)
+  await guest.click('#card-poses [data-value=curious]')
+  await guest.click('#card-poses [data-value=gaze]')
+  const after = await exported(guest)
+  assert.notDeepEqual(before.bytes, after.bytes)
+  await guest.waitForFunction(() => [...document.querySelectorAll('#card-poses img')].every((i) => i.src))
+  await guest.screenshot({ path: 'previews/card-close.png' })
+  // The same dragon in the same pose is the same card.
+  await guest.click('#card-poses [data-value=portrait]')
+  assert.deepEqual((await exported(guest)).bytes, before.bytes)
+  // Leaving early does no harm, and Combine makes cards of its siblings.
+  await guest.click('#card-poses [data-value=stalk]')
+  await guest.keyboard.press('Escape')
+  await closed(guest)
+  await guest.click('#combine')
+  await guest.waitForFunction(() => document.querySelectorAll('#siblings img[src]').length === 6)
+  const child = await title(guest)
+  await guest.click('#card')
+  assert.equal((await exported(guest)).name, child + '-card.png')
+  await feed(guest, card.bytes)
+  await closed(guest)
+  assert.ok(await guest.locator('#studio-controls').isVisible())
+  assert.equal(await title(guest), 'Old Smoke 龍')
+  console.log('PASS poses')
+}
+async function phone(width, height) {
+  const guest = await open({ viewport: { width, height }, isMobile: true, hasTouch: true })
+  await guest.screenshot({ path: `previews/card-studio-${width}.png` })
+  await guest.click('#card')
+  await painted(guest)
+  await guest.waitForFunction(() => [...document.querySelectorAll('#card-poses img')].every((i) => i.src))
+  await guest.screenshot({ path: `previews/card-${width}-${height}.png` })
+  assert.ok(await guest.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth))
+  for (const id of ['card-save', 'card-open', 'card-camera']) {
+    const box = await guest.locator('#' + id).boundingBox()
+    assert.ok(box.height >= 44 && box.y + box.height <= height, id + ' fits the screen')
+  }
+  await feed(guest, card.bytes)
+  await closed(guest)
+  assert.equal(await title(guest), 'Old Smoke 龍')
+  console.log('PASS phone', width)
+}
+// A camera that looks at the card, and one that nobody allowed.
+async function camera() {
+  const folder = await mkdtemp(join(tmpdir(), 'cards-')),
+    film = join(folder, 'card.mjpeg')
+  const frame = await page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + data)).blob())
+    const canvas = document.createElement('canvas'),
+      ctx = canvas.getContext('2d')
+    canvas.width = 720
+    canvas.height = 1280
+    ctx.fillStyle = '#8a8078'
+    ctx.fillRect(0, 0, 720, 1280)
+    ctx.translate(360, 640)
+    ctx.rotate(-0.06)
+    ctx.drawImage(image, -310, -434, 620, 868)
+    return canvas.toDataURL('image/jpeg', 0.8).split(',')[1]
+  }, card.bytes.toString('base64'))
+  await writeFile(film, Buffer.concat(Array(12).fill(Buffer.from(frame, 'base64'))))
+  const eye = await chromium.launch({
+    channel: 'chrome',
+    args: [...flags, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + film],
+  })
+  try {
+    const guest = await open({}, '#card', eye)
+    await painted(guest)
+    await guest.click('#card-camera')
+    await closed(guest)
+    assert.equal(await title(guest), 'Old Smoke 龍')
+    assert.equal(await guest.evaluate(() => document.querySelector('#card-video').srcObject), null)
+  } finally {
+    await eye.close()
+    await rm(folder, { recursive: true })
+  }
+  const guest = await open({}, '#card')
+  await painted(guest)
+  await guest.click('#card-camera')
+  await note(guest, 'camera is not available')
+  assert.ok(await guest.locator('#card-face canvas').isVisible())
+  console.log('PASS camera')
+}
+await Promise.all([roundTrip(), refusals(), poses(), phone(390, 780), phone(320, 568), camera()])
+assert.deepEqual(errors, [])
+await browser.close()
+console.log('PASS cards')
