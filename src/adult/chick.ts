@@ -1,6 +1,7 @@
 import type { Field } from '../field.ts'
 import type { V } from '../mesh.ts'
 import { add, clamp, cross, dim, dot, mixC, mixV, ridge, step, sub, thorn, unit, vane, type Hide, type Rgb } from '../plating.ts'
+import { dressing } from '../tape.ts'
 import { cubEye, cubLens } from './gaze.ts'
 import { hex } from './tones.ts'
 import { PART, type Kit, type WingShape } from './types.ts'
@@ -90,7 +91,9 @@ const lay = (p: V, n: V, front: number): V => {
 }
 
 // Feathers laid in even rows, like tiles, so no two stick out at odds.
-export function plumage(out: Hide, f: Field, kit: Kit, legs: { path: V[]; stout: number }[], back: V[], bib: V[], keel: V[], feet: V[][]) {
+type Coverage = [legs: { path: V[]; stout: number }[], back: V[], bib: V[], keel: V[], feet: V[][]]
+export const plumage = (out: Hide, f: Field, kit: Kit, ...where: Coverage) => dressing(kit, (kit) => tile(out, f, kit, ...where))
+function tile(out: Hide, f: Field, kit: Kit, ...[legs, back, bib, keel, feet]: Coverage) {
   const { cub, rng, preview, palette: P } = kit
   const { pick, root, dusk } = tints(kit)
   const grown = step(cub, 0.2, 1)
@@ -169,7 +172,9 @@ export function plumage(out: Hide, f: Field, kit: Kit, legs: { path: V[]; stout:
 
 // Fine velvet over the face, in the tones painted on the skin below it. Behind the cheeks
 // and the brow it lengthens into small feathers.
-export function velvet(out: Hide, f: Field, kit: Kit, skin: (p: V, n: V) => Rgb) {
+type Skin = (p: V, n: V) => Rgb
+export const velvet = (out: Hide, f: Field, kit: Kit, skin: Skin) => dressing(kit, (kit) => nap(out, f, kit, skin))
+function nap(out: Hide, f: Field, kit: Kit, skin: Skin) {
   const { cub, hs, face, preview, rng } = kit
   const { pick, root, dusk } = tints(kit)
   const lens = cubLens(kit.d),
@@ -217,7 +222,8 @@ export function velvet(out: Hide, f: Field, kit: Kit, skin: (p: V, n: V) => Rgb)
 }
 
 // Long feathers streaming back from the cheeks, over shorter ones, and a loose crest.
-export function tresses(out: Hide, f: Field, kit: Kit) {
+export const tresses = (out: Hide, f: Field, kit: Kit) => dressing(kit, (kit) => stream(out, f, kit))
+function stream(out: Hide, f: Field, kit: Kit) {
   const { cub, hs, face, rng, preview, palette: P } = kit
   const { pick, root, dusk, cream, gold } = tints(kit)
   const one = (x: number, y: number, z: number, way: V, L: number, tone: Rgb, s: number, wide: number, bend: V) => {

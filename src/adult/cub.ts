@@ -4,6 +4,7 @@ import { blush, smirk } from './chick.ts'
 import { plumes } from './pelt.ts'
 import { add, clamp, cross, dim, dot, mixC, step, sub, thorn, unit, vane, type Hide, type Rgb } from '../plating.ts'
 import { knob, type DNA } from '../dna.ts'
+import { dressing } from '../tape.ts'
 import { cubEye, cubLens, eyeSpace } from './gaze.ts'
 import { hex } from './tones.ts'
 import { PART, type Kit } from './types.ts'
@@ -515,10 +516,10 @@ function tousle(out: Hide, f: Field, kit: Kit, { tint, bare }: Scalp) {
 }
 
 // Down stands up in soft spikes over the back of a furry or feathered cub's head.
-export function ruffle(out: Hide, f: Field, kit: Kit, scalp: Scalp) {
+export const ruffle = (out: Hide, f: Field, kit: Kit, scalp: Scalp) => dressing(kit, (kit) => (kit.plan.pelt ? tousle : spikes)(out, f, kit, scalp))
+function spikes(out: Hide, f: Field, kit: Kit, scalp: Scalp) {
   const { cub, hs, face, palette: P, plan, preview, rng } = kit
   const fur = !!plan.pelt
-  if (fur) return tousle(out, f, kit, scalp)
   const count = Math.round((plan.cub?.plumes ? 2800 + 1200 * step(cub, 0.5, 1) : 1700) * (preview ? 0.4 : 1)),
     lens = cubLens(kit.d),
     { at: eye } = cubEye(kit.d.face, cub, false, !!kit.plan.cub?.plumes)

@@ -50,6 +50,14 @@ export function counted(rng: () => number) {
 export function skip(rng: () => number) {
   for (let n = next<number>(); n > 0; n--) rng()
 }
+// A whole step that only fills a hide. The page skips it, since it gets the finished
+// hide from the tape. Everything random in it has to come from the kit it is handed.
+export function dressing<K extends { rng: () => number }>(kit: K, dress: (kit: K) => void) {
+  if (playing) return skip(kit.rng)
+  const { rng, keep } = counted(kit.rng)
+  dress({ ...kit, rng })
+  keep()
+}
 
 const attributes = ['position', 'normal', 'color', 'uv', 'skinIndex', 'skinWeight'] as const
 // Work out one list of numbers, or read what the worker found.

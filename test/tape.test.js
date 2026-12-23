@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { generate, mutations } from '../src/dna.ts'
+import { bases, generate, mutations } from '../src/dna.ts'
 import { dragon } from '../src/dragon.ts'
+import { Field } from '../src/field.ts'
 import { dispose, finishes } from '../src/mesh.ts'
 import { record, replay } from '../src/tape.ts'
 
@@ -37,4 +38,32 @@ test('a dragon played back from a tape matches one built directly', () => {
       dispose(direct.root)
       dispose(played.root)
     }
+})
+
+test('playing back a furry or feathered hatchling leaves its coat to the tape', () => {
+  const m = finishes(),
+    { cast } = Field.prototype
+  let casts = 0
+  Field.prototype.cast = function (...args) {
+    casts++
+    return cast.apply(this, args)
+  }
+  try {
+    // Ashling and Aurelia in their own faces, whose coats have thousands of roots to find.
+    for (const [body, generation] of [[10, 0], [10, 1], [12, 0], [12, 1]]) {
+      const d = { ...bases.find((b) => b.body === body), generation }
+      const make = () => dragon(d, m, true)
+      const direct = make()
+      const tape = structuredClone(record(make))
+      casts = 0
+      const played = replay(tape, make)
+      // The plates on a belly take some 550. A coat takes thousands.
+      assert.ok(casts < 1000, `body ${body} level ${generation + 1} looked for the skin ${casts} times`)
+      assert.deepEqual(snapshot(played), snapshot(direct), `body ${body} level ${generation + 1}`)
+      dispose(direct.root)
+      dispose(played.root)
+    }
+  } finally {
+    Field.prototype.cast = cast
+  }
 })
