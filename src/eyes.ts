@@ -32,10 +32,12 @@ export function cornea() {
         `
       #include <color_fragment>
       vec2 p=lens-aim.xy;
-      float age=aim.z;
+      // Below zero it is not an age but how much white shows around a smaller iris.
+      float age=max(aim.z,0.),white=max(-aim.z,0.);
+      p*=1.+.2*white;
       p.y*=1.-.29*age;
       float r=length(p), phi=atan(p.y,p.x+.00001);
-      float pupil=length(p/vec2(.439-.234*age,.516+.042*age));
+      float pupil=length(p/vec2(.439-.234*age+.03*white,.516+.042*age-.03*white));
       float ray=phi*41.+2.6*sin(phi*12.+r*4.);
       float lines=.11*sin(ray)+.095*sin(ray*2.7+r*6.)+.076*cos(phi*113.-3.*r)+.076*sin(135.*r+3.*sin(phi*31.)+sin(67.*phi));
       // Short, irregular spokes catch light at the inner edge of the iris.
@@ -49,29 +51,34 @@ export function cornea() {
       pigment*=1.-.52*smoothstep(.47,.868,r)*smoothstep(-.46,.3,lens.y);
       // Cast the brow across the upper iris, leaving a bright crescent below.
       pigment*=1.-age*.68*smoothstep(-.28,.59,lens.y+.26*lens.x*lens.x-.18*lens.x);
+      // The very young have deep, saturated color above and a wide soft window in it.
+      float baby=clamp(1.-age*3.1,0.,1.);
+      vec3 rich=diffuseColor.rgb/max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
+      pigment*=mix(vec3(1.),mix(vec3(1.12),.2+.8*rich*rich,smoothstep(-.5,.42,lens.y)),.85*baby);
       vec3 dark=vec3(.003,.002,.004);
       // Warm, shaded inner canthus, seen only in the corner of the eye.
-      dark+=vec3(.096,.043,.021)*smoothstep(.712,.994,-lens.x);
+      dark+=vec3(.096,.043,.021)*smoothstep(.16,.42,age)*smoothstep(.712,.994,-lens.x);
       pigment+=diffuseColor.rgb*.086*exp(-abs(r-.623)*8.);
 
       pigment*=1.-.56*smoothstep(.69,1.,length(lens*vec2(1.,1.09)));
       vec3 eye=mix(dark,pigment,smoothstep(.96,1.036,pupil)*(1.-smoothstep(.78,.99,r)));
+      eye=mix(eye,mix(vec3(.36,.42,.41),diffuseColor.rgb,.16)*(1.-.7*smoothstep(-.35,.5,lens.y))*(1.-.45*smoothstep(.8,1.,length(lens))),white*smoothstep(.95,1.03,r));
       // Fixed studio windows move across the curved cornea as the view turns.
       // Keep the glints separate from the iris so a glance doesn't move them.
       vec2 q=lens-parallax*vec2(.28,.28);
       q.y+=.32*q.x*q.x+.196*age;
       vec2 pane=(q-vec2(-.14,.451))*vec2(2.21,6.5);
       float sky=exp(-dot(pane,pane)*1.25)*(1.-smoothstep(.8,1.17,length(pane)));
-      float frame=(1.-.78*exp(-abs(pane.x+.29)*35.))*(1.-.52*exp(-abs(pane.y-.13)*29.));
+      float frame=(1.-.78*(1.-baby)*exp(-abs(pane.x+.29)*35.))*(1.-.52*(1.-baby)*exp(-abs(pane.y-.13)*29.));
       float bounce=exp(-abs(q.y+.57-.25*q.x*q.x)*20.)*(1.-smoothstep(.12,.63,abs(q.x)));
       float glint=length((q-vec2(-.284,.348))*vec2(.84,1.16));
-      float reflection=(1.-smoothstep(.038,.098+.032*age,glint))+.104*exp(-glint*9.);
+      float reflection=(1.-smoothstep(.038+.03*baby,.098+.032*age+.05*baby,glint))+.104*exp(-glint*9.);
       reflection+=.68*(1.-smoothstep(.017,.045,length(q-vec2(-.171,.394))));
       float edge=length(lens*vec2(1.,1.055));
       float fresnel=smoothstep(.62,.98,edge);
       float meniscus=exp(-abs(edge-.854)*42.)*max(0.,-lens.y);
       eye*=1.-.33*(1.-age)*smoothstep(.36,.82,lens.y+.23*lens.x*lens.x);
-      eye+=(1.-smoothstep(.77,1.,edge))*(vec3(.107,.132,.174)*sky*frame+vec3(.066,.042,.023)*bounce+
+      eye+=(1.-smoothstep(.77,1.,edge))*(vec3(.107,.132,.174)*sky*frame*(1.+1.4*baby)+vec3(.066,.042,.023)*bounce+
         vec3(1.,.95,.86)*reflection*(1.+.76*age)+vec3(.036,.047,.062)*smoothstep(.13,.78,q.y)*fresnel);
       eye+=age*diffuseColor.rgb*(.066+.184*exp(-abs(r-.496)*9.))*(1.-smoothstep(.38,.94,r))*smoothstep(.91,1.32,pupil);
       eye+=vec3(.27,.22,.16)*(meniscus+.44*exp(-45.*length(q-vec2(.414,-.5))));

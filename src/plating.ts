@@ -77,6 +77,8 @@ export class Hide {
   bind: Binding
   // Anything drooping below the ground lies flat on it instead.
   floor = -Infinity
+  // Added to the uv of parts that come without one, see `silken`.
+  silk = 0
   constructor(bind: Binding = () => [0, 0, 0, 0, 1, 0, 0, 0]) {
     this.bind = bind
   }
@@ -96,17 +98,25 @@ export class Hide {
     const nor = extra.nor ?? smoothNormals(pos, idx)
     // Rigid ornaments follow the skin at their root.
     const fixed = extra.anchor && this.bind(extra.anchor)
+    const plain = finish === 'slick' || finish === 'crust' ? this.silk : 0
     for (let i = 0; i < n; i++) {
       const y = pos[i * 3 + 1]
       b.pos.push(pos[i * 3], y < this.floor ? this.floor + (y - this.floor) * 0.08 : y, pos[i * 3 + 2])
       b.nor.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2])
       b.col.push(...col(i))
-      b.uv.push(extra.uv?.[i * 2] ?? 0, extra.uv?.[i * 2 + 1] ?? 0)
+      b.uv.push(extra.uv?.[i * 2] ?? plain, extra.uv?.[i * 2 + 1] ?? 0)
       const w = fixed ?? this.bind([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], extra.parts?.[i])
       b.bone.push(w[0], w[1], w[2], w[3])
       b.weight.push(w[4], w[5], w[6], w[7])
     }
     for (let i = 0; i < idx.length; i++) b.idx.push(idx[i] + at)
+  }
+  // The same parts in polished gold. Its uv tells the shader of `claw`.
+  gilded(): Hide {
+    const gilt: Hide = Object.create(this)
+    gilt.put = (finish, pos, idx, col, extra = {}) =>
+      this.put(finish, pos, idx, col, finish === 'claw' ? { ...extra, uv: Array.from({ length: (pos.length / 3) * 2 }, (_, i) => (i % 2 ? 4 : 0)) } : extra)
+    return gilt
   }
   finish(materials: Materials, skeleton?: T.Skeleton, mirror = false) {
     const group = new T.Group()
@@ -183,9 +193,10 @@ export interface Coat {
   keel: number
   lift: number // how far the free edge rises over the next row
   // Feathers and fur overlap instead of tiling, `length` times their width.
-  shape?: (p: V, s: Sample) => 'plate' | 'feather' | 'fur'
+  shape?: (p: V, s: Sample) => 'plate' | 'feather' | 'fur' | 'down'
   length?: number | ((p: V, s: Sample) => number)
   nap?: (p: V, s: Sample) => number // one where fur lies fine and flat
+  rows?: number // how finely a strand of fur bends
 }
 
 // Pack scales over the skin, relax them, then cut each one to its Voronoi cell.
@@ -327,30 +338,36 @@ export function plates(out: Hide, finish: Finish, field: Field, skin: number[], 
     })
     if (poly.length < 3) continue
     const n = poly.length
-    const shade = field.open(c.p, c.n)
-    const paint = coat.paint(c.p, c.n, c.s, shade)
-    const vary = 0.84 + rng() * 0.32
+    const open = field.open(c.p, c.n)
+    const paint = coat.paint(c.p, c.n, c.s, open)
     const shape = coat.shape?.(c.p, c.s) ?? 'plate'
+    const vary = shape === 'down' ? 0.95 + rng() * 0.1 : 0.84 + rng() * 0.32
+    // Light gets around in down, so its creases stay soft.
+    const shade = shape === 'down' ? 0.5 + 0.44 * open : open
     if (shape !== 'plate') {
-      const fur = shape === 'fur'
+      const down = shape === 'down',
+        fur = shape === 'fur' || down
       const reach = typeof coat.length === 'function' ? coat.length(c.p, c.s) : (coat.length ?? 2.6)
       const nap = (fur && coat.nap?.(c.p, c.s)) || 0
-      const long = c.r * reach * (1 + 0.8 * nap) * (fur ? 1.7 : 1) * (0.85 + 0.3 * rng())
+      const long = c.r * reach * (down ? 1.4 : 1) * (1 + 0.8 * nap) * (fur ? 1.7 : 1) * (0.85 + 0.3 * rng())
       const sway = (rng() - 0.5) * (fur ? 0.5 - 0.25 * nap : 0.22)
       const f = unit(add(c.f, c.b, sway))
-      const root = add(c.p, f, -long * 0.3)
-      vane(out, root, add(f, c.n, fur ? 0.3 - 0.25 * nap : 0.16), cross(c.n, f), long, c.r * (fur ? 0.5 : 0.82), (t, x) => {
-        const tip = paint.edge ? mixC(paint.top, paint.edge, t * t) : paint.top
-        return dim(mixC(paint.groove, tip, Math.max(nap, step(t, 0.08, 0.5))), shade * (vary + (1 - vary) * 0.45 * nap) * (0.94 + 0.12 * x * (1 - nap)))
+      // Down grows out of the skin. Everything else lies on it.
+      const root = down ? add(add(c.p, f, -long * 0.3), c.n, -0.006) : add(c.p, f, -long * 0.3)
+      vane(out, root, add(f, c.n, down ? 0.2 - 0.08 * nap : fur ? 0.3 - 0.25 * nap : 0.16), cross(c.n, f), long, c.r * (down ? 1.12 : fur ? 0.5 : 0.82), (t, x) => {
+        const tip = paint.edge ? mixC(paint.top, paint.edge, t * t * (down ? 0.6 : 1)) : paint.top
+        return dim(mixC(down ? mixC(paint.groove, paint.top, 0.9) : paint.groove, tip, Math.max(nap, step(t, 0.08, 0.5))), shade * (vary + (1 - vary) * 0.45 * nap) * (0.94 + 0.12 * x * (1 - nap)))
       }, {
-        kind: fur ? 2 : 0,
+        kind: down ? 3 : fur ? 2 : 0,
+        skin: down ? c.n : undefined,
         seed: Math.floor(rng() * 16),
-        rows: fur ? 4 : 5,
+        rows: down ? 3 : fur ? (coat.rows ?? 4) : 5,
         curl: add([0, 0, 0], c.n, fur ? -0.12 * (1 - nap) : -0.13),
         camber: 0.24 * (1 - 0.7 * nap),
-        point: fur ? 0.8 : 0.45,
+        point: down ? 0.6 : fur ? 0.8 : 0.45,
         anchor: c.p,
         hug: (p) => {
+          if (down && dot(sub(p, root), f) < 0.3 * long) return p
           const d = field.at(...p)
           const clear = 0.012 - 0.008 * nap
           return d < clear ? add(p, c.n, clear - d) : p
@@ -409,7 +426,8 @@ export function vane(
   width: number,
   color: (t: number, x: number) => Rgb,
   opts: {
-    kind?: number // 0 feather, 1 leaf, 2 fur
+    kind?: number // 0 feather, 1 leaf, 2 fur, 3 down
+    skin?: V // normal of the skin below, which lights down as one soft coat
     seed?: number
     rows?: number
     curl?: V // displacement at the tip over the length
@@ -428,18 +446,21 @@ export function vane(
   const pos: number[] = [],
     uv: number[] = [],
     idx: number[] = [],
-    col: Rgb[] = []
+    col: Rgb[] = [],
+    nor: number[] = []
   const xs = [-1, 0, 1]
   for (let i = 0; i <= rows; i++) {
     const t = i / rows
     const taper = Math.min(1, t * (kind === 2 ? 9 : 3.4) + 0.12) * (1 - t ** (3.4 - 2.2 * point)) ** (0.55 + 0.35 * point)
+    const broad = kind === 3 ? (0.8 + 0.8 * t * (1 - t)) * (1 - 0.9 * point * t) : taper
     const o = add(add(root, d, length * t), curl, length * t * t)
     const flutter = wave * Math.sin(t * 9 + seed) * width * t
     for (const x of xs) {
-      const w = width * Math.max(taper, 0.015) * (1 + lean * x)
+      const w = width * Math.max(broad, 0.015) * (1 + lean * x)
       const p = add(add(o, a, x * w), n, flutter - camber * w * x * x)
       pos.push(...(opts.hug ? opts.hug(p) : p))
       uv.push(x + 4 * seed, t * 0.998 + 2 * kind)
+      if (opts.skin) nor.push(...unit(add(add(opts.skin, d, 0.35 * t), a, 0.3 * x)))
       col.push(color(t, x))
     }
     if (i)
@@ -448,7 +469,7 @@ export function vane(
         idx.push(q - 3, q - 2, q, q - 2, q + 1, q)
       }
   }
-  out.put('vane', pos, idx, (k) => col[k], { uv, anchor: opts.anchor ?? root })
+  out.put('vane', pos, idx, (k) => col[k], { uv, anchor: opts.anchor ?? root, nor: opts.skin && nor })
 }
 
 // A cut crystal: a six-sided shaft with a chisel point.

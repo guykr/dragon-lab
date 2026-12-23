@@ -164,6 +164,8 @@ async function poses() {
   const after = await exported(guest)
   assert.notDeepEqual(before.bytes, after.bytes)
   await guest.waitForFunction(() => [...document.querySelectorAll('#card-poses img')].every((i) => i.src))
+  const squashed = await guest.$$eval('#card-poses button', (all) => all.filter((b) => b.getBoundingClientRect().height < 80).map((b) => b.innerText))
+  assert.deepEqual(squashed, [], 'a pose keeps its full button when the list has to scroll')
   await guest.screenshot({ path: 'previews/card-close.png' })
   // The same dragon in the same pose is the same card.
   await guest.click('#card-poses [data-value=portrait]')

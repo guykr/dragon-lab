@@ -48,6 +48,8 @@ export class Field {
   rows: number[] = []
   count = 0
   morph?: Morph
+  // Show only the reworked shape and what grows on it, or only the masses before it.
+  only?: 'head' | 'trunk'
   private data = new Float64Array(0)
   private blocks = new Map<number, Uint16Array>()
   private everything = new Uint16Array(0)
@@ -177,7 +179,8 @@ export class Field {
     while (i < list.length && list[i] < m.from) i++
     let j = i
     while (j < list.length && list[j] < m.to) j++
-    const body = this.run(list, 0, i, 1e3, x, y, z)
+    const body = this.only === 'head' ? 1e3 : this.run(list, 0, i, 1e3, x, y, z)
+    if (this.only === 'trunk') return body
     let d = smin(body, this.other(m, x, y, z), m.blend)
     const t = m.share(x, y, z)
     if (t < 1) d = t * d + (1 - t) * this.run(list, i, j, body, x, y, z)
@@ -244,8 +247,12 @@ export class Field {
   }
   // Fraction of open sky just above the skin.
   open(p: V, n: V) {
-    const list = this.near(...p)
+    const list = this.near(...p),
+      only = this.only
+    this.only = undefined // whatever is shown, all of it casts shade
     let shade = 0
+    // A cub's skull is drawn out in places and understates how far away it is there.
+    const rise = this.morph ? Math.min(1, Math.max(0.42, this.fold(list, p[0] + n[0] * 0.04, p[1] + n[1] * 0.04, p[2] + n[2] * 0.04) / 0.04)) : 1
     for (const [h, w] of [
       [0.05, 0.3],
       [0.13, 0.32],
@@ -253,8 +260,9 @@ export class Field {
       [0.5, 0.2],
     ]) {
       const d = this.fold(list, p[0] + n[0] * h, p[1] + n[1] * h, p[2] + n[2] * h)
-      shade += w * Math.max(0, 1 - Math.max(d, 0) / h)
+      shade += w * Math.max(0, 1 - Math.max(d, 0) / (h * rise))
     }
+    this.only = only
     return Math.max(0.12, 1 - shade)
   }
   // Blend the covering of the nearest masses.
@@ -269,14 +277,15 @@ export class Field {
       gone = m && m.share(x, y, z) > 0.9 ? m : undefined
     for (let i = 0; i < list.length; i++) {
       const o = list[i] * STRIDE
-      const d = D[o + 16] < 0 || (gone && list[i] >= gone.from && list[i] < gone.to) ? 1e3 : this.prim(o, x, y, z)
+      const hidden = m && this.only && (this.only === 'head') === list[i] < m.from
+      const d = hidden || D[o + 16] < 0 || (gone && list[i] >= gone.from && list[i] < gone.to) ? 1e3 : this.prim(o, x, y, z)
       ds.push(d)
       if (d < best) {
         best = d
         part = D[o + 16]
       }
     }
-    const own = m ? this.other(m, x, y, z) : 1e3
+    const own = m && this.only !== 'trunk' ? this.other(m, x, y, z) : 1e3
     if (own < best) {
       best = own
       part = m!.part

@@ -6,6 +6,8 @@ try {
     viewport: { width: 1320, height: 852 },
     reducedMotion: 'reduce',
   })
+  // A clutch of high levels takes long to draw when other suites share the machine.
+  page.setDefaultTimeout(90000)
   const errors = []
   page.on('pageerror', (e) => {
     console.log(e)

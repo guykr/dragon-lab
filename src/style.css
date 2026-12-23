@@ -2910,6 +2910,8 @@ dialog.carding {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
+  /* Buttons that crop their picture would be squashed before the list scrolls. */
+  grid-auto-rows: max-content;
   flex: 1;
   min-height: 0;
   overflow-y: auto;

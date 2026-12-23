@@ -1,5 +1,8 @@
 import type { V } from '../mesh.ts'
 import { add, cross, curve, dim, mixC, mixV, step, sub, thorn, unit, vane, type Rgb } from '../plating.ts'
+import { fledgling, plumed } from './chick.ts'
+import { mane } from './mane.ts'
+import { lock } from './pelt.ts'
 import { hex } from './tones.ts'
 import { PART, type Kit, type WingShape } from './types.ts'
 import { blossom, fan, sheet } from './webs.ts'
@@ -9,12 +12,15 @@ const nail = (kit: Kit) => (t: number) => mixC(kit.palette.claw, hex('8d7a62'), 
 // Leathery wing with a heavy arm, from the Ember sheet.
 function bat(kit: Kit): WingShape {
   const { d, age, spikes, bone } = kit
+  // A pup's is small, with a strong thumb held high.
+  const cub = kit.plan.pelt ? kit.cub : 0
+  const mix = (own: V, young: V) => (cub ? mixV(own, young, cub) : own)
   const P = kit.trim
   const fire = (d.echo ?? d.element) === 1
   const web = (u: number, v: number, panel: number): Rgb => {
     const arch = Math.sin(Math.PI * u)
     const ember = arch * step(v, 0.12, 0.5) * (1 - 0.65 * step(v, 0.72, 1))
-    const base = mixC(P.bone, P.web, 0.1 + 0.9 * ember)
+    const base = mixC(mixC(P.bone, P.web, 0.1 + 0.9 * ember), dim(mixC(P.web, P.deep, 0.35 * (1 - arch)), 0.92), 0.8 * cub)
     if (!fire) return base
     const lit = ember * (0.5 + 0.5 * Math.sin(v * 9 + panel * 2 + u * 4)) * age
     return mixC(base, [1.05, 0.33, 0.05], 0.5 * lit)
@@ -25,61 +31,56 @@ function bat(kit: Kit): WingShape {
       const J = (x: number, y: number, z: number, r: number) =>
         [...w(x, y, z), r * k] as [number, number, number, number]
       const skin = { part: PART.wing, blend: 0.1, scale: 0.052 }
-      f.cone(J(736, 580, 36, 27), J(772, 524, 66, 23), skin)
-      f.cone(J(772, 524, 66, 23), J(793, 484, 86, 16), skin)
-      f.cone(J(752, 540, 62, 17), J(786, 500, 84, 14), { ...skin, blend: 0.06 })
-      f.cone(J(793, 484, 86, 16), J(752, 408, 102, 14), skin)
-      f.cone(J(752, 408, 102, 14), J(722, 350, 114, 12), skin)
+      const M = (own: number[], young: number[]) => J(...(own.map((v, i) => v + (young[i] - v) * cub) as [number, number, number, number]))
+      f.cone(M([736, 580, 36, 27], [748, 588, 34, 27]), M([772, 524, 66, 23], [772, 512, 66, 20]), skin)
+      f.cone(M([772, 524, 66, 23], [772, 512, 66, 20]), M([793, 484, 86, 16], [790, 448, 88, 19]), skin)
+      if (!cub) f.cone(J(752, 540, 62, 17), J(786, 500, 84, 14), { ...skin, blend: 0.06 })
+      f.cone(M([793, 484, 86, 16], [790, 448, 88, 19]), M([752, 408, 102, 14], [762, 352, 102, 16]), skin)
+      f.cone(M([752, 408, 102, 14], [762, 352, 102, 16]), M([722, 350, 114, 12], [722, 256, 112, 13]), skin)
       // Flexor along the back of the forearm.
-      f.cone(J(797, 470, 92, 15), J(762, 408, 108, 10), { ...skin, blend: 0.03 })
-      f.cone(J(762, 408, 108, 10), J(730, 356, 117, 7), { ...skin, blend: 0.03 })
-      f.cone(J(782, 500, 74, 17), J(800, 482, 80, 11), { ...skin, blend: 0.05 })
-      f.ball(J(724, 350, 114, 16), skin)
-      f.cone(J(722, 350, 114, 13), J(700, 340, 114, 10), skin)
+      if (!cub) {
+        f.cone(J(797, 470, 92, 15), J(762, 408, 108, 10), { ...skin, blend: 0.03 })
+        f.cone(J(762, 408, 108, 10), J(730, 356, 117, 7), { ...skin, blend: 0.03 })
+        f.cone(J(782, 500, 74, 17), J(800, 482, 80, 11), { ...skin, blend: 0.05 })
+      }
+      f.ball(M([724, 350, 114, 16], [718, 250, 112, 15]), skin)
+      f.cone(M([722, 350, 114, 13], [718, 250, 112, 13]), M([700, 340, 114, 10], [698, 244, 110, 9]), skin)
     },
     fingers: [
-      [
-        [724, 350, 114],
-        [892, 394, 205],
-        [994, 492, 222],
-        [1046, 674, 176],
-      ],
-      [
-        [726, 352, 114],
-        [858, 420, 174],
-        [934, 512, 184],
-        [984, 626, 148],
-      ],
-      [
-        [728, 354, 114],
-        [822, 455, 146],
-        [874, 535, 142],
-        [910, 608, 112],
-      ],
+      [mix([724, 350, 114], [718, 250, 112]), mix([892, 394, 205], [830, 268, 182]), mix([994, 492, 222], [942, 380, 236]), mix([1046, 674, 176], [1010, 580, 246])],
+      [mix([726, 352, 114], [720, 252, 112]), mix([858, 420, 174], [800, 340, 164]), mix([934, 512, 184], [886, 486, 208]), mix([984, 626, 148], [932, 668, 216])],
+      [mix([728, 354, 114], [722, 256, 112]), mix([822, 455, 146], [782, 400, 136]), mix([874, 535, 142], [832, 540, 156]), mix([910, 608, 112], [852, 684, 156])],
     ],
     inner: [
-      [728, 356, 113],
-      [752, 408, 102],
-      [788, 476, 87],
-      [800, 520, 72],
-      [810, 560, 58],
-      [822, 600, 46],
+      mix([728, 356, 113], [720, 260, 111]),
+      mix([752, 408, 102], [758, 352, 101]),
+      mix([788, 476, 87], [790, 440, 88]),
+      mix([800, 520, 72], [784, 500, 74]),
+      mix([810, 560, 58], [768, 556, 58]),
+      mix([822, 600, 46], [754, 616, 44]),
     ],
-    claws: 40,
-    thickness: 9.5,
+    claws: 40 - 8 * cub,
+    thickness: 9.5 + 2.5 * cub,
+    whole: Math.min(1, 1.8 * cub),
+    slim: Math.min(1, 1.8 * cub),
     knuckles: [0.38, 0.65],
     web,
     k: 0.01,
-    ornaments(out, w) {
-      const q = w(712, 344, 114)
+    ornaments(out, w, f) {
+      if (cub && f) {
+        // Down on the upper arm, thinning out toward the wrist.
+        const { deep, skin, tip } = kit.palette
+        mane(out, f, kit, { path: [w(752, 580, 38), w(772, 512, 66), w(790, 448, 88), w(774, 395, 95)], kind: 'down', count: 300, rows: 3, spread: Math.PI, young: 1, length: (t) => 0.21 - 0.11 * t, width: 0.24, lift: 0.24, color: lock(dim(mixC(deep, skin, 0.3), 0.75), dim(mixC(skin, tip, 0.2), 0.86)) })
+      }
+      const q = w(...mix([712, 344, 114], [708, 248, 111]))
       thorn(
         out,
-        [q, add(q, w(690, 332, 112), 1), w(684, 330, 112), w(662, 354, 108)].filter((_, i) => i !== 1),
+        [q, q, w(...mix([684, 330, 112], [684, 240, 110])), w(...mix([662, 354, 108], [664, 256, 106]))].filter((_, i) => i !== 1),
         [0.115, 0.085, 0].map((r) => r * (0.6 + 0.4 * age)),
         nail(kit),
         { steps: 10, sides: 9 },
       )
-      for (let i = 0; i < 6; i++) {
+      for (let i = cub ? 6 : 0; i < 6; i++) {
         const t = i / 5
         const o = mixV(w(748, 398, 104), w(790, 478, 88), t)
         thorn(
@@ -95,14 +96,20 @@ function bat(kit: Kit): WingShape {
 }
 // Finer swimmer's wing with long parallel fingers, from the Tide sheet.
 function ray(kit: Kit): WingShape {
-  const { age } = kit
+  const { age, cub } = kit
   const P = kit.trim
+  // A hatchling's is small, sturdy and broad.
+  // Skipper's stands open like a fan, and has a landmark of its own where a third is given.
+  const perched = !!kit.plan.cub?.perched,
+    mix = (own: V, young: V, fanned = young) => mixV(own, perched ? fanned : young, cub),
+    soft = perched ? Math.max(Math.min(1, 1.8 * cub), 0.4 * step(kit.youth, 0.4, 0.66)) : 0
   const web = (u: number, v: number, panel: number): Rgb => {
     const arch = Math.sin(Math.PI * u)
     // Teal light in the middle of each panel, lavender toward the body.
     const teal = arch * step(v, 0.15, 0.45) * (1 - 0.5 * step(v, 0.7, 1))
     const lilac = mixC(P.web, hex('8d90bd'), 0.6 * step(Math.sin(v * 5 + panel * 1.7 + u * 2), -0.3, 1))
-    return mixC(mixC(P.bone, lilac, 0.25 + 0.55 * arch + 0.3 * v), mixC(P.web, P.tip, 0.2), 0.7 * teal)
+    const grown = mixC(mixC(P.bone, lilac, 0.25 + 0.55 * arch + 0.3 * v), mixC(P.web, P.tip, 0.2), 0.7 * teal)
+    return mixC(grown, mixC(mixC(P.skin, P.deep, 0.3), mixC(P.skin, P.belly, 0.1), (0.25 + 0.75 * arch) * step(v, 0.1, 0.8)), 0.85 * cub)
   }
   return {
     socket: [728, 508, 44],
@@ -110,52 +117,40 @@ function ray(kit: Kit): WingShape {
       const J = (x: number, y: number, z: number, r: number) =>
         [...w(x, y, z), r * k] as [number, number, number, number]
       const skin = { part: PART.wing, blend: 0.08, scale: 0.056 }
-      f.cone(J(716, 510, 34, 24), J(762, 496, 66, 21), skin)
-      f.cone(J(762, 496, 66, 21), J(804, 478, 86, 15), skin)
-      f.cone(J(744, 488, 60, 13), J(798, 468, 84, 10), { ...skin, blend: 0.03 })
-      f.cone(J(804, 478, 86, 15), J(800, 408, 108, 16), skin)
-      f.cone(J(800, 408, 108, 16), J(786, 336, 130, 11), skin)
-      f.cone(J(812, 462, 90, 11), J(806, 392, 115, 9), { ...skin, blend: 0.03 })
-      f.ball(J(787, 332, 130, 13), skin)
-      f.cone(J(787, 332, 130, 11), J(775, 316, 130, 8), skin)
+      const M = (own: number[], young: number[]) => J(...(own.map((v, i) => v + (young[i] - v) * cub) as [number, number, number, number]))
+      f.cone(M([716, 510, 34, 24], [722, 516, 26, 34 - 5 * soft]), M([762, 496, 66, 21], [762 + 6 * soft, 486 - 6 * soft, 60, 21 - 4 * soft]), skin)
+      f.cone(M([762, 496, 66, 21], [762 + 6 * soft, 486 - 6 * soft, 60, 21 - 4 * soft]), M([804, 478, 86, 15], [790 + 8 * soft, 440 - 18 * soft, 78, 15 - 0.5 * soft]), skin)
+      if (!cub) f.cone(J(744, 488, 60, 13), J(798, 468, 84, 10), { ...skin, blend: 0.03 })
+      f.cone(M([804, 478, 86, 15], [790 + 8 * soft, 440 - 18 * soft, 78, 15 - 0.5 * soft]), M([800, 408, 108, 16], [800, 366, 86, 12.5]), skin)
+      f.cone(M([800, 408, 108, 16], [800, 366, 86, 12.5]), M([786, 336, 130, 11], [808, 312, 90, 11]), skin)
+      if (!cub) f.cone(J(812, 462, 90, 11), J(806, 392, 115, 9), { ...skin, blend: 0.03 })
+      f.ball(M([787, 332, 130, 13], [808, 306, 90, 13 - 2 * soft]), skin)
+      if (soft < 1) f.cone(M([787, 332, 130, 11], [808, 306, 90, 11]), M([775, 316, 130, 8], [800, 292, 90, 8]), skin)
     },
     fingers: [
-      [
-        [787, 332, 130],
-        [884, 386, 186],
-        [958, 496, 213],
-        [952, 740, 190],
-      ],
-      [
-        [789, 334, 130],
-        [858, 400, 165],
-        [910, 505, 178],
-        [912, 702, 152],
-      ],
-      [
-        [790, 336, 130],
-        [832, 420, 146],
-        [864, 512, 148],
-        [856, 642, 116],
-      ],
+      [mix([787, 332, 130], [808, 306, 90]), mix([884, 386, 186], [905, 330, 122], [878, 320, 140]), mix([958, 496, 213], [972, 430, 146], [952, 390, 182]), mix([952, 740, 190], [1002, 590, 158], [988, 538, 200])],
+      [mix([789, 334, 130], [810, 308, 90]), mix([858, 400, 165], [878, 395, 112], [860, 377, 122]), mix([910, 505, 178], [914, 520, 126], [906, 487, 156]), mix([912, 702, 152], [922, 685, 130], [924, 640, 168])],
+      [mix([790, 336, 130], [810, 312, 90]), mix([832, 420, 146], [842, 425, 100], [836, 410, 106]), mix([864, 512, 148], [852, 550, 106], [854, 528, 122]), mix([856, 642, 116], [844, 705, 104], [844, 672, 126])],
     ],
     inner: [
-      [792, 340, 129],
-      [803, 408, 108],
-      [806, 474, 87],
-      [798, 530, 72],
-      [794, 584, 58],
-      [796, 640, 36],
+      mix([792, 340, 129], [806, 320, 90]),
+      mix([803, 408, 108], [800, 378, 86]),
+      mix([806, 474, 87], [788, 446, 78]),
+      mix([798, 530, 72], [768, 510, 66]),
+      mix([794, 584, 58], [752, 580, 52], [756, 568, 50]),
+      mix([796, 640, 36], [742, 650, 42], [758, 622, 42]),
     ],
-    claws: 40,
-    thickness: 8.6,
+    claws: 40 - (24 + 4 * soft) * cub,
+    thickness: 8.6 + (1.5 - 0.7 * soft) * cub,
+    whole: Math.max(cub, soft),
+    soft,
     knuckles: [0.33, 0.62],
     web,
     k: 0.0074,
     ornaments(out, w) {
-      thorn(
+      if (soft < 1) thorn(
         out,
-        [w(778, 320, 130), w(767, 306, 129), w(752, 305, 127)],
+        [mix([778, 320, 130], [803, 298, 90]), mix([767, 306, 129], [796, 280, 89]), mix([752, 305, 127], [782, 276, 88])].map((p) => w(...p)),
         [7.5, 6, 0].map((r) => r * 0.0074 * (0.6 + 0.4 * age)),
         nail(kit),
         { steps: 10, sides: 9 },
@@ -186,6 +181,7 @@ function feather(kit: Kit): WingShape {
     [1002, 200, 196],
     [946, 118, 180],
   ])
+  if (plumed(kit)) return fledgling(kit, tips)
   return {
     socket: [690, 612, 50],
     k: 0.0073,

@@ -1,13 +1,14 @@
 import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
-import { add, cross, dim, mixC, step, unit, vane, type Hide, type Rgb } from '../../plating.ts'
-import { claws, forejoints, hindjoints, foreleg, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
+import { add, cross, dim, mixC, mixV, step, unit, vane, type Hide, type Rgb } from '../../plating.ts'
+import { claws, forejoints, hindjoints, foreleg, growing, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
+import { plumage } from '../chick.ts'
 import { mane } from '../mane.ts'
 import { PART, type Body, type Kit, type Plan } from '../types.ts'
 
 // Gryphon, grown: seated upright, deep-breasted and feathered to the elbow.
 // Landmarks come from docs/references/adult-storm-turnaround.png.
-const fore: Foreleg = {
+const grown: Foreleg = {
   blade: [694, 620, 42],
   shoulder: [662, 676, 62],
   elbow: [690, 768, 66],
@@ -44,12 +45,44 @@ const standing: Hindleg = {
   paw: { size: 1, reach: 1.1 },
 }
 
+// A chick stands straight on stout legs, with its back held high.
+const chickFore: Foreleg = {
+  blade: [690, 600, 34],
+  shoulder: [676, 660, 54],
+  elbow: [684, 752, 66],
+  wrist: [676, 850, 68],
+  ball: [660, 896, 70],
+  bulk: 1.3,
+  paw: { size: 0.98, reach: 0.86, splay: 0.95 },
+}
+const chickHind: Hindleg = {
+  hip: [880, 660, 40],
+  thigh: [876, 726, 58],
+  knee: [858, 780, 70],
+  hock: [896, 830, 72],
+  ankle: [890, 866, 73],
+  ball: [870, 896, 74],
+  bulk: 1.35,
+  paw: { size: 0.94, reach: 0.86, splay: 0.95 },
+}
+// Its tail is short and held off the ground.
+type Knot = [x: number, y: number, z: number, r: number]
+const chickTail: Knot[] = [
+  [905, 672, 0, 50],
+  [946, 682, 0, 43],
+  [984, 696, 0, 36],
+  [1018, 710, 0, 29],
+  [1050, 724, 0, 22],
+  [1078, 737, 0, 15],
+  [1102, 748, 0, 8],
+]
+
 function build(kit: Kit): Body {
   const { at, near, j, d, palette: P, rng, spikes, k, preview, up } = kit
-  const hind = up ? standing : seated
-  // The tail of a chick is short.
-  type Knot = [x: number, y: number, z: number, r: number]
-  const short = ([x, y, z, r]: Knot): Knot => (up ? [905 + (x - 905) * (1 - 0.55 * kit.cub), 698 + (y - 698) * (1 - 0.4 * kit.cub), z, r] : [x, y, z, r])
+  // What only the hatchling has.
+  const chick = up ? Math.min(1, 1.5 * kit.cub) : 0
+  const fore = growing(grown, chickFore, chick),
+    hind = up ? growing(standing, chickHind, chick) : seated
   const tail = ((up ? [
     [905, 698, 0, 50],
     [972, 730, 0, 42],
@@ -66,17 +99,21 @@ function build(kit: Kit): Body {
     [862, 896, 166, 25],
     [790, 895, 184, 17],
     [742, 891, 192, 8],
-  ]) as Knot[]).map(short)
+  ]) as Knot[]).map((p, i) => p.map((v, k) => v + (chickTail[i][k] - v) * chick) as Knot)
   function field(f: Field) {
     const plumed = { part: PART.neck, blend: 0.18, flow: [0.08, -1, 0] as V }
     const trunk = { part: PART.body, scale: 0.055, blend: 0.18 }
-    const line = up ? [j(700, 706, 0, 70), j(785, 702, 0, 67), j(868, 698, 0, 62)] : [j(700, 706, 0, 70), j(775, 742, 0, 68), j(845, 784, 0, 62)]
+    // The back of a chick is higher, and its trunk deeper.
+    const high = 26 * chick
+    const line = up ? [j(700, 706 - high, 0, 70), j(785, 702 - high, 0, 67 + 4 * chick), j(868, 698 - high, 0, 62)] : [j(700, 706, 0, 70), j(775, 742, 0, 68), j(845, 784, 0, 62)]
     f.chain(line, { ...trunk, squash: [[0, 0, 1], 0.95] })
-    f.cone(j(720, 660, 0, 48), up ? j(858, 678, 0, 48) : j(850, 752, 0, 48), { ...trunk, flow: up ? [1, -0.1, 0] : [1, -0.6, 0] })
-    f.cone(up ? j(868, 698, 0, 58) : j(845, 784, 0, 58), up ? j(915, 702, 0, 48) : j(895, 806, 0, 48), trunk)
+    f.cone(j(720, 660, 0, 48), up ? j(858, 678 - high, 0, 48) : j(850, 752, 0, 48), { ...trunk, flow: up ? [1, -0.1, 0] : [1, -0.6, 0] })
+    f.cone(up ? j(868, 698 - high, 0, 58) : j(845, 784, 0, 58), up ? j(915, 702 - high, 0, 48) : j(895, 806, 0, 48), trunk)
     // Neck swells into a long, keeled breast.
-    f.chain([j(652, 462, 0, 37), j(652, 520, 0, 41), j(640, 576, 0, 52)], { ...plumed, scale: 0.105 })
-    f.chain([j(640, 576, 0, 52), j(626, 640, 0, 66), j(640, 706, 0, 62)], { ...plumed, scale: 0.14 })
+    // That of a chick slopes off, or it stands out like a shelf when the head turns.
+    const crop = j(640 + 22 * chick, 576 + 6 * chick, 0, 52 + 6 * chick)
+    f.chain([j(652 + 14 * chick, 462, 0, 37 + 14 * chick), j(652 + 18 * chick, 520, 0, 41 + 14 * chick), crop], { ...plumed, scale: 0.105 })
+    f.chain([crop, j(626 + 26 * chick, 640 + 14 * chick, 0, 66 + 2 * chick), j(640 + 16 * chick, 706, 0, 62)], { ...plumed, scale: 0.14 })
     f.cone(j(640, 706, 0, 58), j(676, 770, 0, 30), { ...plumed, scale: 0.13 })
     tailMass(f, kit, tail, [0.13, 0.135, 0.13, 0.12, 0.11, 0.09])
     for (const s of [1, -1]) {
@@ -89,7 +126,7 @@ function build(kit: Kit): Body {
   const coat: Body['coat'] = {
     // Fine feathers down to the elbow and hock, bare scutes below.
     size: (p, n, s) =>
-      s.part === PART.paw || (s.part === PART.limb && p[1] < low) ? 0 : Math.max(0.082, s.scale),
+      s.part === PART.paw || chick === 1 || (s.part === PART.limb && p[1] < low) ? 0 : Math.max(0.082, s.scale) * (1 + 0.9 * chick),
     paint(p, n, s, q, open) {
       let { top, v } = tone(p, n, open, step(n[1], 0.4, 1))
       // The breast is paler, and every feather ends in light.
@@ -103,13 +140,25 @@ function build(kit: Kit): Body {
   const tuft = (t: number, x: number): Rgb =>
     dim(mixC(mixC(P.deep, P.skin, 0.8), mixC(P.tip, P.glow, 0.3), step(t, 0.15, 1)), 0.94 + 0.12 * x)
   function ornaments(out: Hide, f: Field) {
-    // A chick's plumage is loose and shaggy.
-    if (kit.cub)
-      mane(out, f, kit, { path: [at(630, 600), at(690, 690), at(785, up ? 700 : 742), at(890, up ? 704 : 790)], count: 680 * kit.cub, spread: 3.14, young: 1, length: () => 0.56, width: 0.2, lift: 0.36, curl: [0.04, -0.16, 0], color: (t, x, tone) => dim(mixC(mixC(P.deep, P.skin, 0.5), mixC(P.skin, P.tip, 0.15 + 0.45 * tone), step(t, 0.1, 1)), 0.94 + 0.12 * x) })
-    if (kit.cub)
-      mane(out, f, kit, { path: [near(8, 14), at(644, 560), at(640, 640), at(676, 740)], up: [-1, 0, 0], count: 230 * kit.cub, spread: 0.95, reach: 0.8, young: 1, length: (t) => 0.42 - 0.08 * t, width: 0.2, lift: 0.4, curl: [0, -0.14, 0], color: (t, x, tone) => dim(mixC(mixC(P.belly, P.skin, 0.45), mixC(P.belly, [1, 1, 1], 0.3 * tone), step(t, 0.05, 0.7)), 0.94 + 0.12 * x) })
+    if (chick) {
+      // Even rows of small feathers over the trunk and down the legs to the claws.
+      const leg = (x: number[], y: number[], z: number[], s: number) => x.map((v, i) => at(v, y[i], z[i] * s))
+      plumage(
+        out,
+        f,
+        kit,
+        [1, -1].flatMap((s) => [
+          { path: leg([694, 682, 678], [600, 740, 866], [30, 62, 68], s), stout: 1 },
+          { path: leg([888, 872, 890], [640, 740, 868], [34, 62, 72], s), stout: 0.9 },
+        ]),
+        [near(14, 10), at(676, 590), at(706, 664), at(785, 680), at(870, 676), at(935, 684), at(1010, 706)],
+        [kit.face(-0.1, -0.7), at(676, 560), at(672, 640), at(690, 730)],
+        [at(640, 690), at(690, 706), at(750, 704), at(810, 700)],
+        [1, -1].flatMap((s) => [leg([684, 672, 632], [852, 880, 900], [68, 70, 72], s), leg([892, 882, 842], [860, 880, 900], [72, 74, 75], s)]),
+      )
+    }
     // A loose mane behind the neck, then barbed plumes down the back and tail.
-    mane(out, f, kit, {
+    if (kit.cub < 1) mane(out, f, kit, {
       path: [near(20, 0), at(664, 500), at(668, 550), at(690, 604)],
       up: [1, 0.25, 0],
       reach: up ? 0.75 : undefined,
@@ -122,7 +171,7 @@ function build(kit: Kit): Body {
         dim(mixC(mixC(P.deep, P.skin, 0.5), mixC(P.warm, P.glow, 0.3 + 0.35 * tone), step(t, 0.1, 1)), 0.94 + 0.12 * x),
       curl: [0.1, -0.12, 0],
     })
-    mane(out, f, kit, {
+    if (kit.cub < 1) mane(out, f, kit, {
       path: [...(up ? [at(730, 662), at(800, 654), at(870, 656)] : [at(730, 668), at(800, 726), at(870, 780)]), ...tail.slice(1, 6).map(([x, y, z]) => at(x, y, z))],
       count: 78,
       spread: 0.55,
@@ -213,5 +262,6 @@ export const gryphon: Plan = {
     },
   },
   wing: { at: [690, 612, 50], size: 1 },
+  cub: { plumes: true, head: 0.96, seat: [0.02, -0.76], wing: [806, 584, 40] },
   build,
 }

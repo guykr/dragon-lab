@@ -20,13 +20,15 @@ test('every body and face has its sculpted plan', () => {
 
 test('native dragons stay finite and on budget from hatchling to elder', () => {
   const materials = finishes()
+  // The everyday run builds each body once, and the three hatchlings.
+  const few = !!process.env.EVERYDAY
   for (const [i, d] of bodies.entries())
     for (const [generation, preview] of [
       [7, false],
-      [0, false],
-      [0, true],
-      [1, true],
-      [11, true],
+      ...(few && d.body < 10 ? [] : [[0, false]]),
+      ...(few ? [] : [[0, true], [1, true], [11, true]]),
+      // The third level of a wolf wears the most fur.
+      ...(d.body === 10 ? [[2, false]] : []),
     ]) {
       const element = generation === 7 ? d.element : (d.element + generation + i) % 5
       const { root } = dragon({ ...grown(d, generation), element }, materials, preview)

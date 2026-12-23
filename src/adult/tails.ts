@@ -1,6 +1,8 @@
 import type { Field } from '../field.ts'
 import type { V } from '../mesh.ts'
 import { add, cross, crystal, curve, dim, mixC, mixV, step, thorn, tongue, unit, vane, type Hide, type Rgb } from '../plating.ts'
+import { plumed, train } from './chick.ts'
+import { fluke } from './finery.ts'
 import { hex } from './tones.ts'
 import { PART, type Kit } from './types.ts'
 import { blossom, fan, leaf, sheet } from './webs.ts'
@@ -44,7 +46,8 @@ export function tailTip(out: Hide, f: Field, kit: Kit, end: TailEnd) {
   const around = (phi: number) => add(mixV([0, 0, 0], side, Math.cos(phi)), up, Math.sin(phi))
   const ground = (q: V): V => [q[0], Math.max(0.015, q[1]), q[2]]
 
-  if (d.tail === 0) {
+  if (d.tail === 0 && plumed(kit)) train(out, kit, p, dir, r)
+  else if (d.tail === 0) {
     // Long plumes, layered from the outside in.
     const n = preview ? 13 : 28
     for (let i = 0; i < n; i++) {
@@ -89,6 +92,9 @@ export function tailTip(out: Hide, f: Field, kit: Kit, end: TailEnd) {
       const mid = add(o, lift, L * 0.45)
       tongue(out, [o, add(mid, ray, 0.07 * size), add(add(o, lift, L), [0.1, 0.12, 0], L * rng())], (0.17 - 0.07 * u) * size, fire, p)
     }
+  } else if (d.tail === 2 && kit.plan.fins && kit.youth > 0.5) {
+    // The fluke of a hatchling shrinks away until the tail ends in water or in rays.
+    fluke(out, kit, p, dir, r * 1.6, 0.8 * step(kit.youth, 0.3, 0.9))
   } else if (d.tail === 2) {
     // A broad horizontal fluke on bony rays.
     for (const s of [1, -1]) {

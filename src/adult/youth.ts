@@ -214,13 +214,51 @@ export function nursery(own: Palette & { eye: Rgb }, c: Style, plan: Plan, youth
     eye: rgb(c.iris),
   }
   // Leathery wings are thin and brown under the down.
-  if (plan.pelt) first.web = mixC(first.web!, rgb(new Color('#bd7f52')), 0.6)
+  if (plan.pelt) {
+    first.web = mixC(first.web!, rgb(new Color('#bd7f52')), 0.6)
+    const cub = infancy(youth)
+    first.web = mixC(first.web, rgb(new Color('#5f4136')), 0.85 * cub)
+    // The down itself has less color than the wolf's coat, with darker roots.
+    const ashen = (c: Rgb, l: number): Rgb => {
+      const grey = 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2]
+      return mixC(c, [grey * 0.97 * l, grey * l, grey * 1.1 * l], 0.62 * cub)
+    }
+    first.skin = ashen(first.skin!, 0.84)
+    first.deep = ashen(first.deep!, 0.72)
+    first.warm = ashen(first.warm!, 0.9)
+    first.tip = ashen(first.tip!, 1)
+    first.bone = mixC(first.bone!, first.skin!, 0.3 * cub)
+  }
   // Young horn is golden.
   else if (!plan.fins) first.horn = mixC(own.horn, rgb(new Color('#d9a24c')), 0.6)
   if (plan.down || plan.fins) first.horn = mixC(dark, rgb(c.ink), plan.down ? 0.5 : 0)
+  // A chick is browner under its gold.
+  if (plan.cub?.plumes) {
+    const cub = infancy(youth),
+      dip = (c: Rgb, h: number, l: number): Rgb => rgb(new Color(...c).offsetHSL(h * cub, 0.03 * cub, l * cub))
+    first.skin = dip(first.skin!, 0.004, -0.085)
+    first.deep = dip(first.deep!, 0.004, -0.075)
+    first.warm = dip(first.warm!, 0.014, -0.07)
+    first.tip = dip(first.tip!, 0.02, 0.02)
+    first.web = dip(first.web!, 0.018, -0.02)
+  }
+  // A swimmer hatches bluer than it grows up to be, over a belly like cream.
+  if (plan.fins) {
+    const cub = Math.max(infancy(youth), (plan.cub?.perched ? 0.85 : 0.6) * step(youth, 0.4, 0.66)),
+      pale = Math.max(Math.min(1, 1.8 * infancy(youth)), cub),
+      cream = rgb(new Color('#f1f2f1')),
+      dip = (c: Rgb): Rgb => rgb(new Color(...c).offsetHSL(0.018 * cub, 0.03 * cub, 0.004 * cub))
+    first.belly = mixC(first.belly!, cream, 0.92 * pale)
+    first.shade = mixC(first.shade!, cream, 0.5 * cub)
+    for (const key of ['skin', 'deep', 'warm', 'tip', 'web'] as const) first[key] = dip(first[key]!)
+    first.bone = mixC(first.bone!, first.skin!, 0.8 * cub)
+  }
   for (const [key, color] of Object.entries(first) as [keyof Palette | 'eye', Rgb][])
     own[key] = mixC(own[key], color, youth ** 0.8)
 }
+
+// How much of the hatchling's look a swimmer with a perched head keeps at level three.
+export const lingering = ({ plan, cub, youth }: Pick<Kit, 'plan' | 'cub' | 'youth'>) => (plan.cub?.perched && !cub ? step(youth, 0.4, 0.66) : 0)
 
 // Scales come through in patches, first along the back and the legs. A hatchling has none.
 export function unscaled(p: V, n: V, youth: number) {

@@ -2,7 +2,8 @@ import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
 import { add, dim, mixC, mixV, step, thorn, unit, type Hide, type Rgb } from '../../plating.ts'
 import { hex } from '../tones.ts'
-import { milk } from '../youth.ts'
+import { lingering, milk } from '../youth.ts'
+import { earFin, frill } from '../finery.ts'
 import { fan } from '../webs.ts'
 import { PART, type Coating, type Head, type HeadPlan, type Kit } from '../types.ts'
 
@@ -12,6 +13,10 @@ const eye: V = [589, 358.5, 26.5]
 // Landmarks come from docs/references/adult-tide-turnaround.png.
 function build(kit: Kit): Head {
   const { h, hj, hk, age, palette: P, spike, bone, spikes } = kit
+  const lead = lingering(kit),
+    smile = 4 * lead
+  // Its cheeks stay as pale as a cub's, below a line from the nostril to the frill.
+  const cheeks = (q: V) => 0.85 * lead * step(q[1] + 0.27 * (q[0] - 530), 388, 402)
 
   function skull(f: Field) {
     const face = { part: PART.head, scale: 0.035, blend: 0.045, flow: [1, -0.25, 0] as V }
@@ -25,9 +30,9 @@ function build(kit: Kit): Head {
       // Raised nostril rims at the end of a dished bridge.
       f.ball(hj(535, 384, z(10), 8.6), { ...face, blend: 0.025 })
       // The upper lip curls up into the cheek.
-      f.cone(hj(528, 403.5, z(5), 3.4), hj(557, 397, z(15), 3.6), { ...face, blend: 0.03 })
-      f.cone(hj(557, 397, z(15), 3.6), hj(585, 383.5, z(27), 4), { ...face, blend: 0.03 })
-      f.cone(hj(585, 383.5, z(27), 4), hj(626, 369, z(42), 5.5), { ...face, blend: 0.03 })
+      f.cone(hj(528, 403.5, z(5), 3.4), hj(557, 397 - smile, z(15), 3.6), { ...face, blend: 0.03 })
+      f.cone(hj(557, 397 - smile, z(15), 3.6), hj(585, 383.5 - 1.5 * smile, z(27), 4), { ...face, blend: 0.03 })
+      f.cone(hj(585, 383.5 - 1.5 * smile, z(27), 4), hj(626, 369 - 2 * smile, z(42), 5.5), { ...face, blend: 0.03 })
       f.cone(hj(622, 358, z(34), 17), hj(652, 366, z(36), 20), { ...face, blend: 0.06 })
       // Cheekbone below the eye.
       f.cone(hj(566, 370, z(20), 3.6), hj(596, 370, z(35), 5), { ...face, blend: 0.022 })
@@ -58,9 +63,9 @@ function build(kit: Kit): Head {
       f.cone(hj(642, 383, 32 * s, 17), hj(586, 402, 19 * s, 9.5), face)
       f.cone(hj(586, 402, 19 * s, 9.5), hj(538, 412, 6.5 * s, 5.8), face)
       // Lower lip follows the curl of the upper one.
-      f.cone(hj(628, 381, 41 * s, 5), hj(586, 395.5, 26 * s, 3.6), { ...face, blend: 0.025 })
-      f.cone(hj(586, 395.5, 26 * s, 3.6), hj(558, 408, 14 * s, 3.2), { ...face, blend: 0.025 })
-      f.cone(hj(558, 408, 14 * s, 3.2), hj(533, 412.5, 4 * s, 3), { ...face, blend: 0.025 })
+      f.cone(hj(628, 381 - 2 * smile, 41 * s, 5), hj(586, 395.5 - 1.5 * smile, 26 * s, 3.6), { ...face, blend: 0.025 })
+      f.cone(hj(586, 395.5 - 1.5 * smile, 26 * s, 3.6), hj(558, 408 - smile, 14 * s, 3.2), { ...face, blend: 0.025 })
+      f.cone(hj(558, 408 - smile, 14 * s, 3.2), hj(533, 412.5, 4 * s, 3), { ...face, blend: 0.025 })
     }
     f.cone(hj(632, 372, 0, 18), hj(541, 402, 0, 5), { ...face, blend: 0.012, cut: true, squash: [[0, 0, 1], 1.7] })
   }
@@ -76,11 +81,13 @@ function build(kit: Kit): Head {
     // Pale muzzle and jaw, darker crown.
     const muzzle = step(-q[0], -600, -540)
     let top = mixC(mixC(P.deep, P.skin, 0.15 + 0.85 * lit), P.warm, lit * (0.42 + 0.4 * muzzle))
+    if (lead) top = mixC(top, dim(mixC(P.skin, P.tip, 0.12), 0.7 + 0.35 * lit), 0.7 * lead)
     top = mixC(top, P.belly, 0.4 * lit * step(q[1], lip(q[0]) - 16, lip(q[0]) + 6))
     top = mixC(top, P.deep, 0.3 * step(-q[1], -335, -308))
     // Kohl around the eye and along the mouth.
     const eye = Math.hypot((q[0] - 587) * 0.6, q[1] - 358 + (q[0] - 587) * 0.27) + (Math.abs(q[2]) < 16 ? 9 : 0)
-    top = mixC(top, dim(P.deep, 0.7), 0.75 * (1 - step(eye, 5, 11)))
+    top = mixC(top, dim(P.deep, 0.7), 0.75 * (1 - 0.6 * lead) * (1 - step(eye, 5, 11)))
+    if (lead) top = mixC(top, dim(P.belly, 0.72 + 0.28 * lit), cheeks(q))
     return { top, groove: mixC(dim(P.deep, 0.6), top, 0.2), edge: mixC(top, P.tip, 0.4) }
   }
   const base: Head['base'] = (p, n, s, q) => {
@@ -94,12 +101,15 @@ function build(kit: Kit): Head {
     paint: (p, n, s, q, open) => {
       const lit = step(open, 0.35, 0.95)
       const top = mixC(mixC(P.deep, P.skin, 0.15 + 0.85 * lit), P.warm, 0.65 * lit)
-      return { top: mixC(top, P.belly, 0.35 * lit + 0.35 * step(-n[1], 0.3, 0.9)), groove: P.deep }
+      const own = mixC(top, P.belly, 0.35 * lit + 0.35 * step(-n[1], 0.3, 0.9))
+      return { top: lead ? mixC(own, dim(P.belly, 0.72 + 0.28 * lit), cheeks(q)) : own, groove: mixC(P.deep, dim(P.belly, 0.5), lead * 0.7) }
     },
     base: (p, n, s, q) => (mouthSide(n, q) ? inside : undefined),
   }
 
-  const silver = (t: number): Rgb => mixC(dim(P.horn, 0.62), mixC(P.horn, P.tip, 0.45), t ** 0.7)
+  // The horns of a young swimmer still have the blue of the fins they grew from.
+  const blue = kit.plan.fins ? 0.6 * step(kit.youth, 0.4, 0.66) : 0
+  const silver = (t: number): Rgb => mixC(mixC(dim(P.horn, 0.62), mixC(P.horn, P.tip, 0.45), t ** 0.7), mixC(P.skin, P.deep, 0.5 * t), blue)
   const ivory = (t: number): Rgb => mixC(hex('cfcab8'), hex('f3efdf'), step(t, 0, 0.45))
 
   // Long horns, keeled in front, with a few old growth steps.
@@ -109,18 +119,24 @@ function build(kit: Kit): Head {
       const H = (x: number, y: number, z: number) =>
         h(646 + (x - 646) * horns, 316 + (y - 316) * horns + 14 * kit.youth, s * (30 + (z - 30) * horns))
       // Swimmers hatch with soft, ear-like fins that turn to horn.
-      const fin = kit.plan.fins ? kit.cub : 0
-      const hr = hk * (0.55 + 0.45 * horns) * (1 + 0.45 * fin)
+      const fin = kit.plan.fins ? Math.max(kit.cub, 0.24 * step(kit.youth, 0.4, 0.66)) : 0
+      const hr = hk * (0.55 + 0.45 * horns) * (1 + 0.2 * kit.cub)
+      const path = [H(634, 326, 27), H(664, 299, 42), H(702, 274, 58), H(744, 248, 71), H(778, 224, 76), H(799, 208, 73)],
+        thick = [16, 16.5, 15, 11, 5.6, 0.3].map((r) => r * hr)
+      if (fin) {
+        earFin(out, kit, s, fin, { path, r: thick, color: silver })
+        continue
+      }
       thorn(
         out,
-        [H(634, 326, 27), H(664, 299, 42), H(702, 274, 58), H(744, 248, 71), H(778, 224, 76), H(799, 208, 73)],
-        [16, 16.5, 15, 11, 5.6, 0.3].map((r) => r * hr),
-        (t, a) => dim(mixC(silver(step(t, 0.15, 0.95)), mixC(P.skin, P.warm, 0.7 * t), 0.95 * fin), 0.86 + 0.16 * Math.abs(Math.cos(a)) + 0.05 * Math.sin(a * 9 + t * 14)),
+        path,
+        thick,
+        (t, a) => dim(silver(step(t, 0.15, 0.95)), 0.86 + 0.16 * Math.abs(Math.cos(a)) + 0.05 * Math.sin(a * 9 + t * 14)),
         {
           sides: kit.preview ? 8 : 16,
           steps: kit.preview ? 16 : 56,
-          rings: fin === 1 ? 0 : 6,
-          ringDepth: 0.06 * (1 - fin),
+          rings: 6,
+          ringDepth: 0.06,
           keel: 0.24,
           flat: 0.82,
           anchor: h(640, 322, 26 * s),
@@ -129,6 +145,7 @@ function build(kit: Kit): Head {
     }
   }
   function ornaments(out: Hide, f: Field) {
+    const bald = kit.plan.fins && kit.cub === 1
     for (const s of [1, -1]) {
       // Webbed cheek frill.
       const web = kit.plan.fins
@@ -149,7 +166,8 @@ function build(kit: Kit): Head {
         ray(root(646, 367, 47), 706, 390, 78, 3),
         ray(root(640, 379, 45), 675, 408, 63, 4),
       ]
-      rays.forEach((r, i) =>
+      if (web && kit.cub) frill(out, f, kit, s, rays, [6 * hk, 0, -7 * hk * s])
+      else rays.forEach((r, i) =>
         thorn(out, r, [5.8 - 0.6 * i, 3.4 - 0.35 * i, 0].map((x) => x * hk), web ? (t) => mixC(mixC(P.skin, P.warm, 0.5), P.tip, t) : silver, {
           steps: 10,
           sides: 7,
@@ -157,7 +175,7 @@ function build(kit: Kit): Head {
           anchor: r[0],
         }),
       )
-      if (web)
+      if (web && !kit.cub)
         fan(
           out,
           rays,
@@ -197,7 +215,7 @@ function build(kit: Kit): Head {
         )
       }
       // Small teeth on the crown between the horns.
-      for (let i = 0; i < 5; i++) {
+      for (let i = bald ? 5 : 0; i < 5; i++) {
         const t = i / 4
         spike(
           out,
@@ -212,7 +230,7 @@ function build(kit: Kit): Head {
       teeth(out, s, false)
     }
     // Center line of the crest.
-    for (let i = 0; i < 6; i++) {
+    for (let i = bald ? 6 : 0; i < 6; i++) {
       const t = i / 5
       spike(
         out,
@@ -277,8 +295,8 @@ function build(kit: Kit): Head {
     hinge: [640, 374],
     bite: 0.15,
     shut: 0.07,
-    cheek: [612, 383, 29, 15],
-    eye: { at: eye, r: 8.8, tilt: 0.3, open: [0.36, 0.56], glow: 1.5 },
+    cheek: [612 + 4 * lead, 383 - 9 * lead, 29, 15 - 2 * lead],
+    eye: { at: eye, r: 8.8 * (1 + 0.16 * lead), tilt: 0.3, open: [0.36, 0.56], glow: 1.5 },
     paint,
     base,
     jawCoat,
@@ -286,6 +304,7 @@ function build(kit: Kit): Head {
     jawOrnaments,
     seat: { horn: [642, 320, 28], ear: [652, 336, 40], brow: [600, 322, 0], back: [664, 314, 0], u: 1.48 },
     scimitar,
+    rooted: !!kit.plan.fins && !!kit.cub,
   }
 }
 

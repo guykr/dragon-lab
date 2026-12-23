@@ -21,9 +21,49 @@ const performs = (page, kind) =>
     kind,
     { timeout: 10000 },
   )
+// Work done in the page at one moment of a celebration that begins now. It lasts two
+// seconds, which a slow machine can spend on a single step taken from out here.
+const midway = (page, ms, act) =>
+  page.evaluate(
+    ([ms, act]) =>
+      new Promise((done) => {
+        const stage = document.querySelector('#stage')
+        let from
+        const look = () => {
+          const on = stage.dataset.gesture === 'celebrate'
+          if (on) from ??= performance.now()
+          if (from !== undefined && (!on || performance.now() - from >= ms)) {
+            const canvas = stage.querySelector('canvas')
+            const seen = on && act === 'picture' && canvas.toDataURL()
+            if (on && act === 'export') document.querySelector('#download').click()
+            // Whatever was done, the next frame still belongs to it.
+            requestAnimationFrame(() => done({ on, seen, after: stage.dataset.gesture }))
+          } else requestAnimationFrame(look)
+        }
+        document.querySelector('#save').click()
+        look()
+      }),
+    [ms, act],
+  )
 const settles = (page) => page.waitForFunction(() => !document.querySelector('#stage').dataset.gesture)
 const image = (page) => page.locator('#stage canvas').evaluate((c) => c.toDataURL())
-const glowing = (page) => page.locator('#stage canvas').evaluate((c) => c.getAnimations().length > 0)
+// Whether the picture glows after `act`. The page watches from before it, as a glow is brief.
+const glows = async (page, act) => {
+  const seen = page.evaluate(
+    () =>
+      new Promise((done) => {
+        const until = performance.now() + 10000
+        const look = () => {
+          if (document.querySelector('#stage canvas').getAnimations().length) done(true)
+          else if (performance.now() > until) done(false)
+          else requestAnimationFrame(look)
+        }
+        look()
+      }),
+  )
+  await act()
+  return seen
+}
 const body = async (page) => {
   const box = await page.locator('#stage canvas').boundingBox()
   return [box.x + box.width * 0.48, box.y + box.height * 0.6]
@@ -50,12 +90,28 @@ async function live() {
   assert.ok(['flutter', 'shake', 'wiggle'].includes(await doing(page)))
 
   // Saving celebrates at any level. Removing does not.
-  await page.click('#save')
-  await performs(page, 'celebrate')
   // The same dragon keeps celebrating while it grows.
-  await page.fill('#age', '8')
-  await page.waitForTimeout(200)
-  assert.equal(await doing(page), 'celebrate')
+  const lasted = await page.evaluate(
+    () =>
+      new Promise((done) => {
+        const age = document.querySelector('#age')
+        let from
+        const look = () => {
+          const on = document.querySelector('#stage').dataset.gesture === 'celebrate'
+          if (on && !from) {
+            from = performance.now()
+            age.value = '8'
+            age.dispatchEvent(new Event('input', { bubbles: true }))
+          }
+          if (from && !on) done(performance.now() - from)
+          else requestAnimationFrame(look)
+        }
+        document.querySelector('#save').click()
+        look()
+      }),
+  )
+  assert.equal(await page.inputValue('#age'), '8')
+  assert.ok(lasted > 1500, `growing does not cut the celebration short: ${lasted} ms`)
   await page.click('#save')
   await performs(page, 'celebrate')
   // Another dragon takes over at rest.
@@ -80,8 +136,7 @@ async function live() {
   await page.click('#silhouette')
   await settles(page)
   await page.click('#save')
-  await page.click('#save')
-  assert.ok(await glowing(page))
+  assert.ok(await glows(page, () => page.click('#save')))
   assert.equal(await doing(page), '')
   assert.deepEqual(page.errors, [])
 }
@@ -115,18 +170,22 @@ async function exporting() {
   }
   await settles(page)
   const still = await extent(page, await save())
+  const leap = await midway(page, 700, 'picture')
+  assert.ok(leap.on, 'the celebration is still going')
+  const bursting = await extent(page, leap.seen)
+  // The first save put it on the shelf, the next one takes it off again.
+  await settles(page)
   await page.click('#save')
-  await performs(page, 'celebrate')
-  await page.waitForTimeout(700)
-  const midway = await extent(page, await image(page))
-  assert.equal(await doing(page), 'celebrate')
-  const exported = await extent(page, await save())
+  await page.locator('#save:not(.active)').waitFor()
+  const [download, during] = await Promise.all([page.waitForEvent('download'), midway(page, 700, 'export')])
+  assert.ok(during.on, 'the export was made during a celebration')
+  assert.equal(during.after, 'celebrate')
+  const exported = await extent(page, 'data:image/png;base64,' + (await readFile(await download.path())).toString('base64'))
   // An export keeps the idle breathing, which moves the edges by up to 0.03. The
   // leap and its sparks would push them outward, as they do in the live view.
   const reach = (from) => Math.max(still[0] - from[0], still[1] - from[1])
-  assert.ok(reach(midway) > 0.04, `the burst reaches past the dragon: ${midway} against ${still}`)
+  assert.ok(reach(bursting) > 0.04, `the burst reaches past the dragon: ${bursting} against ${still}`)
   assert.ok(reach(exported) < 0.03, `the export holds still: ${exported} against ${still}`)
-  assert.equal(await doing(page), 'celebrate')
   assert.deepEqual(page.errors, [])
 }
 
@@ -134,8 +193,7 @@ async function fidelity() {
   const page = await open('#fidelity')
   await page.locator('#fidelity[aria-pressed=true][aria-busy=false]').waitFor({ timeout: 60000 })
   const still = await image(page)
-  await page.click('#save')
-  assert.ok(await glowing(page))
+  assert.ok(await glows(page, () => page.click('#save')))
   assert.equal(await page.locator('#fidelity').getAttribute('aria-busy'), 'false')
   assert.ok(await page.locator('#download').isEnabled())
   await page.mouse.click(...(await body(page)))
@@ -149,13 +207,12 @@ async function reduced() {
   const page = await open('#adult', { reducedMotion: 'reduce' })
   await page.waitForTimeout(600)
   const still = await image(page)
-  await page.click('#save')
-  assert.ok(await glowing(page))
+  assert.ok(await glows(page, () => page.click('#save')))
   await page.waitForTimeout(500)
   assert.equal(await image(page), still)
   await page.waitForFunction(() => !document.querySelector('#stage canvas').getAnimations().length)
-  await page.mouse.click(...(await body(page)))
-  assert.ok(await glowing(page))
+  const spot = await body(page)
+  assert.ok(await glows(page, () => page.mouse.click(...spot)))
   await page.waitForTimeout(400)
   assert.equal(await doing(page), '')
   assert.equal(await image(page), still)

@@ -1,4 +1,4 @@
-import { maturity, type DNA } from './dna.ts'
+import { maturity, weaned, type DNA } from './dna.ts'
 import { stillness, type Channel, type Motion } from './gestures.ts'
 
 const { sin, cos, PI } = Math
@@ -13,7 +13,7 @@ export const gaitOf = (d: DNA): Gait =>
   d.body === 1 || d.body === 11 ? 'two' : d.body === 7 ? 'crawl' : d.body === 2 ? 'glide' : 'four'
 
 // The grown gryphon is sculpted sitting. To walk it needs its other body, on its feet.
-export const rises = (d: DNA) => d.body === 12 && maturity(d) > 0
+export const rises = (d: DNA) => d.body === 12 && weaned(d)
 
 const heavy = [3, 8, 9]
 // Lengths are fractions of the height of the hips, times are in cycles.
