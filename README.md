@@ -86,6 +86,8 @@ npm run dev
 
 `npm test` runs all unit tests alone. Browser suites start a server of their own unless `LAB_URL` is set, and leave their output in `previews/logs/`. Open [Studio](http://127.0.0.1:5188/) on the default server or open the built `dist/index.html` directly. `npm run test:offline` rebuilds that file and runs `browse` and `card` against it, independent of any running server or `LAB_URL`.
 
+Every push to `main` builds the page and publishes it to [guykr.github.io/dragon-lab](https://guykr.github.io/dragon-lab/) through `.github/workflows/pages.yml`. That workflow checks types but runs no tests, so run them before pushing.
+
 ### Focused browser checks
 
 Run individual scripts from the project root. They default to the Vite server on port 5188. For a parallel checkout, start `npm run dev -- --port 5190` and in another terminal in that checkout run `export LAB_URL=http://127.0.0.1:5190/` before the desired commands. Use a free port and a base URL without a hash. To test one UI suite offline after building, use e.g. `LAB_URL="file://$PWD/dist/index.html" npm run capture`.
