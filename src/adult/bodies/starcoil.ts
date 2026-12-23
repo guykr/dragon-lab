@@ -1,61 +1,73 @@
 import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
 import { add, crystal, dim, mixC, ridge, step, thorn, type Hide } from '../../plating.ts'
-import { claws, forejoints, foreleg, muscle, tailMass, type Foreleg } from '../limbs.ts'
+import { claws, forejoints, foreleg, hindjoints, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
 import { mane } from '../mane.ts'
 import { PART, type Body, type Kit, type Plan } from '../types.ts'
 
-// Starcoil: a celestial river dragon, afloat in one long loop with a mane that
-// trails to its tail and small stars in orbit around it.
+// Starcoil: a celestial river dragon on four short legs. Behind the hips its body
+// climbs into one high loop that comes down on the end of the tail. A mane trails
+// all the way along it and small stars keep it company.
 type Row = [number, number, number, number]
 const front: Row[] = [
-  [606, 336, 0, 27],
-  [650, 368, 0, 29],
-  [668, 430, 0, 32],
-  [642, 500, 0, 35],
+  [606, 426, 0, 27],
+  [652, 458, 0, 29],
+  [674, 522, 0, 32],
+  [654, 588, 0, 36],
 ]
 const middle: Row[] = [
-  [642, 500, 0, 35],
-  [648, 584, 20, 36],
-  [718, 648, 48, 36],
-  [816, 650, 52, 35],
-  [896, 590, 34, 33],
-  [962, 512, 10, 31],
-  [1044, 488, 0, 28],
-  [1112, 540, 0, 25],
+  [654, 588, 0, 36],
+  [664, 646, 0, 39],
+  [732, 688, 10, 37],
+  [812, 684, 12, 36],
+  [880, 642, 0, 36],
+  [942, 568, 0, 32],
+  [1008, 530, 0, 28],
+  [1064, 564, 0, 25],
 ]
 const tail: Row[] = [
-  [1112, 540, 0, 25],
-  [1122, 626, 26, 21],
-  [1062, 700, 62, 17],
-  [972, 730, 92, 13],
-  [884, 734, 108, 9],
-  [816, 712, 110, 4],
+  [1064, 564, 0, 25],
+  [1090, 646, 12, 21],
+  [1074, 722, 44, 18],
+  [1030, 767, 88, 14.5],
+  [978, 780, 126, 10.5],
+  [934, 772, 156, 5],
 ]
-const arm = (x: number, y: number, z: number, reach: number): Foreleg => {
-  const out = (dx: number, dy: number, dz: number): V => [x + dx * reach, y + dy * reach, z + dz]
-  return {
-    blade: [x + 8, y - 24, z - 14],
-    shoulder: [x, y, z],
-    elbow: out(26, 40, 18),
-    wrist: out(-14, 74, 22),
-    ball: out(-30, 92, 22),
-    bulk: 0.6,
-    plates: 0.07,
-    paw: { size: 0.72, reach: 1.1, splay: 1.2 },
-  }
+const fore: Foreleg = {
+  blade: [668, 606, 16],
+  shoulder: [660, 650, 36],
+  elbow: [692, 700, 50],
+  wrist: [666, 752, 56],
+  ball: [646, 777, 57],
+  bulk: 0.68,
+  plates: 0.08,
+  guard: 0.07,
+  paw: { size: 0.8, reach: 1.05, splay: 1.15 },
+}
+const hind: Hindleg = {
+  hip: [884, 652, 24],
+  thigh: [868, 692, 42],
+  knee: [850, 718, 52],
+  hock: [904, 746, 56],
+  ankle: [888, 769, 58],
+  ball: [864, 778, 59],
+  bulk: 0.72,
+  plates: 0.08,
+  paw: { size: 0.76, reach: 1.05, splay: 1.1 },
 }
 
 function build(kit: Kit): Body {
-  const { at, near, j, palette: P, rng, age, preview, arms } = kit
-  const limbs = [arm(650, 528, 26, arms), arm(892, 596, 34, arms)]
+  const { at, near, j, palette: P, rng, age, preview } = kit
   const px = (rows: Row[]) => rows.map(([x, y, z]) => at(x, y, z))
   const whole = [...front, ...middle.slice(1), ...tail.slice(1)]
   function field(f: Field) {
     f.chain(front.map((p) => j(...p)), { part: PART.neck, blend: 0.12, scale: 0.075 })
     f.chain(middle.map((p) => j(...p)), { part: PART.body, blend: 0.1, scale: 0.085 })
-    tailMass(f, kit, tail, [0.085, 0.08, 0.07, 0.055, 0.05], 0.08)
-    for (const s of [1, -1]) for (const l of limbs) foreleg(f, kit, s, l)
+    tailMass(f, kit, tail, [0.085, 0.08, 0.07, 0.06, 0.05], 0.08)
+    for (const s of [1, -1]) {
+      foreleg(f, kit, s, fore)
+      hindleg(f, kit, s, hind)
+    }
   }
   const tone = muscle(kit)
   return {
@@ -78,11 +90,11 @@ function build(kit: Kit): Body {
         [-0.6, -0.8, 0],
         [-0.9, -0.4, 0],
         [-1, 0, 0],
-        [-0.95, 0.3, 0],
-        [-0.92, -0.4, 0],
-        [-0.3, -0.95, 0],
-        [0.25, -0.95, 0],
-        [0.7, -0.7, 0],
+        [-1, 0.1, 0],
+        [-0.8, -0.6, 0],
+        [-0.25, -0.97, 0],
+        [0.25, -0.97, 0],
+        [0.6, -0.8, 0],
         [0.6, -0.8, 0],
         [0, -1, 0],
       ],
@@ -92,40 +104,59 @@ function build(kit: Kit): Body {
       lift: 0.6,
     },
     tail: px(tail),
-    limbs: limbs.map((l) => ['arm', forejoints(l)]),
+    limbs: [['fore', forejoints(fore)], ['hind', hindjoints(hind)]],
     tip: 0.075,
     ornaments(out: Hide, f: Field) {
       const path = [near(0, -6), ...px(whole.slice(1))]
+      const hair = (t: number, x: number, k: number) =>
+        dim(mixC(mixC(P.skin, P.glow, 0.3), mixC(P.glow, P.tip, 0.5 + 0.5 * k), step(t, 0, 0.6)), 0.94 + 0.1 * x)
+      // The crest runs down the outside of the loop, which turns to the floor. There a
+      // second one takes over along the top of the tail.
       mane(out, f, kit, {
         path,
         kind: 'fur',
         from: 0,
-        to: 0.94,
-        count: 340,
+        to: 0.8,
+        count: 300,
         spread: 0.36,
-        length: (t) => 0.8 - 0.36 * step(t, 0.05, 0.4) - 0.1 * t,
+        length: (t) => (0.8 - 0.36 * step(t, 0.05, 0.4) - 0.1 * t) * (1 - 0.75 * step(t, 0.7, 0.8)),
         width: 0.1,
         lift: 0.85,
         curl: [0.06, -0.1, 0],
-        color: (t, x, k) => dim(mixC(mixC(P.skin, P.glow, 0.3), mixC(P.glow, P.tip, 0.5 + 0.5 * k), step(t, 0, 0.6)), 0.94 + 0.1 * x),
+        color: hair,
       })
-      for (const s of [1, -1])
-        for (const l of limbs) {
-          claws(out, kit, s, l.ball, l.paw, 1.1)
-          const [x, y, z] = l.elbow
-          mane(out, f, kit, {
-            path: [at(x, y - 16, z * s), at(x - 16, y + 14, (z + 2) * s)],
-            up: [1, 0.2, 0],
-            kind: 'fur',
-            count: 12,
-            spread: 0.6,
-            length: () => 0.36,
-            width: 0.1,
-            lift: 0.9,
-            curl: [0.2, 0.1, 0],
-            color: (t, q, k) => mixC(P.glow, P.tip, 0.3 + 0.5 * k * t),
-          })
-        }
+      mane(out, f, kit, {
+        path: px(tail.slice(1)),
+        up: [0, 1, 0],
+        kind: 'fur',
+        from: 0.12,
+        to: 0.9,
+        count: 70,
+        spread: 0.4,
+        length: (t) => 0.34 * step(t, 0.05, 0.4),
+        width: 0.1,
+        lift: 0.7,
+        color: hair,
+      })
+      const tuft = (from: V, to: V, count: number, length: number) =>
+        mane(out, f, kit, {
+          path: [at(...from), at(...to)],
+          up: [1, 0.2, 0],
+          kind: 'fur',
+          count,
+          spread: 0.6,
+          length: () => length,
+          width: 0.1,
+          lift: 0.9,
+          curl: [0.2, 0.1, 0],
+          color: (t, q, k) => mixC(P.glow, P.tip, 0.3 + 0.5 * k * t),
+        })
+      for (const s of [1, -1]) {
+        claws(out, kit, s, fore.ball, fore.paw, 1.1)
+        claws(out, kit, s, hind.ball, hind.paw, 1.1)
+        tuft([692, 688, 50 * s], [676, 736, 55 * s], 14, 0.34)
+        tuft([902, 738, 56 * s], [892, 762, 58 * s], 10, 0.28)
+      }
       // Stars ride along, each held by the stretch of body beneath it.
       const frame = ridge(path)
       const n = preview ? 9 : 18
@@ -154,14 +185,16 @@ function build(kit: Kit): Body {
 }
 export const starcoil: Plan = {
   k: 0.0104,
-  x0: 830,
+  x0: 819,
   ground: 790,
-  nape: [602, 334],
-  chest: [644, 520],
+  // Long as it is, all of it stands inside the ring of the pedestal.
+  scale: 0.84,
+  nape: [602, 424],
+  chest: [658, 626],
   girth: 0.27,
   hue: 0,
   span: 96,
   horns: 98,
-  wing: { at: [660, 470, 26], size: 0.9 },
+  wing: { at: [678, 588, 26], size: 0.9 },
   build,
 }

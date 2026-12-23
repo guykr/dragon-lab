@@ -34,7 +34,7 @@ test('at rest no leg bone moves the skin, and all weights add up', () => {
     settle(model)
     const { legs, root } = model
     for (const b of legs.bones) assert.deepEqual(b.quaternion.toArray(), [0, 0, 0, 1], name)
-    if (![2, 4].includes(d.body)) assert.ok(legs.limbs.length >= 2, name)
+    if (d.body !== 2) assert.ok(legs.limbs.length >= 2, name)
     const v = new Vector3(),
       raw = new Vector3()
     let led = 0

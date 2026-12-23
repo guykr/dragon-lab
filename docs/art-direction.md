@@ -37,7 +37,7 @@ These bodies have no reference. Each keeps one strong idea that reads in silhoue
 | Wyvern | Two legs, heavy thighs, wings carrying the front |
 | Wyrm | A raised cobra column on one resting coil |
 | Ironback | Low tortoise dome with shoulder spikes and a tail mace |
-| Starcoil | A river dragon afloat in one loop, mane to the tail, stars in orbit |
+| Starcoil | A river dragon on four short, planted legs, its back rising into one high loop that lands on the tail, mane to the tip, stars in orbit |
 | Prismantis | Mantis stance, folded striking arms, iridescent shell rings |
 | Sunmane | Lion in short fur with a mane like a corona |
 | Leviathan | Long-necked swimmer on four flippers, tall sail, rows of lights |

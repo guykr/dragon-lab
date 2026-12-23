@@ -7,10 +7,10 @@ const smooth = (x: number, a: number, b: number) => {
   return t * t * (3 - 2 * t)
 }
 
-// How a body gets around. Serpents have no legs to walk on, so they glide.
+// How a body gets around. A serpent has no legs to walk on, so it glides.
 export type Gait = 'four' | 'two' | 'crawl' | 'glide'
 export const gaitOf = (d: DNA): Gait =>
-  d.body === 1 || d.body === 11 ? 'two' : d.body === 7 ? 'crawl' : d.body === 2 || d.body === 4 ? 'glide' : 'four'
+  d.body === 1 || d.body === 11 ? 'two' : d.body === 7 ? 'crawl' : d.body === 2 ? 'glide' : 'four'
 
 // The grown gryphon is sculpted sitting. To walk it needs its other body, on its feet.
 export const rises = (d: DNA) => d.body === 12 && weaned(d)
