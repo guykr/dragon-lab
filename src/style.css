@@ -2953,8 +2953,13 @@ dialog.carding {
 #card-video {
   object-fit: cover;
 }
+/* Shows the middle of the picture larger, see `watch`. */
+.lens {
+  --closer: 1;
+  transform: scale(var(--closer));
+}
 .lens.mirror {
-  transform: scaleX(-1);
+  transform: scale(calc(-1 * var(--closer)), var(--closer));
 }
 #card-trace {
   fill: none;
@@ -2966,10 +2971,10 @@ dialog.carding {
   vector-effect: non-scaling-stroke;
 }
 #card-trace polygon {
-  stroke-width: 4px;
+  stroke-width: calc(4px / var(--closer));
 }
 #card-trace path {
-  stroke-width: 26px;
+  stroke-width: calc(26px / var(--closer));
 }
 .found #card-trace polygon {
   fill: #9df0b833;

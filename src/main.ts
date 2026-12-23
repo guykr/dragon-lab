@@ -1552,7 +1552,7 @@ el('card-camera').onclick = async () => {
         freed = window.setTimeout(() => {
           closeCamera()
           admit(glimpse)
-        }, 900)
+        }, 600)
         return true
       }
       guideBy(advise({ ...sight, trouble: glimpse && troubles[glimpse] }, now))
