@@ -2842,6 +2842,9 @@ dialog.carding {
 #card-face {
   --tall: min(72svh, 640px);
   position: relative;
+  perspective: 2200px;
+  /* Seen from below its middle, the near edge grows up and not into a scrollbar. */
+  perspective-origin: 50% 78%;
   height: var(--tall);
   display: grid;
   place-items: center;
@@ -2849,11 +2852,37 @@ dialog.carding {
 #card-face > * {
   grid-area: 1 / 1;
 }
-#card-face canvas {
-  height: var(--tall);
-  max-width: 100%;
-  object-fit: contain;
-  filter: drop-shadow(0 14px 30px #0009);
+#card-leaf {
+  position: relative;
+  width: min(100%, var(--tall) * 5 / 7);
+  aspect-ratio: 5 / 7;
+  transform-style: preserve-3d;
+  transform: rotateY(-180deg);
+  /* Swings a little too far and settles. */
+  transition:
+    transform 0.95s cubic-bezier(0.35, 1.25, 0.45, 1),
+    rotate 0.95s ease-out,
+    translate 0.95s ease-out;
+}
+#card-leaf.up {
+  transform: none;
+}
+#card-leaf canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: 5% / 3.6%;
+  box-shadow: 0 14px 40px #0009;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+#card-back {
+  transform: rotateY(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  #card-leaf {
+    transition: none;
+  }
 }
 #card-face video {
   z-index: 1;

@@ -86,11 +86,11 @@ import {
 } from './ledger.ts'
 import { earns, keep, lucky, recall } from './line.ts'
 import { link, linked, open, pack, unpack } from './share.ts'
-import { cardFile, cardPose, paintCard, portraitSize } from './card.ts'
+import { cardFile, cardPose, paintBack, paintCard, portraitSize } from './card.ts'
 import type { Card } from './cardcode.ts'
 import { readPicture, watch, type Glimpse } from './reader.ts'
 import { chime, knock, sound, sounding } from './sound.ts'
-import { closeExposures, exposures, studio, type Detail, type Focus, type Shot, type Sitting } from './stage.ts'
+import { closeExposures, exposures, studio, type Detail, type Focus, type Shot } from './stage.ts'
 import { scenes, shapes, type Scene, type Shape } from './backdrop.ts'
 import { closeOf, poses, posesOf, type PoseName } from './poses.ts'
 
@@ -1327,6 +1327,28 @@ let deal = 0,
   dealt: { face: HTMLCanvasElement; name: string } | undefined,
   stopCamera: (() => void) | undefined
 const cardHint = 'The teeth around the card hold the whole dragon. Load the picture, or a sharp photo of a printed card, and it comes back to life.'
+// The card lies face down while it is painted, swaying a little, and turns over
+// when it is done.
+const leaf = el('card-leaf')
+let sway: Animation | undefined, backed: Promise<void> | undefined
+function turn(up: boolean, label = 'A card, face down') {
+  if (sway) {
+    // Carry on from wherever the sway has got to.
+    if (dialog.open) sway.commitStyles()
+    sway.cancel()
+    sway = undefined
+    void leaf.offsetWidth
+    leaf.style.rotate = leaf.style.translate = ''
+  }
+  leaf.classList.toggle('up', up)
+  leaf.setAttribute('aria-label', label)
+}
+const turned = () => Promise.all(leaf.getAnimations().map((a) => a !== sway && a.finished.catch(() => {})))
+function idle() {
+  if (still.matches || sway) return
+  const at = (y: number, lift: number) => ({ rotate: `y ${y}deg`, translate: `0 ${lift}px` })
+  sway = leaf.animate([at(0, 0), at(9, -4), at(0, 0), at(-9, -4), at(0, 0)], { duration: 5200, iterations: Infinity, easing: 'ease-in-out' })
+}
 function openCard() {
   if (document.body.classList.contains('hatching')) return
   if (posing) endPhoto()
@@ -1341,6 +1363,7 @@ function openCard() {
   dialog.classList.add('carding')
   tell(cardHint)
   dialog.showModal()
+  backed ??= paintBack(el('card-back') as HTMLCanvasElement)
   const drawn = poseTiles('card-poses', v, names, (pose) => void show(pose))
   const show = async (pose: PoseName) => {
     const id = ++deal,
@@ -1350,28 +1373,27 @@ function openCard() {
     for (const b of el('card-poses').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.value === pose))
     save.setAttribute('aria-disabled', 'true')
     text.textContent = 'Painting…'
-    const place = async (sitting?: Sitting) => {
-      const face = document.createElement('canvas')
-      await paintCard(face, card, sitting)
-      if (id !== deal) return
-      face.setAttribute('role', 'img')
-      face.setAttribute('aria-label', 'Card of ' + name)
-      face.classList.toggle('draft', !sitting)
-      el('card-face').querySelector('canvas')?.remove()
-      el('card-face').prepend(face)
-      return face
-    }
-    // The frame and stats come at once. The dragon joins them when it is ready.
-    if (!dealt) await place()
+    turn(false)
+    const down = turned().then(() => id === deal && idle())
     const sitting = await view.sitting(v, pose, portraitSize, (n) => {
       if (id === deal && n) text.textContent = 'Painting ' + Math.round((100 * n) / (closeOf(pose) ? closeExposures : exposures)) + '%'
       return id === deal
     })
-    const face = sitting && (await place(sitting))
-    if (!face) return
+    if (!sitting) return
+    const face = document.createElement('canvas')
+    await Promise.all([paintCard(face, card, sitting), backed, down])
+    if (id !== deal) return
+    leaf.querySelector('.front')?.remove()
+    face.className = 'front'
+    leaf.append(face)
     dealt = { face, name: plainName(name) + '-card' }
     save.removeAttribute('aria-disabled')
     text.textContent = 'Download card'
+    // The large picture has to reach the screen before it can turn smoothly.
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+    if (id !== deal) return
+    turn(true, 'Card of ' + name)
+    await turned()
   }
   const mine = show(cardPose(v))
   el('card-poses').scrollLeft = el('card-poses').scrollTop = 0
@@ -1407,7 +1429,8 @@ function leaveCard() {
   closeCamera()
   el('card-room').hidden = true
   dialog.classList.remove('carding')
-  el('card-face').querySelector('canvas')?.remove()
+  turn(false)
+  leaf.querySelector('.front')?.remove()
   el('card-poses').replaceChildren()
   if (location.hash === '#card') location.hash = ''
 }
