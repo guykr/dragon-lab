@@ -90,7 +90,7 @@ import { cardFile, cardPose, paintCard, portraitSize } from './card.ts'
 import type { Card } from './cardcode.ts'
 import { readPicture, watch, type Glimpse } from './reader.ts'
 import { chime, knock, sound, sounding } from './sound.ts'
-import { studio, type Detail, type Focus, type Shot, type Sitting } from './stage.ts'
+import { closeExposures, exposures, studio, type Detail, type Focus, type Shot, type Sitting } from './stage.ts'
 import { scenes, shapes, type Scene, type Shape } from './backdrop.ts'
 import { closeOf, poses, posesOf, type PoseName } from './poses.ts'
 
@@ -1326,7 +1326,7 @@ const plainName = (name: string) => name.replace(/[^\p{L}\p{N} _-]/gu, '')
 let deal = 0,
   dealt: { face: HTMLCanvasElement; name: string } | undefined,
   stopCamera: (() => void) | undefined
-const cardHint = 'The code on the card holds the whole dragon. Load the picture, or a sharp photo of a printed card, and it comes back to life.'
+const cardHint = 'The teeth around the card hold the whole dragon. Load the picture, or a sharp photo of a printed card, and it comes back to life.'
 function openCard() {
   if (document.body.classList.contains('hatching')) return
   if (posing) endPhoto()
@@ -1364,7 +1364,7 @@ function openCard() {
     // The frame and stats come at once. The dragon joins them when it is ready.
     if (!dealt) await place()
     const sitting = await view.sitting(v, pose, portraitSize, (n) => {
-      if (id === deal && n) text.textContent = 'Painting ' + n + '/16'
+      if (id === deal && n) text.textContent = 'Painting ' + Math.round((100 * n) / (closeOf(pose) ? closeExposures : exposures)) + '%'
       return id === deal
     })
     const face = sitting && (await place(sitting))
@@ -1390,6 +1390,8 @@ let opened = 0
 function tell(text: string, trouble = false) {
   el('card-note').textContent = text
   el('card-note').classList.toggle('trouble', trouble)
+  // On a small phone the note may lie below the edge of the window.
+  if (trouble) el('card-note').scrollIntoView({ block: 'nearest' })
 }
 function closeCamera() {
   stopCamera?.()
@@ -1425,11 +1427,10 @@ el('card-save').onclick = async () => {
 }
 const troubles: Record<Extract<Glimpse, string>, string> = {
   'no picture': 'This file is not a picture I can open. Try a PNG or JPEG.',
-  'no code': 'I can’t find a dragon code in this picture. The whole code has to be in it.',
-  blurry: 'I can see a code but can’t read it. Try a sharper picture, closer and in good light.',
-  stranger: 'This code does not belong to a dragon card.',
+  'no code': 'I can’t find a dragon card in this picture. All four corners have to be in it.',
+  blurry: 'I can see a card but can’t read its teeth. Try a sharper picture, closer and in good light.',
   newer: 'This card comes from a newer Dragon Lab.',
-  damaged: 'The code on this card is damaged, so its dragon can’t be loaded.',
+  damaged: 'The teeth on this card are damaged, so its dragon can’t be loaded.',
 }
 // Bring in the dragon from a card, as a link does: on show, but not saved.
 function admit({ dragon, name }: Card) {
@@ -1469,7 +1470,7 @@ el('card-camera').onclick = async () => {
     video = el('card-video') as HTMLVideoElement
   el('card-camera').setAttribute('aria-pressed', 'true')
   el('card-camera').querySelector('span')!.textContent = 'Stop'
-  tell('Hold the code close to the camera until it is sharp.')
+  tell('Hold up the whole card, so that all four corner eyes are in view.')
   video.hidden = false
   try {
     const stop = await watch(video, (glimpse) => {

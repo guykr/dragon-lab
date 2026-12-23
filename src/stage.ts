@@ -10,6 +10,7 @@ import { auras, bursts } from './sparks.ts'
 import { random, maturity, type DNA } from './dna.ts'
 import { Part, dispose, finishes, type V } from './mesh.ts'
 import { builder } from './builder.ts'
+import { diorama } from './diorama.ts'
 import { egg } from './egg.ts'
 import { replay } from './tape.ts'
 import { trail } from './trail.ts'
@@ -239,15 +240,13 @@ export function contactShadow() {
   }
   return { mesh, update }
 }
-// Expose one posed dragon away from the viewer, for its card. It comes back as
-// two transparent pictures, so a card can let the dragon step out of the art
-// while its shadow stays inside.
-export type Sitting = {
-  figure: HTMLCanvasElement
-  shadow: HTMLCanvasElement
-  // Where it stands, from the top, as a share of the height. None in a close-up.
-  floor?: number
-}
+// Expose one posed dragon away from the viewer, for its card: once standing in
+// the world of its element, and once alone, so that a card can let a wing or a
+// horn reach over the edge of the art.
+// A close-up is cut off by the window, so nothing of it reaches out.
+export type Sitting = { place: HTMLCanvasElement; figure?: HTMLCanvasElement }
+export const exposures = 2 * samples + 1,
+  closeExposures = samples
 // The empty share of a picture under its subject.
 function below(picture: HTMLCanvasElement) {
   const [w, h] = [72, 96],
@@ -262,15 +261,10 @@ export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes
   const scene = new T.Scene(),
     lens = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 60),
     key = lighting(scene),
-    contact = contactShadow(),
-    ground = new T.Mesh(
-      new T.PlaneGeometry(50, 50),
-      new T.ShadowMaterial({ opacity: 0.3, color: 0x1a1024, depthWrite: false }),
-    )
-  ground.rotation.x = -Math.PI / 2
-  ground.position.y = -0.022
-  ground.receiveShadow = true
-  scene.add(ground, contact.mesh)
+    [sky, , , rim] = scene.children as [T.HemisphereLight, ...T.DirectionalLight[]],
+    lamps = [sky.color, sky.groundColor, rim.color].map((c) => [c, c.clone()] as const),
+    lampAt = key.position.clone(),
+    contact = contactShadow()
   let refiner: ReturnType<typeof createRefiner> | undefined
   return async function sit(
     model: ReturnType<typeof dragon>,
@@ -286,56 +280,79 @@ export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes
     contact.update(model.root)
     contact.mesh.material.opacity = 1 - Math.min(0.55, 2.6 * Math.max(0, motion.lift))
     model.pose(0, undefined, motion)
-    let floor: number | undefined
     if (close) closeup(lens, model, w / h, close)
-    else {
-      frame(lens, model.root, w / h, false, {})
-      // The card has a margin of its own.
-      lens.zoom = 1.17
-      lens.updateProjectionMatrix()
-      floor = 0.5 - new T.Vector3().project(lens).y / 2
-    }
+    else frame(lens, model.root, w / h, false, {})
+    // The card has a margin of its own.
+    lens.zoom = close ? 1 : 1.05
+    lens.updateProjectionMatrix()
     refiner ??= createRefiner(renderer, mat)
+    const tall = (lens.top - lens.bottom) / lens.zoom,
+      unit = tall / 7,
+      reach = Math.max(1, unit)
+    const world = diorama(d.element, d.seed, 1 - maturity(d))
     const film = () => Object.assign(document.createElement('canvas'), { width: w, height: h })
     const figure = film(),
-      shadow = film()
-    let drop = 0
-    try {
-      // The thumbnails share this renderer, so hand it back after every sample.
-      for (let i = 0; i < samples; i++) {
+      place = film()
+    let done = 0
+    // The thumbnails share this renderer, so hand it back after every sample.
+    const expose = async (count: number, into: HTMLCanvasElement) => {
+      for (let i = 0; i < count; i++) {
         renderer.setSize(w, h)
         renderer.shadowMap.enabled = true
         scene.add(model.root)
-        ground.visible = contact.mesh.visible = false
-        refiner.sample(scene, lens, model.root, key, i)
-        if (i + 1 === samples) {
-          figure.getContext('2d')!.drawImage(renderer.domElement, 0, 0)
-          // A long, low dragon leaves room above and below. Settle it down.
-          if (floor !== undefined) {
-            drop = Math.round(0.72 * h * below(figure))
-            floor += drop / h
-            const pen = figure.getContext('2d')!
-            pen.clearRect(0, 0, w, h)
-            pen.drawImage(renderer.domElement, 0, drop)
-          }
-          if (!close) {
-            ground.visible = contact.mesh.visible = true
-            for (let j = 0; j < samples / 2; j++) refiner.sample(scene, lens, model.root, key, j)
-            shadow.getContext('2d')!.drawImage(renderer.domElement, 0, drop)
-          }
-        }
+        refiner!.sample(scene, lens, model.root, key, i)
+        if (i + 1 === count) into.getContext('2d')!.drawImage(renderer.domElement, 0, 0)
         scene.remove(model.root)
         renderer.shadowMap.enabled = false
         renderer.setSize(home.x, home.y)
-        if (!step(i + 1)) return
-        await new Promise((done) => setTimeout(done))
+        if (!step(++done)) return false
+        await new Promise((next) => setTimeout(next))
       }
+      return true
+    }
+    try {
+      // The place throws its own light back on the dragon.
+      for (const [i, [c, plain]] of lamps.entries()) c.copy(plain).lerp(new T.Color([world.above, world.under, world.rim][i]), [0.4, 0.6, 0.6][i])
+      key.position.copy(lampAt).multiplyScalar(reach)
+      Object.assign(key.shadow.camera, { left: -8 * reach, right: 8 * reach, top: 8 * reach, bottom: -8 * reach, far: 20 * reach })
+      key.shadow.camera.updateProjectionMatrix()
+      if (!close) {
+        // Every dragon stands at one height, also a long and low one.
+        if (!(await expose(1, figure))) return
+        const up = (below(figure) - 0.105) * tall
+        lens.top += up
+        lens.bottom += up
+        figure.getContext('2d')!.clearRect(0, 0, w, h)
+      }
+      const away = 30 * unit
+      lens.position.addScaledVector(direction, away)
+      lens.far = 18 + away + 40 * unit
+      lens.updateProjectionMatrix()
+      if (!close && !(await expose(samples, figure))) return
+
+      const right = new T.Vector3(1, 0, 0).applyQuaternion(lens.quaternion)
+      world.root.rotation.y = Math.atan2(direction.x, direction.z)
+      world.root.scale.setScalar(unit)
+      if (close) {
+        // A head shows no ground, so the world waits behind it.
+        world.root.position
+          .copy(lens.position)
+          .addScaledVector(direction, -18 - away - 9 * unit)
+          .addScaledVector(new T.Vector3(0, 1, 0).applyQuaternion(lens.quaternion), -3.5 * unit)
+      } else {
+        world.root.position.copy(right).multiplyScalar(lens.position.dot(right))
+        scene.add(contact.mesh)
+      }
+      scene.add(world.root)
+      scene.fog = new T.Fog(world.haze, 18 + away + (close ? 11 : 3) * unit, 18 + away + (close ? 31 : 23) * unit)
+      if (!(await expose(samples, place))) return
     } finally {
-      renderer.shadowMap.enabled = false
-      renderer.setSize(home.x, home.y)
+      scene.fog = null
+      scene.remove(contact.mesh)
+      dispose(world.root)
       refiner.release()
     }
-    return { figure, shadow, floor }
+    return close ? { place } : { place, figure }
   }
 }
 export type Focus = 'body' | 'face'

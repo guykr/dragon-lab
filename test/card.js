@@ -130,8 +130,8 @@ async function refusals() {
   await feed(guest, Buffer.from('not a picture'), 'cat.png', 'image/png')
   await note(guest, 'not a picture')
   await feed(guest, await guest.screenshot({ clip: { x: 0, y: 0, width: 600, height: 300 } }), 'page.png', 'image/png')
-  await note(guest, 'can’t find a dragon code')
-  // Scratch out so much of the code that it cannot be mended.
+  await note(guest, 'can’t find a dragon card')
+  // Scratch out so many teeth that it cannot be mended.
   const scratched = await guest.evaluate(async (data) => {
     const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + data)).blob())
     const canvas = document.createElement('canvas'),
@@ -140,7 +140,8 @@ async function refusals() {
     canvas.height = 2100
     ctx.drawImage(image, 0, 0)
     ctx.fillStyle = '#fff'
-    ctx.fillRect(1100, 1700, 320, 200)
+    ctx.fillRect(1380, 200, 120, 1700)
+    ctx.fillRect(300, 1980, 1000, 120)
     return canvas.toDataURL('image/png').split(',')[1]
   }, card.bytes.toString('base64'))
   await feed(guest, Buffer.from(scratched, 'base64'))
@@ -207,16 +208,16 @@ async function camera() {
     const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + data)).blob())
     const canvas = document.createElement('canvas'),
       ctx = canvas.getContext('2d')
-    canvas.width = 1280
-    canvas.height = 720
+    canvas.width = 720
+    canvas.height = 1280
     ctx.fillStyle = '#8a8078'
-    ctx.fillRect(0, 0, 1280, 720)
-    ctx.translate(640, 200)
-    ctx.rotate(-0.12)
-    ctx.drawImage(image, -420, -560, 840, 1176)
+    ctx.fillRect(0, 0, 720, 1280)
+    ctx.translate(360, 640)
+    ctx.rotate(-0.06)
+    ctx.drawImage(image, -310, -434, 620, 868)
     return canvas.toDataURL('image/jpeg', 0.8).split(',')[1]
   }, card.bytes.toString('base64'))
-  await writeFile(film, Buffer.from(frame, 'base64'))
+  await writeFile(film, Buffer.concat(Array(12).fill(Buffer.from(frame, 'base64'))))
   const eye = await chromium.launch({
     channel: 'chrome',
     args: [...flags, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + film],

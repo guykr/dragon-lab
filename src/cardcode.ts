@@ -1,14 +1,15 @@
 import { knobs, mutations, name as born, traits, type DNA, type Knob } from './dna.ts'
 import { tidy } from './ledger.ts'
-import { alphabet } from './qr.ts'
 import { read } from './share.ts'
+import { longest } from './teeth.ts'
 
-// The text inside the code on a dragon card. It packs the full DNA into about
+// The message in the teeth of a dragon card. It packs the full DNA into about
 // twenty bytes. A name someone gave the dragon travels beside the DNA, never in
 // it. Changing the order or a width here would orphan every printed card, so a
 // new layout needs a new `edition` that leaves this one readable.
 const edition = 1
-const prefix = 'DRAGONLAB:'
+// Names in plain letters take six bits each. Any other script takes sixteen.
+const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -'
 // Room for more options than exist today.
 const widths = { build: 3, body: 6, element: 4, face: 4, crown: 5, wings: 5, tail: 5, pattern: 6 } as const
 const scales = ['span', 'horns', 'size'] as const
@@ -33,7 +34,7 @@ const given = (d: DNA, name?: string) => {
   return wish && wish !== born(d) ? wish : ''
 }
 
-export function inscribe({ dragon, name }: Card): string {
+export function inscribe({ dragon, name }: Card): number[] {
   const d = read(dragon)
   if (!d) throw new Error('Not a dragon')
   const bits: number[] = []
@@ -61,39 +62,35 @@ export function inscribe({ dragon, name }: Card): string {
   })
   maybe(d.echo, (n) => put(n, 4))
   for (const k of dials) maybe(d[k], (n) => put(n - knobs[k].min, reach[k]))
-  const letters = new TextEncoder().encode(given(d, name))
-  put(letters.length, 7)
-  for (const c of letters) put(c, 8)
+  const called = given(d, name),
+    plain = [...called].every((c) => letters.includes(c))
+  put(called.length, 5)
+  if (called) put(+plain, 1)
+  for (let i = 0; i < called.length; i++) plain ? put(letters.indexOf(called[i]), 6) : put(called.charCodeAt(i), 16)
   while (bits.length % 8) bits.push(0)
   const bytes = Array.from({ length: bits.length / 8 }, (_, i) => bits.slice(8 * i, 8 * i + 8).reduce((n, b) => 2 * n + b, 0))
+  // An endless bloodline with a long foreign name is the one thing that may not
+  // fit. The dragon matters more than the name.
+  if (bytes.length + 3 > longest) return inscribe({ dragon })
   const seal = checksum(bytes)
-  bytes.push((seal >>> 16) & 255, (seal >>> 8) & 255, seal & 255)
-  let text = prefix
-  for (let i = 0; i < bytes.length; i += 2) {
-    let n = i + 1 < bytes.length ? bytes[i] * 256 + bytes[i + 1] : bytes[i]
-    for (let j = i + 1 < bytes.length ? 3 : 2; j--; n = Math.floor(n / 45)) text += alphabet[n % 45]
-  }
-  return text
+  return [(seal >>> 16) & 255, (seal >>> 8) & 255, seal & 255, ...bytes]
 }
 
-export type Trouble = 'stranger' | 'newer' | 'damaged'
+export type Trouble = 'newer' | 'damaged'
 // A card comes from anywhere, so nothing in it is trusted: it needs a matching
-// seal, DNA that passes the same check as a share link, and exactly the text
-// this lab would have written for that dragon.
-export function decipher(text: string): Card | Trouble {
-  if (!text.startsWith(prefix)) return 'stranger'
-  const digits = [...text.slice(prefix.length)].map((c) => alphabet.indexOf(c))
-  if (digits.includes(-1) || digits.length % 3 === 1 || digits.length > 200) return 'damaged'
-  const bytes: number[] = []
-  for (let i = 0; i < digits.length; i += 3) {
-    const [a, b, c] = digits.slice(i, i + 3)
-    const n = a + 45 * b + 2025 * (c ?? 0)
-    if (n > (c === undefined ? 255 : 65535)) return 'damaged'
-    if (c !== undefined) bytes.push(n >> 8)
-    bytes.push(n & 255)
+// seal, DNA that passes the same check as a share link, and exactly the bytes
+// this lab would have written for that dragon. Zeros may follow. Without the
+// seal there is no message at all.
+export function decipher(message: number[]): Card | Trouble | undefined {
+  const [a, b, c, ...bytes] = message,
+    seal = a * 65536 + b * 256 + c
+  while (bytes.length && !bytes.at(-1)) bytes.pop()
+  // The message itself may end in a zero or two.
+  for (let i = 0; ; i++) {
+    if (bytes.length && seal === (checksum(bytes) & 0xffffff)) break
+    if (i === 3 || bytes.length + 3 >= message.length) return
+    bytes.push(0)
   }
-  const seal = bytes.splice(-3).reduce((n, b) => 256 * n + b, 0)
-  if (!bytes.length || seal !== (checksum(bytes) & 0xffffff)) return 'damaged'
   if (bytes[0] >> 4 !== edition) return 'newer'
   let at = 0
   const take = (n: number) => {
@@ -120,8 +117,12 @@ export function decipher(text: string): Card | Trouble {
   for (const k of dials) if (take(1)) raw[k] = take(reach[k]) + knobs[k].min
   const dragon = read(raw)
   if (!dragon) return 'damaged'
-  const letters = Uint8Array.from({ length: take(7) }, () => take(8))
-  const card: Card = { dragon }
-  if (letters.length) card.name = new TextDecoder().decode(letters)
-  return inscribe(card) === text ? card : 'damaged'
+  const card: Card = { dragon },
+    length = take(5)
+  if (length) {
+    const plain = take(1)
+    card.name = Array.from({ length }, () => (plain ? letters[take(6)] : String.fromCharCode(take(16)))).join('')
+  }
+  const again = inscribe(card).slice(3)
+  return again.length === bytes.length && again.every((v, i) => v === bytes[i]) ? card : 'damaged'
 }

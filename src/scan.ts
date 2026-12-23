@@ -1,10 +1,10 @@
-import { decode, sizes, type Matrix } from './qr.ts'
+import { bites, eye, eyes, jaw, slots } from './teeth.ts'
 
-// Find the code of a dragon card in a picture: a downloaded card, a small
-// recompressed copy, or a photo taken at an angle in uneven light.
+// Find a dragon card in a picture and read its teeth: from a downloaded card, a
+// small recompressed copy, or a photo taken at an angle in uneven light.
 export type Gray = { data: Uint8Array | Uint8ClampedArray; width: number; height: number }
 type Point = { x: number; y: number }
-type Finder = Point & { unit: number; hits: number }
+type Eye = Point & { unit: number; hits: number }
 type Bits = { dark: Uint8Array; width: number; height: number }
 
 // Dark means darker than its surroundings, so shade across a photo cancels out.
@@ -30,9 +30,9 @@ function ink({ data, width, height }: Gray, reach: number, bias: number): Bits {
   return { dark, width, height }
 }
 
-// A line through the middle of a finder crosses dark, light, dark, light and
+// A line through the middle of an eye crosses dark, light, dark, light and
 // dark in the proportions 1 1 3 1 1.
-function finderLike(runs: number[], slack = 0.62) {
+function eyeLike(runs: number[], slack = 0.62) {
   const unit = (runs[0] + runs[1] + runs[2] + runs[3] + runs[4]) / 7
   if (unit < 0.9 || runs.some((n) => !n)) return 0
   const off = slack * unit + 0.4
@@ -52,12 +52,12 @@ function cross({ dark, width, height }: Bits, x: number, y: number, dx: number, 
   walk(-1)
   const before = runs[2]
   walk(1)
-  const unit = finderLike(runs)
+  const unit = eyeLike(runs)
   return unit ? { unit, shift: runs[2] / 2 - before + 0.5 } : undefined
 }
-function finders(bits: Bits): Finder[] {
+function eyesIn(bits: Bits): Eye[] {
   const { dark, width, height } = bits,
-    found: Finder[] = []
+    found: Eye[] = []
   for (let y = 0; y < height; y++) {
     const runs = [0, 0, 0, 0, 0]
     let now = 0
@@ -68,7 +68,7 @@ function finders(bits: Bits): Finder[] {
         continue
       }
       // A dark run just ended.
-      if (now && finderLike(runs)) {
+      if (now && eyeLike(runs)) {
         const cx = Math.round(x - runs[4] - runs[3] - runs[2] / 2 - 0.5)
         const down = cross(bits, cx, y, 0, 1)
         if (down) {
@@ -89,44 +89,63 @@ function finders(bits: Bits): Finder[] {
       now = c
     }
   }
-  return found.sort((a, b) => b.hits / b.unit - a.hits / a.unit).slice(0, 14)
+  return found.sort((a, b) => b.hits / b.unit - a.hits / a.unit).slice(0, 16)
 }
 
-// Three finders on the corners of a square, seen from any side. The first is
-// the corner, and the other two follow clockwise.
-function corners(list: Finder[]) {
-  const sets: { at: [Finder, Finder, Finder]; doubt: number }[] = []
+// Four eyes on the corners of a card, seen from any side, likeliest first. They
+// come in order around the card. The first two are the ends of a short edge.
+const [wide, tall] = [eyes[1].x - eyes[0].x, eyes[2].y - eyes[1].y]
+function corners(list: Eye[]) {
+  const sets: { at: Point[]; doubt: number }[] = []
+  const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+  const consider = (four: Point[], unit: number, doubt: number) => {
+    const mid = { x: four.reduce((n, p) => n + p.x, 0) / 4, y: four.reduce((n, p) => n + p.y, 0) / 4 }
+    const ring = [...four].sort((p, q) => Math.atan2(p.y - mid.y, p.x - mid.x) - Math.atan2(q.y - mid.y, q.x - mid.x))
+    const sides = ring.map((p, i) => far(p, ring[(i + 1) % 4]))
+    for (let i = 0; i < 4; i++) {
+      const [p, q, r] = [ring[i], ring[(i + 1) % 4], ring[(i + 2) % 4]]
+      const bend = (q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x)
+      // Corners turn one way, and none is close to flat.
+      if (bend < 0.45 * sides[i] * sides[(i + 1) % 4]) return
+    }
+    const uneven = (a: number, b: number) => Math.max(a, b) / Math.min(a, b)
+    const skew = Math.max(uneven(sides[0], sides[2]), uneven(sides[1], sides[3]))
+    if (skew > 1.7) return
+    for (const turn of [0, 1]) {
+      const short = (sides[turn] + sides[turn + 2]) / 2,
+        long = (sides[turn + 1] + sides[(turn + 3) % 4]) / 2
+      const shape = uneven(short / long, wide / tall),
+        size = uneven(short / unit, wide / eye.unit)
+      if (shape > 1.6 || size > 1.7) continue
+      const at = [...ring.slice(turn), ...ring.slice(0, turn)]
+      sets.push({ at, doubt: doubt + (skew - 1) + 2 * (shape - 1) + (size - 1) })
+    }
+  }
   for (let i = 0; i < list.length; i++)
     for (let j = i + 1; j < list.length; j++)
       for (let k = j + 1; k < list.length; k++) {
         const three = [list[i], list[j], list[k]],
-          units = three.map((f) => f.unit)
-        const spread = Math.max(...units) / Math.min(...units)
-        if (spread > 1.9) continue
+          units = three.map((f) => f.unit),
+          spread = Math.max(...units) / Math.min(...units)
+        if (spread > 2) continue
+        const unit = (units[0] + units[1] + units[2]) / 3
+        for (let l = k + 1; l < list.length; l++) {
+          const other = list[l].unit / unit
+          if (other < 2 && other > 0.5) consider([...three, list[l]], unit, spread - 1)
+        }
+        // A thumb may cover one eye. The other three still show where it is.
         for (let c = 0; c < 3; c++) {
-          const [a, b, o] = [three[(c + 1) % 3], three[(c + 2) % 3], three[c]]
-          const ax = a.x - o.x,
-            ay = a.y - o.y,
-            bx = b.x - o.x,
-            by = b.y - o.y
-          const la = Math.hypot(ax, ay),
-            lb = Math.hypot(bx, by),
-            skew = Math.abs(ax * bx + ay * by) / (la * lb),
-            legs = Math.max(la, lb) / Math.min(la, lb),
-            span = (la + lb) / 2 / ((units[0] + units[1] + units[2]) / 3)
-          if (skew > 0.5 || legs > 1.8 || span < 18 || span > 52) continue
-          sets.push({
-            at: ax * by - ay * bx > 0 ? [o, a, b] : [o, b, a],
-            doubt: skew + (legs - 1) + (spread - 1) + Math.abs(span - 32) / 40,
-          })
+          const [a, o, b] = [three[c], three[(c + 1) % 3], three[(c + 2) % 3]]
+          consider([a, o, b, { x: a.x + b.x - o.x, y: a.y + b.y - o.y }], unit, spread + 1)
         }
       }
-  return sets.sort((a, b) => a.doubt - b.doubt).slice(0, 12)
+  return sets.sort((a, b) => a.doubt - b.doubt).slice(0, 10)
 }
 
-// The plane through four points: solves for the map from cells to pixels.
-function plane(cells: Point[], pixels: Point[]) {
-  const rows = cells.flatMap(({ x, y }, i) => {
+// The plane through four points: solves for the map from card to picture.
+type Map = (x: number, y: number) => Point
+function plane(card: readonly Point[], pixels: Point[]): Map | undefined {
+  const rows = card.flatMap(({ x, y }, i) => {
     const p = pixels[i]
     return [
       [x, y, 1, 0, 0, 0, -x * p.x, -y * p.x, p.x],
@@ -151,59 +170,72 @@ function plane(cells: Point[], pixels: Point[]) {
   }
 }
 
-// The alignment mark near the fourth corner shows how the card tilts.
-function anchors(bits: Bits, [o, a, b]: Point[], size: number): Point[] {
-  const { dark, width, height } = bits,
-    n = size - 7
-  const ux = (a.x - o.x) / n,
-    uy = (a.y - o.y) / n,
-    vx = (b.x - o.x) / n,
-    vy = (b.y - o.y) / n
-  const place = (u: number, v: number) => ({ x: o.x + u * ux + v * vx, y: o.y + u * uy + v * vy })
-  const list: (Point & { score: number })[] = []
-  const home = n - 3
-  for (let du = -7; du <= 7; du += 0.25)
-    for (let dv = -7; dv <= 7; dv += 0.25) {
-      let score = 0
-      for (let j = -2; j <= 2; j++)
-        for (let i = -2; i <= 2; i++) {
-          const p = place(home + du + i, home + dv + j),
-            x = Math.floor(p.x),
-            y = Math.floor(p.y)
-          if (x < 0 || y < 0 || x >= width || y >= height) continue
-          score += +(dark[y * width + x] === +(Math.max(Math.abs(i), Math.abs(j)) !== 1))
-        }
-      if (score > 19) list.push({ ...place(home + du, home + dv), score: score - 0.12 * Math.hypot(du, dv) })
-    }
-  list.sort((p, q) => q.score - p.score)
-  // Neighboring hits belong to one mark, so take the middle of each group.
-  const unit = Math.hypot(ux, uy),
-    groups: Point[] = []
-  for (const p of list) {
-    if (groups.length === 4) break
-    if (groups.some((g) => Math.hypot(g.x - p.x, g.y - p.y) < 1.5 * unit)) continue
-    const near = list.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < unit && q.score > p.score - 1.2)
-    groups.push({ x: near.reduce((s, q) => s + q.x, 0) / near.length, y: near.reduce((s, q) => s + q.y, 0) / near.length })
-  }
-  // Without a mark, assume the card lies flat.
-  return [...groups, place(home, home)]
-}
-function sample({ dark, width, height }: Bits, at: (x: number, y: number) => Point, size: number): Matrix | undefined {
-  const cells = new Uint8Array(size * size)
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      let votes = 0
-      for (const [i, j] of [[0, 0], [-0.2, 0], [0.2, 0], [0, -0.2], [0, 0.2]]) {
-        const p = at(x + 0.5 + i, y + 0.5 + j),
-          px = Math.floor(p.x),
-          py = Math.floor(p.y)
-        if (!(px >= 0 && py >= 0 && px < width && py < height)) return
-        votes += dark[py * width + px]
+// Compare what lies along the middle of every pair of teeth with each pair that
+// could be there. Card and picture never line up quite: paper bends and lenses
+// curve. So on the second try each stretch of the frame finds its own place.
+const { cell, cells } = jaw
+const shapes = bites.map(([outer, inner]) => Array.from({ length: cells }, (_, c) => +(c < outer || c >= cells - inner)))
+function read({ data, width, height }: Gray, map: Map, adapt: boolean) {
+  const shifts = adapt ? [-0.5, -0.375, -0.25, -0.125, 0, 0.125, 0.25, 0.375, 0.5].flatMap((a) => [-1.5, -1, -0.5, 0, 0.5, 1, 1.5].map((o) => [a, o])) : [[0, 0]]
+  const look = (i: number, [a, o]: number[]) => {
+    const s = slots[i]
+    return Array.from({ length: cells }, (_, c) => {
+      let sum = 0
+      for (const [da, dc] of [[-0.1, 0], [0.1, 0], [0, -0.22], [0, 0.22]]) {
+        const deep = (c + 0.5 + o + dc) * cell,
+          side = (a + da) * s.pitch
+        const p = map(s.x + s.out[0] * deep + s.along[0] * side, s.y + s.out[1] * deep + s.along[1] * side)
+        const x = Math.min(width - 1, Math.max(0, Math.floor(p.x))),
+          y = Math.min(height - 1, Math.max(0, Math.floor(p.y)))
+        sum += data[y * width + x]
       }
-      cells[y * size + x] = +(votes > 2)
+      return sum / 4
+    })
+  }
+  const plain = slots.map((_, i) => look(i, [0, 0]))
+  // Neighbors along one edge share their light.
+  const edge = (i: number) => (i < jaw.across ? 0 : i < jaw.across + jaw.down ? 1 : i < 2 * jaw.across + jaw.down ? 2 : 3)
+  const near = (i: number, reach: number) => slots.map((_, j) => j).filter((j) => Math.abs(j - i) <= reach && edge(j) === edge(i))
+  const tones = slots.map((_, i) => {
+    const all = near(i, 6).flatMap((j) => plain[j]).sort((p, q) => p - q)
+    return [all[Math.floor(all.length * 0.12)], all[Math.floor(all.length * 0.86)]]
+  })
+  const judge = (i: number, values: number[]) => {
+    const [dark, light] = tones[i],
+      span = Math.max(8, light - dark)
+    let best = 0,
+      least = Infinity
+    for (const [k, shape] of shapes.entries()) {
+      let off = 0
+      for (let c = 0; c < cells; c++) off += Math.abs(Math.min(1.2, Math.max(-0.2, (values[c] - dark) / span)) - shape[c])
+      if (off < least) {
+        least = off
+        best = k
+      }
     }
-  return { size, dark: cells }
+    return { best, least }
+  }
+  if (!adapt) {
+    const all = plain.map((values, i) => judge(i, values))
+    return { teeth: all.map((t) => t.best), doubt: all.reduce((n, t) => n + t.least, 0) / all.length }
+  }
+  const all = slots.map((_, i) => shifts.map((shift) => judge(i, look(i, shift))))
+  const places = slots.map((_, i) => {
+    const group = near(i, 5)
+    let best = 0,
+      least = Infinity
+    shifts.forEach(([a, o], k) => {
+      const off = group.reduce((n, j) => n + all[j][k].least, 0) / group.length + 0.12 * Math.hypot(2 * a, o)
+      if (off < least) {
+        least = off
+        best = k
+      }
+    })
+    return best
+  })
+  return { teeth: places.map((k, i) => all[i][k].best), doubt: places.reduce((n, k, i) => n + all[i][k].least, 0) / places.length }
 }
+
 // Averaging neighbors settles the grain of a photo taken in dim light.
 function halve({ data, width, height }: Gray): Gray {
   const w = width >> 1,
@@ -216,34 +248,36 @@ function halve({ data, width, height }: Gray): Gray {
     }
   return { data: small, width: w, height: h }
 }
-// `seen` tells a code that would not read from a picture without one.
-export type Scan = { text?: string; seen: boolean }
-export function scan(image: Gray, thorough = true): Scan {
+// `seen` tells a card that would not read from a picture without one. `check`
+// judges a row of teeth and answers with what they mean.
+export type Scan<Result> = { result?: Result; seen: boolean }
+export function scan<Result>(image: Gray, check: (teeth: number[]) => Result | undefined, thorough = true): Scan<Result> {
   const small = halve(image)
   let seen = false
   const passes: [Gray, number, number][] = [
-    [image, 0.06, 0.92],
-    [small, 0.06, 0.95],
-    [image, 0.025, 0.95],
-    [image, 0.14, 0.85],
-    [small, 0.14, 0.9],
+    [small, 0.05, 0.96],
+    [image, 0.05, 0.96],
+    [image, 0.02, 0.97],
+    [image, 0.14, 0.88],
+    [small, 0.12, 0.9],
   ]
   for (const [view, reach, bias] of passes.slice(0, thorough ? 5 : 2)) {
     const bits = ink(view, Math.max(7, Math.round(reach * Math.max(view.width, view.height))), bias)
-    for (const { at: [o, a, b] } of corners(finders(bits))) {
-      seen = true
-      // A selfie camera may have mirrored the card.
-      for (const three of [[o, a, b], [o, b, a]])
-        for (const size of sizes)
-          for (const mark of anchors(bits, three, size)) {
-            const map = plane(
-              [{ x: 3.5, y: 3.5 }, { x: size - 3.5, y: 3.5 }, { x: 3.5, y: size - 3.5 }, { x: size - 6.5, y: size - 6.5 }],
-              [...three, mark],
-            )
-            const matrix = map && sample(bits, map, size)
-            const text = matrix && decode(matrix)
-            if (text !== undefined) return { text, seen }
-          }
+    for (const { at } of corners(eyesIn(bits))) {
+      for (const [turn, flip] of [[0, false], [2, false], [0, true], [2, true]] as const) {
+        const ring = [0, 1, 2, 3].map((i) => at[(turn + (flip ? 5 - i : i)) % 4])
+        const map = plane(eyes, ring)
+        if (!map) continue
+        for (const adapt of [false, true]) {
+          const { teeth, doubt } = read(view, map, adapt)
+          // A real frame scores well under one at once. Anything else that
+          // happens to have four round marks scores above two.
+          if (doubt > 1.6) break
+          seen = true
+          const result = check(teeth)
+          if (result !== undefined) return { result, seen }
+        }
+      }
     }
   }
   return { seen }

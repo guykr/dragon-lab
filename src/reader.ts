@@ -1,9 +1,11 @@
 import { decipher, type Card, type Trouble } from './cardcode.ts'
 import { scan, type Gray } from './scan.ts'
+import { uncarve } from './teeth.ts'
 
 // Read dragon cards from picture files and from a live camera. Everything stays
 // on this device.
 export type Glimpse = Card | Trouble | 'no picture' | 'no code' | 'blurry'
+const meaning = (teeth: number[]) => uncarve(teeth, decipher)
 
 type Source = ImageBitmap | HTMLVideoElement
 function gray(source: Source, width: number, height: number, long: number): Gray {
@@ -40,9 +42,9 @@ export async function readPicture(file: Blob): Promise<Glimpse> {
     for (const size of [1500, 3000, 800]) {
       if (size > 1500 && long <= 1500) continue
       if (size < 1500 && long <= size) continue
-      const result = scan(gray(image, width, height, size))
-      if (result.text !== undefined) return decipher(result.text)
-      seen ||= result.seen
+      const { result, seen: near } = scan(gray(image, width, height, size), meaning)
+      if (result) return result
+      seen ||= near
       await new Promise((done) => setTimeout(done))
     }
     return seen ? 'blurry' : 'no code'
@@ -72,8 +74,8 @@ export async function watch(video: HTMLVideoElement, found: (glimpse: Card | Tro
   const look = () => {
     if (!live) return
     if (video.videoWidth) {
-      const { text } = scan(gray(video, video.videoWidth, video.videoHeight, 1920), false)
-      if (text !== undefined && found(decipher(text))) return stop()
+      const { result } = scan(gray(video, video.videoWidth, video.videoHeight, 1280), meaning, false)
+      if (result && found(result)) return stop()
     }
     timer = window.setTimeout(look, 90)
   }

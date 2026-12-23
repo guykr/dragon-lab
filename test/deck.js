@@ -3,6 +3,7 @@
 // Usage: node test/deck.js [--bodies=0,10] [--level=8]
 //   [--pose=regal] [--dna='{"mutation":"Gilded"}'] [--name='Old Smoke'] [--size=500]
 //   [--full] writes every card at its full size as well. [--out=previews/deck.png]
+//   [--read] loads a small, badly compressed copy of every card back in.
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -27,8 +28,10 @@ const [{ output }] = await build({
              import { bases } from './dna.ts'
              import { finishes, dispose } from './mesh.ts'
              import { posesOf, standsFor } from './poses.ts'
-             import { cardPose, cardSize, paintCard, portraitSize } from './card.ts'
-             Object.assign(window, { lab: { T, font, easel, dragon, bases, finishes, dispose, posesOf, standsFor, cardPose, cardSize, paintCard, portraitSize } })`
+             import { cardPose, paintCard, portraitSize } from './card.ts'
+             import { cardSize } from './teeth.ts'
+             import { readPicture } from './reader.ts'
+             Object.assign(window, { lab: { T, font, easel, dragon, bases, finishes, dispose, posesOf, standsFor, cardPose, cardSize, paintCard, portraitSize, readPicture } })`
           : undefined,
     },
   ],
@@ -51,8 +54,8 @@ try {
   await page.addScriptTag({ type: 'module', content: output[0].code })
   await page.waitForFunction(() => window.lab)
   const cards = await page.evaluate(
-    async ({ bodies, levels, poses, edits, name, S, full }) => {
-      const { T, font, easel, dragon, bases, finishes, dispose, posesOf, standsFor, cardPose, cardSize, paintCard, portraitSize } = window.lab
+    async ({ bodies, levels, poses, edits, name, S, full, read }) => {
+      const { T, font, easel, dragon, bases, finishes, dispose, posesOf, standsFor, cardPose, cardSize, paintCard, portraitSize, readPicture } = window.lab
       document.fonts.add(await new FontFace('Manrope Variable', `url(${font})`, { weight: '200 800' }).load())
       const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
       renderer.shadowMap.type = T.PCFShadowMap
@@ -78,6 +81,15 @@ try {
         dispose(model.root)
         await paintCard(card, { dragon: d, name }, sitting)
         ctx.drawImage(card, 16 + (i % columns) * (S + 16), 16 + Math.floor(i / columns) * (tall + 16), S, tall)
+        if (read) {
+          const copy = Object.assign(document.createElement('canvas'), { width: 420, height: 588 }),
+            pen = copy.getContext('2d')
+          pen.imageSmoothingQuality = 'high'
+          pen.drawImage(card, 0, 0, 420, 588)
+          const back = await readPicture(await new Promise((done) => copy.toBlob(done, 'image/jpeg', 0.4)))
+          const flat = (o) => JSON.stringify(Object.entries(o ?? {}).filter(([, v]) => v !== undefined).sort())
+          if (flat(back.dragon) !== flat(d)) throw new Error('Lost ' + JSON.stringify(d) + ': ' + JSON.stringify(back))
+        }
         if (full) files.push(card.toDataURL().split(',')[1])
       }
       return [sheet.toDataURL().split(',')[1], ...files]
@@ -90,6 +102,7 @@ try {
       name: args.name,
       S: Number(args.size ?? 500),
       full: !!args.full,
+      read: !!args.read,
     },
   )
   assert.equal(errors[0], undefined)

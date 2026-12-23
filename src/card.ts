@@ -1,23 +1,24 @@
 import lettering from '@fontsource/almendra/files/almendra-latin-700-normal.woff2?inline'
 import { BicepsFlexed, Feather, Flame, Heart, Leaf, Rabbit, Shield, Snowflake, WandSparkles, Waves, Zap } from 'lucide'
 import { checksum, inscribe, type Card } from './cardcode.ts'
-import { level, name as born, stageNames, traits, weaned, type DNA } from './dna.ts'
+import { level, name as born, random, stageNames, traits, weaned, type DNA } from './dna.ts'
 import type { PoseName } from './poses.ts'
-import { encode } from './qr.ts'
-import { palettes, scenery, type Box, type Palette } from './scenery.ts'
+import { air, palettes, sky, type Box, type Palette } from './scenery.ts'
 import type { Sitting } from './stage.ts'
 import { moves, power, rarities, rarity, statNames, stats, statsOf, type Stat } from './stats.ts'
+import { bites, cardSize, carve, eye, eyes, girth, jaw, slots } from './teeth.ts'
 
-// A playing card is two and a half by three and a half inches. This is 600 dots
-// to the inch.
-export const cardSize = [1500, 2100] as const
+// A playing card is two and a half by three and a half inches. The card has 600
+// dots to the inch.
 const [W, H] = cardSize
+// The teeth take up the edge. Everything else stays inside them.
+const mouth = jaw.rim + jaw.cell * jaw.cells
+const page: Box = { x: mouth, y: mouth, w: W - 2 * mouth, h: H - 2 * mouth }
+const art: Box = { x: 148, y: 274, w: 1204, h: 1070 }
 // The dragon is exposed for this box, which is larger than the window in the
-// frame, so wings and horns can reach over the edge.
-const room: Box = { x: 30, y: 200, w: 1440, h: 984 }
+// frame, so wings and horns can reach over its edge.
+const room: Box = { x: 118, y: 244, w: 1264, h: 1100 }
 export const portraitSize = [room.w, room.h] as const
-const art: Box = { x: 76, y: 232, w: 1348, h: 1010 }
-const tablet: Box = { x: 988, y: 1572, w: 436, h: 436 }
 
 type Ctx = CanvasRenderingContext2D
 type Icon = typeof Flame
@@ -115,41 +116,154 @@ function foil(ctx: Ctx, p: Palette, tier: number) {
   return g
 }
 
-function drawCode(ctx: Ctx, card: Card, p: Palette) {
-  const code = encode(inscribe(card))!,
-    { size, dark } = code,
-    // A quiet margin of three cells and more lets a camera find the edge.
-    cell = tablet.w / (size + 7),
-    x0 = tablet.x + 3.5 * cell,
-    y0 = tablet.y + 3.5 * cell
-  const middle = size / 2,
-    core = code.strong ? 3.4 : 0
-  const inFinder = (x: number, y: number) => (x < 7 && (y < 7 || y >= size - 7)) || (x >= size - 7 && y < 7)
-  ctx.fillStyle = p.ink
-  const scales = new Path2D()
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      if (!dark[y * size + x] || inFinder(x, y)) continue
-      if (Math.hypot(x + 0.5 - middle, y + 0.5 - middle) < core + 0.3) continue
-      // Neighbors in a row touch, and every scale hangs a little over the next.
-      scale(scales, x0 + (x + 0.02) * cell, y0 + (y + 0.01) * cell, 0.96 * cell, 1.06 * cell)
+// A tooth from its root at the origin to its tip. Along its middle it is as wide
+// as `girth` says, which is all that a reader looks at. The rest is up to it:
+// fangs, hooks, chisels and stumps.
+function tooth(long: number, pitch: number, roll: () => number) {
+  const path = new Path2D(),
+    size = long / jaw.cell,
+    kind = roll(),
+    steps = 22,
+    tip = long + 0.2 * jaw.cell
+  const plump = 0.86 + 0.24 * roll(),
+    hook = (roll() < 0.5 ? -1 : 1) * (0.03 + 0.05 * roll())
+  // Half the width on one side, as a share of the pitch.
+  const width = (t: number, side: number) => {
+    const blunt = girth(t)
+    if (size > 2.5 && kind < 0.62) {
+      // A fang, fuller on one side.
+      const fang = 0.45 * plump * (1 - t ** 1.7) ** 0.72
+      return fang * (1 + side * hook * 4 * t)
     }
-  ctx.fill(scales)
-  // The three finders are dragon eyes.
-  for (const [x, y] of [[0, 0], [size - 7, 0], [0, size - 7]]) {
-    const ring = new Path2D()
-    ring.roundRect(x0 + x * cell, y0 + y * cell, 7 * cell, 7 * cell, 2 * cell)
-    ring.roundRect(x0 + (x + 1) * cell, y0 + (y + 1) * cell, 5 * cell, 5 * cell, 1.25 * cell)
-    ctx.fill(ring, 'evenodd')
+    // A chisel with straight sides and a worn edge.
+    if (kind > 0.8) return Math.min(0.41, 0.47 * plump * (1 - 0.35 * t)) * (1 - t ** 14) ** 0.5
+    return blunt * (0.92 + 0.12 * plump)
+  }
+  const points: [number, number][] = []
+  for (const side of [-1, 1])
+    for (let i = 0; i <= steps; i++) {
+      const t = side < 0 ? i / steps : 1 - i / steps
+      points.push([side * pitch * width(t, side), tip * t])
+    }
+  path.moveTo(points[0][0], -4)
+  for (const q of points) path.lineTo(...q)
+  path.lineTo(points.at(-1)![0], -4)
+  path.closePath()
+  return path
+}
+
+// The frame: a jaw with the dragon written in its teeth, and an eye in every
+// corner that shows a reader where to look.
+function drawJaw(ctx: Ctx, card: Card, p: Palette, metal: CanvasGradient) {
+  const roll = random(card.dragon.seed ^ 0x7ee7)
+  for (let i = 0; i < 4; i++) roll()
+  const deep = jaw.cell * jaw.cells
+  // The dark of the mouth.
+  const band = new Path2D()
+  band.rect(0, 0, W, H)
+  band.rect(page.x, page.y, page.w, page.h)
+  ctx.save()
+  ctx.clip(band, 'evenodd')
+  ctx.fillStyle = p.ink
+  ctx.fillRect(jaw.rim, jaw.rim, W - 2 * jaw.rim, H - 2 * jaw.rim)
+  ctx.restore()
+  // Gums swell around the roots.
+  const gum = (s: (typeof slots)[number], inner: boolean, color: string, reach: number) => {
+    ctx.fillStyle = color
     ctx.beginPath()
-    ctx.roundRect(x0 + (x + 2) * cell, y0 + (y + 2) * cell, 3 * cell, 3 * cell, 1.05 * cell)
+    ctx.ellipse(0, inner ? deep + 5 : -5, 0.56 * s.pitch, reach, 0, 0, 7)
     ctx.fill()
   }
-  if (core) {
-    const cx = x0 + middle * cell,
-      cy = y0 + middle * cell
-    ctx.fill(hex(cx, cy, (core - 0.1) * cell))
-    drawIcon(ctx, symbols[card.dragon.element], cx, cy, 3.7 * cell, p.light, 2.3)
+  const teeth = carve(inscribe(card))
+  const each = (draw: (s: (typeof slots)[number], bite: number) => void) => {
+    for (const [i, s] of slots.entries()) {
+      ctx.save()
+      ctx.transform(s.along[0], s.along[1], s.out[0], s.out[1], s.x, s.y)
+      draw(s, teeth[i])
+      ctx.restore()
+    }
+  }
+  each((s) => {
+    for (const inner of [false, true]) {
+      gum(s, inner, p.gum, 9)
+      gum(s, inner, p.main, 5.5)
+    }
+  })
+  each((s, bite) => {
+    for (const [k, cells] of bites[bite].entries()) {
+      const long = cells * jaw.cell,
+        path = tooth(long, s.pitch, roll),
+        g = ctx.createLinearGradient(0, 0, 0, long)
+      // Old at the root and white at the tip.
+      const age = roll()
+      g.addColorStop(0, age < 0.3 ? '#d8b98a' : '#e6cfa6')
+      g.addColorStop(Math.min(0.5, 7 / long), '#f4e7cc')
+      g.addColorStop(1, '#fffdf6')
+      ctx.save()
+      if (k) ctx.transform(1, 0, 0, -1, 0, deep)
+      ctx.lineWidth = 3.5
+      ctx.strokeStyle = p.ink
+      ctx.stroke(path)
+      ctx.fillStyle = g
+      ctx.fill(path)
+      // One side lies in shade, whichever way the edge runs.
+      ctx.clip(path)
+      const lit = s.along[0] + s.along[1] > 0 ? 1 : -1
+      ctx.fillStyle = '#8a6a4a38'
+      ctx.fillRect(lit > 0 ? 0.2 * s.pitch : -0.6 * s.pitch, -5, 0.4 * s.pitch, long + 10)
+      ctx.fillStyle = '#ffffffc0'
+      ctx.fillRect(-lit * 0.2 * s.pitch - 1.5, 6, 3, Math.max(0, long - 16))
+      ctx.restore()
+    }
+  })
+  // The rim, and the edge of the page.
+  ctx.fillStyle = metal
+  const rim = new Path2D()
+  rim.rect(0, 0, W, H)
+  rim.roundRect(jaw.rim, jaw.rim, W - 2 * jaw.rim, H - 2 * jaw.rim, 62)
+  ctx.fill(rim, 'evenodd')
+
+  const u = eye.unit
+  for (const { x, y } of eyes) {
+    const disk = (r: number, fill: string | CanvasGradient) => {
+      ctx.fillStyle = fill
+      ctx.beginPath()
+      ctx.arc(x, y, r * u, 0, 7)
+      ctx.fill()
+    }
+    // Lids of scales, pale like horn.
+    disk(4.9, p.gum)
+    const lid = ctx.createLinearGradient(x - 50, y - 50, x + 50, y + 50)
+    lid.addColorStop(0, '#fffdf2')
+    lid.addColorStop(1, '#eadcbd')
+    disk(4.6, lid)
+    ctx.strokeStyle = '#b99a6e80'
+    ctx.lineWidth = 2
+    for (let i = 0; i < 20; i++) {
+      const a = (i * Math.PI) / 10
+      ctx.beginPath()
+      ctx.arc(x + 4.6 * u * Math.cos(a), y + 4.6 * u * Math.sin(a), 8.4, a + 1.6, a + 4.68)
+      ctx.stroke()
+    }
+    disk(3.5, p.ink)
+    const iris = ctx.createRadialGradient(x, y, 1.4 * u, x, y, 2.5 * u)
+    iris.addColorStop(0, '#fff6cf')
+    iris.addColorStop(1, p.iris)
+    disk(2.5, iris)
+    ctx.strokeStyle = p.main + '70'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    for (let i = 0; i < 36; i++) {
+      const a = (i * Math.PI) / 18
+      ctx.moveTo(x + 1.9 * u * Math.cos(a), y + 1.9 * u * Math.sin(a))
+      ctx.lineTo(x + 2.45 * u * Math.cos(a), y + 2.45 * u * Math.sin(a))
+    }
+    ctx.stroke()
+    disk(1.5, p.ink)
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.arc(x + 0.86 * u, y - 0.86 * u, 0.3 * u, 0, 7)
+    ctx.fill()
   }
 }
 
@@ -164,24 +278,24 @@ export async function paintCard(target: HTMLCanvasElement, card: Card, sitting?:
   target.width = W
   target.height = H
   ctx.textBaseline = 'alphabetic'
-
-  // The hide of the card: overlapping scales inside a rim of foil.
+  ctx.save()
   const outer = new Path2D()
   outer.roundRect(0, 0, W, H, 75)
-  ctx.save()
   ctx.clip(outer)
-  ctx.fillStyle = metal
-  ctx.fillRect(0, 0, W, H)
-  const inner = new Path2D()
-  inner.roundRect(26, 26, W - 52, H - 52, 52)
-  ctx.clip(inner)
-  const hide = ctx.createLinearGradient(0, 0, 0, H)
+  drawJaw(ctx, card, p, metal)
+
+  // The hide of the card: overlapping scales.
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(page.x, page.y, page.w, page.h)
+  ctx.clip()
+  const hide = ctx.createLinearGradient(0, page.y, 0, page.y + page.h)
   for (const [at, c] of [[0, p.deep], [0.5, p.ink], [1, p.deep]] as const) hide.addColorStop(at, c)
   ctx.fillStyle = hide
-  ctx.fillRect(0, 0, W, H)
+  ctx.fillRect(page.x, page.y, page.w, page.h)
   ctx.lineWidth = 3
-  for (let row = Math.ceil(H / 46); row >= -1; row--)
-    for (let col = -1; col < 26; col++) {
+  for (let row = Math.ceil(H / 46); row >= 1; row--)
+    for (let col = 0; col < 25; col++) {
       const path = new Path2D()
       scale(path, (col + (row % 2 ? 0.5 : 0)) * 60, row * 46, 60, 74)
       ctx.globalAlpha = 0.1
@@ -190,12 +304,15 @@ export async function paintCard(target: HTMLCanvasElement, card: Card, sitting?:
     }
   ctx.globalAlpha = 1
   ctx.restore()
+  ctx.lineWidth = 7
+  ctx.strokeStyle = metal
+  ctx.strokeRect(page.x + 3.5, page.y + 3.5, page.w - 7, page.h - 7)
 
   // The window, and the dragon stepping out of it.
-  const window = plate(art, 44)
+  const window = plate(art, 40)
   ctx.save()
   ctx.clip(window)
-  scenery(ctx, art, d.element, d.seed, sitting?.floor === undefined ? (sitting ? undefined : art.y + 0.84 * art.h) : room.y + sitting.floor * room.h)
+  sky(ctx, art, d.element, d.seed)
   // The sky of a legend shimmers.
   if (tier === 3) {
     ctx.globalCompositeOperation = 'soft-light'
@@ -203,7 +320,8 @@ export async function paintCard(target: HTMLCanvasElement, card: Card, sitting?:
     ctx.fillRect(art.x, art.y, art.w, art.h)
     ctx.globalCompositeOperation = 'source-over'
   }
-  if (sitting) ctx.drawImage(sitting.shadow, room.x, room.y)
+  if (sitting) ctx.drawImage(sitting.place, room.x, room.y)
+  air(ctx, art, d.element, d.seed)
   ctx.restore()
   ctx.lineWidth = 12
   ctx.strokeStyle = p.ink
@@ -211,42 +329,47 @@ export async function paintCard(target: HTMLCanvasElement, card: Card, sitting?:
   ctx.lineWidth = 7
   ctx.strokeStyle = metal
   ctx.stroke(window)
-  if (sitting) {
+  if (sitting?.figure) {
     ctx.save()
-    // Clear of the title above and the rim at the sides.
+    // Only what lies outside of the window, clear of the ground at its foot.
+    const over = new Path2D()
+    over.rect(room.x, room.y, room.w, 0.8 * room.h)
+    over.addPath(plate({ x: art.x + 4, y: art.y + 4, w: art.w - 8, h: art.h }, 40))
+    ctx.clip(over, 'evenodd')
     ctx.beginPath()
-    ctx.rect(26, 196, W - 52, art.y + art.h - 196)
+    ctx.rect(room.x, room.y, room.w, 0.8 * room.h)
     ctx.clip()
     ctx.shadowColor = p.ink + 'b0'
-    ctx.shadowBlur = 22
+    ctx.shadowBlur = 16
     ctx.shadowOffsetY = 5
     ctx.drawImage(sitting.figure, room.x, room.y)
     ctx.restore()
   }
 
   // Title: element, name and level.
-  const badge = hex(142, 128, 78)
+  const [left, right] = [148, 1352]
+  const badge = hex(208, 192, 62)
   ctx.fillStyle = p.main
   ctx.fill(badge)
-  ctx.lineWidth = 9
+  ctx.lineWidth = 7
   ctx.strokeStyle = metal
   ctx.stroke(badge)
-  drawIcon(ctx, symbols[d.element], 142, 128, 82, '#ffffff', 2.2)
+  drawIcon(ctx, symbols[d.element], 208, 192, 66, '#ffffff', 2.2)
   ctx.textAlign = 'right'
   ctx.fillStyle = p.light
-  const digits = write(ctx, String(level(d)), 1418, 176, 330, 132, plain, 800)
+  const digits = write(ctx, String(level(d)), right, 232, 280, 112, plain, 800)
   ctx.fillStyle = p.light + 'b8'
-  write(ctx, 'LV', 1418 - digits - 14, 176, 90, 44, plain, 800)
+  write(ctx, 'LV', right - digits - 12, 232, 80, 38, plain, 800)
   ctx.textAlign = 'left'
   ctx.fillStyle = '#ffffff'
   ctx.shadowColor = p.ink
   ctx.shadowBlur = 14
-  write(ctx, card.name || born(d), 246, 166, 1418 - digits - 110 - 246, 124, display + ', ' + plain, 700, 0.4)
+  write(ctx, card.name || born(d), 292, 226, right - digits - 96 - 292, 108, display + ', ' + plain, 700, 0.4)
   ctx.shadowBlur = 0
 
-  // The nameplate of its kind, with one claw for every step of rarity.
-  const label: Box = { x: 210, y: 1188, w: 1080, h: 112 }
-  const kind = plate(label, 30)
+  // The nameplate of its kind.
+  const label: Box = { x: 250, y: 1296, w: 1000, h: 104 }
+  const kind = plate(label, 28)
   ctx.fillStyle = p.ink
   ctx.fill(kind)
   ctx.lineWidth = 6
@@ -254,39 +377,42 @@ export async function paintCard(target: HTMLCanvasElement, card: Card, sitting?:
   ctx.stroke(kind)
   ctx.textAlign = 'center'
   ctx.fillStyle = '#ffffff'
-  write(ctx, traits.element[d.element] + ' ' + traits.body[d.body], W / 2, 1239, 800, 48, plain, 800)
+  write(ctx, traits.element[d.element] + ' ' + traits.body[d.body], W / 2, 1343, 780, 46, plain, 800)
   ctx.fillStyle = p.light
   const echo = d.echo !== undefined && d.echo !== d.element ? ' · ' + traits.element[d.echo] + ' tail' : ''
-  write(ctx, [traits.build[d.build], stageNames[level(d) - 1] ?? 'Adult', traits.pattern[d.pattern] + ' skin'].join(' · ') + echo, W / 2, 1281, 940, 31, plain, 600)
+  write(ctx, [traits.build[d.build], stageNames[level(d) - 1] ?? 'Adult', traits.pattern[d.pattern] + ' skin'].join(' · ') + echo, W / 2, 1383, 880, 30, plain, 600)
 
   // Moves
   moves(d, all).forEach((move, i) => {
-    const y = 1350 + 104 * i
+    const y = 1428 + 100 * i
     ctx.textAlign = 'left'
-    const bubble = hex(122, y + 38, 44)
+    const bubble = hex(192, y + 42, 42)
     ctx.fillStyle = move.rare ? precious[tier] : p.main
     ctx.fill(bubble)
-    drawIcon(ctx, i ? marks[move.from] : symbols[d.element], 122, y + 38, 46, move.rare ? p.ink : '#ffffff', 2.3)
+    drawIcon(ctx, i ? marks[move.from] : symbols[d.element], 192, y + 42, 44, move.rare ? p.ink : '#ffffff', 2.3)
     ctx.fillStyle = '#ffffff'
-    write(ctx, (move.rare ? '✦ ' : '') + move.title, 190, y + 32, 900, 48, plain, 800)
+    write(ctx, (move.rare ? '✦ ' : '') + move.title, 256, y + 38, 860, 46, plain, 800)
     ctx.fillStyle = p.light
-    write(ctx, move.about, 190, y + 77, 1000, 34, plain, 500)
+    write(ctx, move.about, 256, y + 79, 900, 32, plain, 500)
     ctx.textAlign = 'right'
     ctx.fillStyle = p.accent
-    write(ctx, String(move.power), 1418, y + 62, 200, 78, plain, 800)
+    write(ctx, String(move.power), right, y + 66, 180, 74, plain, 800)
   })
 
-  // Stats, measured in ten scales each.
+  // Stats in two columns, measured in ten scales each.
+  ctx.fillStyle = p.light + '30'
+  ctx.fillRect(left, 1642, right - left, 3)
   statNames.forEach((k, i) => {
-    const y = 1572 + 73 * i,
+    const x = left + (i % 2) * 622,
+      y = 1664 + 76 * Math.floor(i / 2),
       n = all[k]
-    drawIcon(ctx, marks[k], 106, y + 36, 50, p.light, 2.1)
+    drawIcon(ctx, marks[k], x + 26, y + 36, 48, p.light, 2.1)
     ctx.textAlign = 'left'
     ctx.fillStyle = '#ffffff'
-    write(ctx, stats[k], 156, y + 50, 190, 42, plain, 700)
+    write(ctx, stats[k], x + 64, y + 50, 124, 38, plain, 700)
     for (let j = 0; j < 10; j++) {
       const path = new Path2D()
-      scale(path, 336 + 48 * j, y + 14, 42, 48)
+      scale(path, x + 198 + 29 * j, y + 16, 25, 42)
       ctx.fillStyle = p.light + '26'
       ctx.fill(path)
       const share = Math.min(1, Math.max(0, n / 10 - j))
@@ -294,34 +420,27 @@ export async function paintCard(target: HTMLCanvasElement, card: Card, sitting?:
       ctx.save()
       ctx.clip(path)
       ctx.fillStyle = k === 'charm' ? p.accent : p.main
-      ctx.fillRect(336 + 48 * j, y + 14, 42 * share, 48)
+      ctx.fillRect(x + 198 + 29 * j, y + 14, 25 * share, 46)
       ctx.restore()
     }
     ctx.textAlign = 'right'
     ctx.fillStyle = '#ffffff'
-    write(ctx, String(n), 936, y + 54, 100, 54, plain, 800)
+    write(ctx, String(n), x + 582, y + 54, 86, 50, plain, 800)
   })
 
-  const slab = plate({ x: tablet.x - 10, y: tablet.y - 10, w: tablet.w + 20, h: tablet.h + 20 }, 20)
-  ctx.fillStyle = p.paper
-  ctx.fill(slab)
-  ctx.lineWidth = 6
-  ctx.strokeStyle = metal
-  ctx.stroke(slab)
-  drawCode(ctx, card, p)
-
+  // One claw for every step of rarity.
   ctx.textAlign = 'left'
-  ctx.fillStyle = p.light + 'd0'
   for (let i = 0; i < 4; i++) {
     const claw = new Path2D()
-    scale(claw, 82 + 30 * i, 2020, 24, 30)
+    scale(claw, left + 30 * i, 1922, 24, 32)
     ctx.fillStyle = i <= tier ? metal : p.light + '30'
     ctx.fill(claw)
   }
   ctx.fillStyle = p.light
-  write(ctx, rarities[tier] + (d.mutation ? ' · ' + d.mutation : '') + ' · Power ' + power(all), 214, 2045, 740, 29, plain, 700)
+  write(ctx, rarities[tier] + (d.mutation ? ' · ' + d.mutation : '') + ' · Power ' + power(all), left + 134, 1948, 610, 30, plain, 700)
   ctx.textAlign = 'right'
-  write(ctx, 'Dragon Lab · Gen ' + (d.generation ?? 0) + ' · No. ' + String(d.seed).padStart(6, '0'), 1424, 2045, 460, 24, plain, 600)
+  write(ctx, 'Dragon Lab · Gen ' + (d.generation ?? 0) + ' · No. ' + String(d.seed).padStart(6, '0'), right, 1948, 440, 24, plain, 600)
+  ctx.restore()
 }
 
 // Tell printers the size of the card, which a canvas leaves out: a pHYs chunk
