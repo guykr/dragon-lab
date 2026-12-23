@@ -2,12 +2,38 @@ import * as T from 'three'
 
 // Finishes for the sculpted adults. Scale shapes are real geometry, so these
 // shaders only add what is smaller than a plate: pores, wear and wet sheen.
+// Noise is read from a small block of random numbers that repeats after `block` cells,
+// which is far cheaper than working out eight of them for every sample.
+const block = 64
+let grains: T.Data3DTexture | undefined
+function grainBlock() {
+  if (grains) return grains
+  const data = Uint16Array.from({ length: block ** 3 }, (_, i) => {
+    // Neighbors in all three directions have to be unrelated, so mix every bit.
+    let h = Math.imul(i + 1, 0x9e3779b1)
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b)
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+    return T.DataUtils.toHalfFloat(((h ^ (h >>> 16)) >>> 0) / 2 ** 32)
+  })
+  grains = new T.Data3DTexture(data, block, block, block)
+  grains.format = T.RedFormat
+  grains.type = T.HalfFloatType
+  grains.wrapS = grains.wrapT = grains.wrapR = T.RepeatWrapping
+  grains.minFilter = grains.magFilter = T.LinearFilter
+  grains.needsUpdate = true
+  return grains
+}
+// Every shader that includes `noise` needs this.
+const grainy = (shader: { uniforms: Record<string, T.IUniform> }) => {
+  shader.uniforms.grains = { value: grainBlock() }
+}
 const noise = `
-  float h31(vec3 p){p=fract(p*vec3(.1031,.11369,.13787));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}
+  uniform highp sampler3D grains;
+  // One random number for a whole cell.
+  float h31(vec3 p){return texelFetch(grains,ivec3(floor(p))&${block - 1},0).r;}
   float n3(vec3 p){
-    vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-    return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
-      mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);
+    vec3 i=floor(p),f=fract(p);
+    return texture(grains,(i+f*f*(3.-2.*f)+.5)/${block}.).r;
   }
   // Small scales as cells. Returns the groove, a random value for the cell and
   // the slope of the raised edge, which needs no screen-space derivatives.
@@ -81,6 +107,7 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
     : new T.MeshStandardMaterial(look)
   mat.customProgramCacheKey = () => 'plated-' + kind + (still ? '-still' : '')
   mat.onBeforeCompile = (shader) => {
+    grainy(shader)
     shader.vertexShader =
       'varying vec3 restP; varying vec2 fine;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n restP=position;fine=uv;')
@@ -232,6 +259,7 @@ export function sail(still = false) {
     : new T.MeshStandardMaterial(look)
   mat.customProgramCacheKey = () => (still ? 'sail-still' : 'sail')
   mat.onBeforeCompile = (shader) => {
+    grainy(shader)
     shader.vertexShader =
       'varying vec2 web; varying vec3 restP;\n' +
       shader.vertexShader.replace(
@@ -309,6 +337,7 @@ export function water() {
   })
   mat.customProgramCacheKey = () => 'water'
   mat.onBeforeCompile = (shader) => {
+    grainy(shader)
     shader.vertexShader =
       'varying vec3 restP;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n restP=position;')
@@ -343,6 +372,7 @@ export function plume(still = false) {
     : new T.MeshStandardMaterial(look)
   mat.customProgramCacheKey = () => (still ? 'adult-plume-still' : 'adult-plume')
   mat.onBeforeCompile = (shader) => {
+    grainy(shader)
     shader.vertexShader =
       'varying vec2 vane; varying vec3 restP;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vane=uv;restP=position;')
@@ -471,6 +501,7 @@ export function gem(still = false) {
     : new T.MeshStandardMaterial(look)
   mat.customProgramCacheKey = () => (still ? 'gem-still' : 'gem')
   mat.onBeforeCompile = (shader) => {
+    grainy(shader)
     shader.vertexShader =
       'varying vec3 restP;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n restP=position;')
@@ -500,6 +531,7 @@ export function flame() {
   mat.userData.clock = clock
   mat.customProgramCacheKey = () => 'flame'
   mat.onBeforeCompile = (shader) => {
+    grainy(shader)
     shader.uniforms.clock = clock
     shader.vertexShader =
       'uniform float clock; varying vec2 climb; varying vec3 restP,eyeN,eyeP;\n' +
@@ -545,6 +577,7 @@ export function gauze() {
   })
   mat.customProgramCacheKey = () => 'gauze'
   mat.onBeforeCompile = (shader) => {
+    grainy(shader)
     shader.vertexShader =
       'varying vec2 film; varying vec3 restP;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n film=uv;restP=position;')
