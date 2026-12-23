@@ -192,7 +192,7 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false, shark
     const bedding = (sqrt(off + (along / flat) ** 2) - wide) * flat
     v = smin(v, bedding, broad ? 0.24 : 0.1)
     // Brow and cheek give way right around the lens.
-    if (broad) v += (bedding - v) * step(along, -0.34, -0.04) * (1 - step(sqrt(off), 1.04 * lens, 1.62 * lens))
+    if (broad) v += (bedding - v) * step(along, -0.34, -0.04) * (1 - step(sqrt(off), 0.98 * lens, 1.75 * lens))
     else if (smile) v += (bedding - v) * step(along, -0.34, -0.04) * (1 - step(sqrt(off), 1.02 * lens, 1.5 * lens))
     else if (along > -0.1) v += (bedding - v) * (1 - step(sqrt(off), 1.05 * lens, 1.42 * lens))
     // A soft brow leans over the eye and runs back to the temple.

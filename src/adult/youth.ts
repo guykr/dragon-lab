@@ -257,6 +257,9 @@ export function nursery(own: Palette & { eye: Rgb }, c: Style, plan: Plan, youth
     own[key] = mixC(own[key], color, youth ** 0.8)
 }
 
+// How much of the hatchling's look a swimmer with a perched head keeps at level three.
+export const lingering = ({ plan, cub, youth }: Pick<Kit, 'plan' | 'cub' | 'youth'>) => (plan.cub?.perched && !cub ? step(youth, 0.4, 0.66) : 0)
+
 // Scales come through in patches, first along the back and the legs. A hatchling has none.
 export function unscaled(p: V, n: V, youth: number) {
   if (!youth) return false

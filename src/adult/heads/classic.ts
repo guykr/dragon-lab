@@ -2,7 +2,7 @@ import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
 import { add, dim, mixC, mixV, step, thorn, unit, type Hide, type Rgb } from '../../plating.ts'
 import { hex } from '../tones.ts'
-import { milk } from '../youth.ts'
+import { lingering, milk } from '../youth.ts'
 import { earFin, frill } from '../finery.ts'
 import { fan } from '../webs.ts'
 import { PART, type Coating, type Head, type HeadPlan, type Kit } from '../types.ts'
@@ -13,8 +13,10 @@ const eye: V = [589, 358.5, 26.5]
 // Landmarks come from docs/references/adult-tide-turnaround.png.
 function build(kit: Kit): Head {
   const { h, hj, hk, age, palette: P, spike, bone, spikes } = kit
-  // At level three Skipper still has some of the hatchling's look.
-  const lead = kit.plan.cub?.perched && !kit.cub ? step(kit.youth, 0.4, 0.66) : 0
+  const lead = lingering(kit),
+    smile = 4 * lead
+  // Its cheeks stay as pale as a cub's, below a line from the nostril to the frill.
+  const cheeks = (q: V) => 0.85 * lead * step(q[1] + 0.27 * (q[0] - 530), 388, 402)
 
   function skull(f: Field) {
     const face = { part: PART.head, scale: 0.035, blend: 0.045, flow: [1, -0.25, 0] as V }
@@ -28,9 +30,9 @@ function build(kit: Kit): Head {
       // Raised nostril rims at the end of a dished bridge.
       f.ball(hj(535, 384, z(10), 8.6), { ...face, blend: 0.025 })
       // The upper lip curls up into the cheek.
-      f.cone(hj(528, 403.5, z(5), 3.4), hj(557, 397, z(15), 3.6), { ...face, blend: 0.03 })
-      f.cone(hj(557, 397, z(15), 3.6), hj(585, 383.5, z(27), 4), { ...face, blend: 0.03 })
-      f.cone(hj(585, 383.5, z(27), 4), hj(626, 369, z(42), 5.5), { ...face, blend: 0.03 })
+      f.cone(hj(528, 403.5, z(5), 3.4), hj(557, 397 - smile, z(15), 3.6), { ...face, blend: 0.03 })
+      f.cone(hj(557, 397 - smile, z(15), 3.6), hj(585, 383.5 - 1.5 * smile, z(27), 4), { ...face, blend: 0.03 })
+      f.cone(hj(585, 383.5 - 1.5 * smile, z(27), 4), hj(626, 369 - 2 * smile, z(42), 5.5), { ...face, blend: 0.03 })
       f.cone(hj(622, 358, z(34), 17), hj(652, 366, z(36), 20), { ...face, blend: 0.06 })
       // Cheekbone below the eye.
       f.cone(hj(566, 370, z(20), 3.6), hj(596, 370, z(35), 5), { ...face, blend: 0.022 })
@@ -61,9 +63,9 @@ function build(kit: Kit): Head {
       f.cone(hj(642, 383, 32 * s, 17), hj(586, 402, 19 * s, 9.5), face)
       f.cone(hj(586, 402, 19 * s, 9.5), hj(538, 412, 6.5 * s, 5.8), face)
       // Lower lip follows the curl of the upper one.
-      f.cone(hj(628, 381, 41 * s, 5), hj(586, 395.5, 26 * s, 3.6), { ...face, blend: 0.025 })
-      f.cone(hj(586, 395.5, 26 * s, 3.6), hj(558, 408, 14 * s, 3.2), { ...face, blend: 0.025 })
-      f.cone(hj(558, 408, 14 * s, 3.2), hj(533, 412.5, 4 * s, 3), { ...face, blend: 0.025 })
+      f.cone(hj(628, 381 - 2 * smile, 41 * s, 5), hj(586, 395.5 - 1.5 * smile, 26 * s, 3.6), { ...face, blend: 0.025 })
+      f.cone(hj(586, 395.5 - 1.5 * smile, 26 * s, 3.6), hj(558, 408 - smile, 14 * s, 3.2), { ...face, blend: 0.025 })
+      f.cone(hj(558, 408 - smile, 14 * s, 3.2), hj(533, 412.5, 4 * s, 3), { ...face, blend: 0.025 })
     }
     f.cone(hj(632, 372, 0, 18), hj(541, 402, 0, 5), { ...face, blend: 0.012, cut: true, squash: [[0, 0, 1], 1.7] })
   }
@@ -79,11 +81,13 @@ function build(kit: Kit): Head {
     // Pale muzzle and jaw, darker crown.
     const muzzle = step(-q[0], -600, -540)
     let top = mixC(mixC(P.deep, P.skin, 0.15 + 0.85 * lit), P.warm, lit * (0.42 + 0.4 * muzzle))
+    if (lead) top = mixC(top, dim(mixC(P.skin, P.tip, 0.12), 0.7 + 0.35 * lit), 0.7 * lead)
     top = mixC(top, P.belly, 0.4 * lit * step(q[1], lip(q[0]) - 16, lip(q[0]) + 6))
     top = mixC(top, P.deep, 0.3 * step(-q[1], -335, -308))
     // Kohl around the eye and along the mouth.
     const eye = Math.hypot((q[0] - 587) * 0.6, q[1] - 358 + (q[0] - 587) * 0.27) + (Math.abs(q[2]) < 16 ? 9 : 0)
-    top = mixC(top, dim(P.deep, 0.7), 0.75 * (1 - step(eye, 5, 11)))
+    top = mixC(top, dim(P.deep, 0.7), 0.75 * (1 - 0.6 * lead) * (1 - step(eye, 5, 11)))
+    if (lead) top = mixC(top, dim(P.belly, 0.72 + 0.28 * lit), cheeks(q))
     return { top, groove: mixC(dim(P.deep, 0.6), top, 0.2), edge: mixC(top, P.tip, 0.4) }
   }
   const base: Head['base'] = (p, n, s, q) => {
@@ -97,7 +101,8 @@ function build(kit: Kit): Head {
     paint: (p, n, s, q, open) => {
       const lit = step(open, 0.35, 0.95)
       const top = mixC(mixC(P.deep, P.skin, 0.15 + 0.85 * lit), P.warm, 0.65 * lit)
-      return { top: mixC(top, P.belly, 0.35 * lit + 0.35 * step(-n[1], 0.3, 0.9)), groove: P.deep }
+      const own = mixC(top, P.belly, 0.35 * lit + 0.35 * step(-n[1], 0.3, 0.9))
+      return { top: lead ? mixC(own, dim(P.belly, 0.72 + 0.28 * lit), cheeks(q)) : own, groove: mixC(P.deep, dim(P.belly, 0.5), lead * 0.7) }
     },
     base: (p, n, s, q) => (mouthSide(n, q) ? inside : undefined),
   }

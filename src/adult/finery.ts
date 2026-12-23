@@ -87,7 +87,7 @@ export function earFin(out: Hide, kit: Kit, s: number, cub: number, horn: { path
   const own = (u: number, v: number, side: number): Rgb => {
     // Blue along the front, paling to thin skin behind and inside.
     const inner = side * s > 0 ? 1 : 0
-    const thin = (0.6 + 0.08 * inner) * step(v, 0.5 - 0.14 * inner, 1 - 0.08 * inner) * step(u, 0.08, 0.45) * (1 - 0.8 * step(u, 0.62, 0.95))
+    const thin = (0.6 + 0.08 * inner) * step(v, 0.5 - 0.14 * inner, 1 - 0.08 * inner) * step(u, 0.08, 0.45) * (1 - 0.8 * step(u, 0.62, 0.95)) * (1 - 0.6 * back * step(v, 0.86, 1))
     return dim(mixC(mixC(skin, P.deep, 0.24 * step(u, 0.3, 1)), pale, thin), 0.96 + 0.08 * (1 - v))
   }
   blade(out, lead, trail, 0.26 * hs, (u, v, side) => (cub === 1 ? own(u, v, side) : mixC(horn.color(step(u, 0.15, 0.95)), own(u, v, side), step(cub, 0, 0.6) * 0.8)), {
@@ -149,7 +149,7 @@ export function frill(out: Hide, f: Field, kit: Kit, s: number, grown: V[][], sa
   for (const [a, b, c, r] of [
     [[-0.12, 0.6, 0.72], [0.3, 0.64, 0.76], [0.74, 0.74, 0.98], 0.055],
     [[-0.02, -0.66, 0.68], [0.2, -0.76, 0.62], [0.42, -0.94, 0.68], 0.036],
-  ] as [V, V, V, number][])
+  ].slice(0, broad ? 1 : 2) as [V, V, V, number][])
     thorn(out, [root(a, -0.05), root(b, 0.0), side(c)], [0.4, 1, 0.75, 0].map((x) => x * r * hs * cub), (t) => mixC(skin, P.deep, 0.25 * t), { steps: preview ? 8 : 16, sides: preview ? 6 : 10, finish: 'slick', anchor: root(a, 0) })
 }
 

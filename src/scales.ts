@@ -145,9 +145,9 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
             // Uneven little scales, thickest where the light falls: over brow, shoulders and back.
             float tid;vec3 ts;
             float tile=grain(restP*44.+(broad-.5)*2.2,.03,.36,tid,ts);
-            float thick=slack*beaded*(1.-smoothstep(.008,.026,width))*smoothstep(.03,.14,diffuseColor.b-diffuseColor.r)*(.35+.65*smoothstep(.38,.62,broad));
+            float thick=slack*beaded*(1.-smoothstep(.006,.018,width))*smoothstep(.03,.14,diffuseColor.b-diffuseColor.r)*(.35+.65*smoothstep(.38,.62,broad));
             diffuseColor.rgb*=1.+thick*((tile-.75)*.2+(tid-.5)*.1);
-            bump+=ts*thick*.26;
+            bump+=ts*thick*.22;
           }
         }` : ''}
         ${still ? (claw ? stillHorn : stillSkin) : ''}

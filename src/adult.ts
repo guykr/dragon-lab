@@ -463,11 +463,13 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
           : s.part === PART.neck || s.part === PART.head ? step(-0.8 * n[0] - 0.6 * n[1], 0.05, 0.5) : 0
         // His round thighs stand against the belly in their own blue.
         if (perched && under) under *= 1 - step(follows(p)?.w.reduce((a, b) => a + b, 0) ?? 0, 0.3, 0.75)
+        // His chin is pale all the way to the throat, which shows when he looks up.
+        if (perched && s.part === PART.head) under = Math.max(under, 1 - step((p[0] - seat.x) / hs, 0.3, 0.7))
         // Skin below the chin belongs to the trunk, whichever mass it is part of.
         below = s.part === PART.head ? step((seat.y - p[1]) / hs + 0.42 * step((p[0] - seat.x) / hs, 0, 0.7), infantSkull!.chin - 0.23, infantSkull!.chin) : 1
         const trunk = cubHide(kit, p, n, s.part, open, under)
         const soft = below < 1 ? mixC(baby.tone(p, n, open), trunk, below) : trunk
-        coat.top = mixC(coat.top, soft, s.part === PART.head ? cub ** (plan.fins ? 0.15 : 0.4) : 0.9 * cub ** (plan.fins ? 0.6 : 1))
+        coat.top = mixC(coat.top, soft, s.part === PART.head ? cub ** (plan.fins ? 0.15 : 0.4) : 0.9 * (perched ? Math.min(1, 2 * cub) : cub ** (plan.fins ? 0.6 : 1)))
         coat.groove = mixC(coat.groove, coat.top, (plan.soft ? 0.95 : 0.7) * cub)
         if (coat.edge && plan.soft) coat.edge = mixC(coat.edge, coat.top, 0.7 * cub)
       }
@@ -677,7 +679,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
           // A low central keel and a slight cup in each half.
           const keel = 0.028 * Math.exp(-((s / 0.1) ** 2)) - 0.012 * Math.exp(-(((s - 0.45) / 0.3) ** 2))
           const thick = (lift + keel * (lift > 0 ? 1 : 0)) * edge * k * 100 * height
-          pos.push(...add(q, n, sunk.has(j) ? -0.02 : thick * (lift > 0 ? 1 - 0.75 * youth : 1)))
+          pos.push(...add(q, n, sunk.has(j) ? -0.02 : thick * (lift > 0 ? 1 - (perched ? 0.45 : 0.75) * youth : 1)))
           const shade = field.open(q, n)
           const pale = mixC(palette.shade, palette.belly, clamp([-0.1, 0.3, 0.78, 1.2, 0.6, -0.1][r]))
           col.push(dim(mixC(pale, palette.warm, 0.55 * step(s, 0.62, 1)), shade * tint))
