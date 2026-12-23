@@ -77,8 +77,7 @@ test('sculpted jaws bite, lids close and the feet stay planted', () => {
         planted++
       }
     }
-    // Starcoil floats.
-    if (study.body !== 4) assert.ok(planted > 60, 'body ' + study.body)
+    assert.ok(planted > 60, 'body ' + study.body)
     dispose(root)
   }
 })
