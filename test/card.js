@@ -7,6 +7,8 @@ import { join } from 'node:path'
 const url = process.env.LAB_URL || 'http://127.0.0.1:5188/'
 // Before a commit only the way out and back matters, see test/run.js.
 const brief = !!process.env.EVERYDAY
+// The camera has a run of its own: node test/card.js --camera
+const lens = process.argv.includes('--camera')
 const flags = ['--enable-unsafe-swiftshader']
 const browser = await chromium.launch({ channel: 'chrome', args: flags })
 const errors = []
@@ -283,11 +285,99 @@ async function camera() {
   const guest = await open({}, '#card')
   await painted(guest)
   await guest.click('#card-camera')
-  await note(guest, 'camera is not available')
+  await note(guest, 'picture instead')
   assert.ok(await guest.locator('#card-leaf .front').isVisible())
   console.log('PASS camera')
 }
-await Promise.all([reveal(), roundTrip(), ...(brief ? [] : [refusals(), poses(), phone(390, 780), phone(320, 568), camera()])])
+// The camera says what it sees and what to do, and nothing behind it is painted.
+async function guidance(options, shot) {
+  const guest = await open({ reducedMotion: 'no-preference', ...options })
+  // A camera that can be pointed at one scene after another, and a count of what WebGL draws.
+  await guest.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + data)).blob())
+    const canvas = document.createElement('canvas'),
+      ctx = canvas.getContext('2d')
+    const tall = innerHeight > innerWidth
+    canvas.width = tall ? 1080 : 1920
+    canvas.height = tall ? 1920 : 1080
+    let scene = 'desk'
+    window.point = (at) => (scene = at)
+    setInterval(() => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.fillStyle = scene === 'night' ? '#0d0c0b' : '#8a7a68'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.translate(canvas.width / 2, canvas.height / 2)
+      ctx.rotate(-0.05)
+      if (scene === 'half') ctx.translate(0, tall ? 700 : 420)
+      if (scene === 'far') ctx.scale(0.42, 0.42)
+      if (!['desk', 'night'].includes(scene)) ctx.drawImage(image, -310, -434, 620, 868)
+      // Scratched beyond repair, but plainly a card.
+      if (scene === 'scratched' || scene === 'far') {
+        ctx.fillStyle = '#ddd'
+        ctx.fillRect(250, -340, 60, 680)
+        ctx.fillRect(-310, -200, 60, 540)
+      }
+    }, 40)
+    navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(25)
+    window.drawn = 0
+    for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+      const draw = WebGL2RenderingContext.prototype[name]
+      WebGL2RenderingContext.prototype[name] = function (...args) {
+        window.drawn++
+        return draw.apply(this, args)
+      }
+    }
+  }, card.bytes.toString('base64'))
+  const tip = (text) => guest.waitForFunction((t) => document.querySelector('#card-tip').textContent.includes(t), text, { timeout: 25000 })
+  const step = () => guest.$$eval('#card-steps li', (all) => all.findIndex((li) => li.hasAttribute('aria-current')))
+  const picture = (name) => shot && guest.screenshot({ path: `previews/card-camera-${shot}-${name}.png` })
+  await guest.click('#card')
+  // The camera opens while the card is still being painted.
+  await guest.waitForFunction(() => /[1-9]%/.test(document.querySelector('#card-save').textContent))
+  await guest.click('#card-camera')
+  await tip('Hold up your dragon card')
+  // One sample may still have been on its way.
+  await guest.waitForTimeout(300)
+  const before = await guest.evaluate(() => [window.drawn, document.querySelector('#card-save').textContent])
+  await picture('desk')
+  await guest.waitForTimeout(1200)
+  assert.deepEqual(await guest.evaluate(() => [window.drawn, document.querySelector('#card-save').textContent]), before, 'nothing is painted behind the camera')
+  assert.equal(await step(), 0)
+  assert.ok(!(await guest.locator('#card-poses').isVisible()))
+  await guest.evaluate(() => window.point('night'))
+  await tip('too dark')
+  await guest.evaluate(() => window.point('half'))
+  await tip('Show all four corners')
+  assert.equal(await step(), 1)
+  assert.equal(await guest.locator('#card-trace path').count(), 2)
+  await picture('half')
+  await guest.evaluate(() => window.point('far'))
+  await tip('closer')
+  await guest.evaluate(() => window.point('scratched'))
+  await tip('Hold still')
+  assert.equal(await step(), 2)
+  // The outline lies on the card, wherever the page has put the picture.
+  assert.equal(await guest.locator('#card-trace path').count(), 4)
+  await picture('whole')
+  assert.ok(await guest.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight))
+  // Without a card the painting carries on where it was.
+  await guest.click('#card-camera')
+  assert.ok(!(await guest.locator('#card-finder').isVisible()))
+  await painted(guest)
+  assert.ok((await guest.evaluate(() => window.drawn)) > before[0])
+  await guest.evaluate(() => window.point('card'))
+  await guest.click('#card-camera')
+  await tip('Here comes your dragon')
+  await picture('found')
+  await closed(guest)
+  assert.equal(await title(guest), 'Old Smoke 龍')
+  // The studio is live again.
+  const count = await guest.evaluate(() => window.drawn)
+  await guest.waitForFunction((n) => window.drawn > n + 20, count)
+  console.log('PASS guidance', shot)
+}
+if (lens) await Promise.all([camera(), guidance({}, 'desktop'), guidance({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true }, 'phone')])
+else await Promise.all([reveal(), roundTrip(), ...(brief ? [] : [refusals(), poses(), phone(390, 780), phone(320, 568)])])
 assert.deepEqual(errors, [])
 await browser.close()
 console.log('PASS cards')

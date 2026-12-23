@@ -2918,16 +2918,162 @@ dialog.carding {
     transition: none;
   }
 }
-#card-face video {
+/* The camera: a card-shaped frame to fill, dots on the corners it has found and
+   one hint at a time. */
+#card-finder {
+  --hue: var(--lav);
+  position: relative;
   z-index: 1;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
   border-radius: 18px;
   background: #0b0c13;
 }
-#card-face .mirror {
+#card-finder.found {
+  --hue: #9df0b8;
+}
+#card-finder[hidden],
+.scanning :is(.card-pose, #card-poses, #card-save, #card-note) {
+  display: none;
+}
+.scanning #card-leaf {
+  visibility: hidden;
+}
+#card-finder .lens,
+#card-video,
+#card-trace {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#card-video {
+  object-fit: cover;
+}
+.lens.mirror {
   transform: scaleX(-1);
+}
+#card-trace {
+  fill: none;
+  stroke: var(--hue);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#card-trace :is(polygon, path) {
+  vector-effect: non-scaling-stroke;
+}
+#card-trace polygon {
+  stroke-width: 4px;
+}
+#card-trace path {
+  stroke-width: 26px;
+}
+.found #card-trace polygon {
+  fill: #9df0b833;
+}
+.aim {
+  position: absolute;
+  aspect-ratio: 5 / 7;
+  /* Leaves a strip below for the hint. */
+  height: min(100% - 112px, 610px);
+  max-width: 92%;
+  translate: 0 -30px;
+  border-radius: 5% / 3.6%;
+  /* Shade around the frame, so it reads as the place for the card. */
+  box-shadow: 0 0 0 999px #07071270;
+  transition: opacity 0.2s;
+}
+.aim i {
+  position: absolute;
+  width: 15%;
+  aspect-ratio: 1;
+  border: 5px solid white;
+  filter: drop-shadow(0 1px 3px #000a);
+}
+.aim i:nth-child(1) {
+  inset: 0 auto auto 0;
+  border-width: 5px 0 0 5px;
+  border-top-left-radius: 14px;
+}
+.aim i:nth-child(2) {
+  inset: 0 0 auto auto;
+  border-width: 5px 5px 0 0;
+  border-top-right-radius: 14px;
+}
+.aim i:nth-child(3) {
+  inset: auto 0 0 auto;
+  border-width: 0 5px 5px 0;
+  border-bottom-right-radius: 14px;
+}
+.aim i:nth-child(4) {
+  inset: auto auto 0 0;
+  border-width: 0 0 5px 5px;
+  border-bottom-left-radius: 14px;
+}
+.whole .aim {
+  opacity: 0;
+}
+#card-tip {
+  position: absolute;
+  bottom: 18px;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 11px 20px;
+  border-radius: 22px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+  color: #22193b;
+  background: var(--hue);
+  box-shadow: 0 4px 18px #0008;
+}
+#card-steps {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#card-steps[hidden] {
+  display: none;
+}
+#card-steps li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid #ffffff12;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+}
+#card-steps svg {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+#card-steps b {
+  display: block;
+  font-size: 15px;
+  color: var(--text);
+}
+#card-steps [aria-current] {
+  border-color: var(--lav);
+  background: #c6b2ff14;
+}
+#card-steps [aria-current] :is(b, svg) {
+  color: white;
+}
+#card-steps .done :is(b, svg) {
+  color: #9df0b8;
 }
 .card-side {
   display: flex;
@@ -3047,9 +3193,30 @@ dialog #status:not(:empty) {
   #card-face {
     --tall: clamp(230px, calc(95svh - 385px), 620px);
   }
+  .scanning #card-face {
+    --tall: clamp(230px, calc(95svh - 245px), 720px);
+  }
   .card-side {
     height: auto;
     gap: 9px;
+  }
+  /* The hint in the picture says the rest. */
+  #card-steps {
+    flex-direction: row;
+    gap: 7px;
+  }
+  #card-steps li {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 9px 4px;
+    text-align: center;
+    font-size: 0;
+  }
+  #card-steps b {
+    font-size: 12px;
+    line-height: 1.25;
   }
   .card-side > h3,
   .card-load h3 {
