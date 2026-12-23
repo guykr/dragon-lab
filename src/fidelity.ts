@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Materials } from './mesh.ts'
-import { strandMaterial, vaneStrands } from './groom.ts'
+import { full, groomed, isHair, strandMaterial } from './groom.ts'
 import { gem, plated, plume, sail } from './scales.ts'
 
 export const samples = 16
@@ -23,6 +23,7 @@ export function stillFinishes(materials: Materials) {
     [materials.sail, sail(true)],
     [materials.vane, plume(true)],
     [materials.gem, gem(true)],
+    [materials.hair, strandMaterial(true)],
   ])
 }
 
@@ -31,7 +32,6 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
   const type = hdr ? T.HalfFloatType : T.UnsignedByteType
   const shot = new T.WebGLRenderTarget(1, 1, { type })
   const average = new T.WebGLRenderTarget(1, 1, { type, depthBuffer: false })
-  const hair = strandMaterial()
   const stills = stillFinishes(materials)
   let room: T.WebGLRenderTarget | undefined
   if (hdr) {
@@ -45,32 +45,18 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
   // with their parent dragon, including when changing parents in Combine.
   const prepared = new WeakMap<T.Group, (on: boolean) => void>()
   function prepare(root: T.Group) {
-    const swaps: [T.Mesh, T.Material, T.Material][] = [],
-      strands: T.Mesh[] = [],
-      owners: T.Mesh[] = []
+    const swaps: [T.Mesh, T.Material, T.Material][] = []
+    if (!root.getObjectByProperty('material', materials.hair)) groomed({ root }, materials)
     root.traverse((obj) => {
       if (!(obj instanceof T.Mesh)) return
       const still = stills.get(obj.material)
       if (still) swaps.push([obj, obj.material, still])
-      const geometry = obj.material === materials.vane ? vaneStrands(obj.geometry) : undefined
-      if (!geometry) return
-      let hairs: T.Mesh
-      if (obj instanceof T.SkinnedMesh) {
-        const skinned = new T.SkinnedMesh(geometry, hair)
-        skinned.bind(obj.skeleton, obj.bindMatrix)
-        hairs = skinned
-      } else hairs = new T.Mesh(geometry, hair)
-      hairs.frustumCulled = false
-      hairs.receiveShadow = true
-      hairs.visible = false
-      strands.push(hairs)
-      owners.push(obj)
     })
-    // Attach afterwards, so the walk above never visits its own additions.
-    for (const [i, hairs] of strands.entries()) owners[i].add(hairs)
     const detail = (on: boolean) => {
-      for (const [mesh, live, still] of swaps) mesh.material = on ? still : live
-      for (const mesh of strands) mesh.visible = on
+      for (const [mesh, live, still] of swaps) {
+        mesh.material = on ? still : live
+        if (isHair(mesh)) full(mesh, on)
+      }
     }
     prepared.set(root, detail)
     return detail

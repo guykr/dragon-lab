@@ -2,6 +2,7 @@ import * as T from 'three'
 import { maturity, random, weaned, type DNA } from './dna.ts'
 import type { expression } from './eyes.ts'
 import type { Stand } from './legs.ts'
+import { solid } from './mesh.ts'
 
 const { sin, PI, abs } = Math
 const ease = T.MathUtils.smootherstep
@@ -455,7 +456,7 @@ export function touched(root: T.Object3D, camera: T.Camera, spot: T.Vector2, rea
     best = new T.Vector3()
   let depth = Infinity
   root.traverseVisible((o) => {
-    if (!(o instanceof T.Mesh)) return
+    if (!solid(o)) return
     const { count } = o.geometry.attributes.position
     const stride = Math.max(1, Math.floor(count / 9000))
     for (let i = 0; i < count; i += stride) {
