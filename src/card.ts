@@ -36,6 +36,17 @@ const ready = () =>
     // Any other font still makes a card.
     .catch(() => {}))
 
+// The dragon of the logo, as in the header of the page.
+const logo = new Path2D(
+  'M4 27 14 12 10 3 24 10 39 4 31 15 45 12 35 22 43 24 35 32Q26 28 19 36L31 33 18 45 7 41 14 31 26 25 17 22 10 29 5 30ZM14 18 21 19 21 15Z',
+)
+function drawLogo(ctx: Ctx, x: number, y: number, size: number, fill: string | CanvasGradient) {
+  const path = new Path2D()
+  path.addPath(logo, new DOMMatrix([size / 48, 0, 0, size / 48, x - size / 2, y - size / 2]))
+  ctx.fillStyle = fill
+  ctx.fill(path, 'evenodd')
+}
+
 function drawIcon(ctx: Ctx, icon: Icon, x: number, y: number, size: number, color: string, weight = 2) {
   ctx.save()
   ctx.translate(x - size / 2, y - size / 2)
@@ -267,10 +278,115 @@ function drawJaw(ctx: Ctx, card: Card, p: Palette, metal: CanvasGradient) {
   }
 }
 
-export async function paintCard(target: HTMLCanvasElement, card: Card, sitting?: Sitting) {
+// The back that every card shares. It says nothing about the dragon on the other
+// side, and is only seen on screen, so no reader ever looks at it.
+const night: Palette = { ...palettes[0], main: '#8d72e6', light: '#d3c6ff', deep: '#3a2d70', ink: '#120e22', gum: '#4a2a5e' }
+export async function paintBack(target: HTMLCanvasElement) {
   await ready()
+  const ctx = target.getContext('2d')!,
+    p = night,
+    roll = random(48),
+    [x, y] = [W / 2, 930]
+  target.width = W
+  target.height = H
+  const metal = foil(ctx, p, 0)
+  ctx.beginPath()
+  ctx.roundRect(0, 0, W, H, 75)
+  ctx.clip()
+  ctx.fillStyle = metal
+  ctx.fillRect(0, 0, W, H)
+  // Scales, lit from the middle.
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(jaw.rim, jaw.rim, W - 2 * jaw.rim, H - 2 * jaw.rim, 62)
+  ctx.clip()
+  ctx.fillStyle = p.ink
+  ctx.fillRect(0, 0, W, H)
+  ctx.lineWidth = 4
+  for (let row = Math.ceil(H / 62); row >= -1; row--)
+    for (let col = -1; col < 19; col++) {
+      const left = (col + (row % 2 ? 0.5 : 0)) * 82,
+        top = row * 62,
+        glow = Math.max(0, 1 - Math.hypot(left + 41 - x, top + 50 - y) / 1250),
+        path = new Path2D(),
+        g = ctx.createLinearGradient(0, top + 30, 0, top + 100)
+      scale(path, left, top, 82, 100)
+      g.addColorStop(0, p.ink)
+      g.addColorStop(1, p.deep)
+      ctx.fillStyle = p.ink
+      ctx.fill(path)
+      ctx.globalAlpha = 0.12 + 0.88 * glow
+      ctx.fillStyle = g
+      ctx.fill(path)
+      ctx.globalAlpha = 0.06 + 0.5 * glow ** 1.6
+      ctx.strokeStyle = p.main
+      ctx.stroke(path)
+      ctx.globalAlpha = 1
+    }
+  ctx.restore()
+  ctx.lineWidth = 7
+  ctx.strokeStyle = metal
+  ctx.stroke(plate({ x: 62, y: 62, w: W - 124, h: H - 124 }, 74))
+
+  // An open mouth around the logo.
+  const disk = (r: number, fill: string | CanvasGradient) => {
+    ctx.fillStyle = fill
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, 7)
+    ctx.fill()
+  }
+  ctx.save()
+  ctx.shadowColor = '#000000b0'
+  ctx.shadowBlur = 60
+  ctx.shadowOffsetY = 18
+  disk(520, metal)
+  ctx.restore()
+  disk(506, p.gum)
+  const dark = ctx.createRadialGradient(x, y, 0, x, y, 480)
+  dark.addColorStop(0, p.deep)
+  dark.addColorStop(1, p.ink)
+  disk(484, dark)
+  const teeth = 40
+  for (let i = 0; i < teeth; i++) {
+    const long = jaw.cell * (i % 2 ? 5 : 8),
+      path = tooth(long, 70, roll),
+      g = ctx.createLinearGradient(0, 0, 0, long)
+    g.addColorStop(0, '#e0c9a4')
+    g.addColorStop(0.4, '#f4e7cc')
+    g.addColorStop(1, '#fffdf6')
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate((2 * Math.PI * i) / teeth)
+    ctx.translate(0, -492)
+    ctx.lineWidth = 6
+    ctx.strokeStyle = p.ink
+    ctx.stroke(path)
+    ctx.fillStyle = g
+    ctx.fill(path)
+    ctx.restore()
+  }
+  ctx.save()
+  ctx.shadowColor = p.main
+  ctx.shadowBlur = 70
+  const shine = ctx.createLinearGradient(x - 250, y - 250, x + 250, y + 250)
+  shine.addColorStop(0, '#ffffff')
+  shine.addColorStop(0.5, p.light)
+  shine.addColorStop(1, p.main)
+  drawLogo(ctx, x, y, 580, shine)
+  ctx.shadowColor = p.ink
+  ctx.shadowBlur = 40
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#ffffff'
+  write(ctx, 'Dragon Lab', x, 1720, 1100, 210, display + ', ' + plain, 700)
+  ctx.restore()
+}
+
+export async function paintCard(target: HTMLCanvasElement, card: Card, sitting: Sitting) {
+  await ready()
+  // Painted in software. A graphics card smooths small shapes a little differently
+  // the first time, and the same dragon has to give the same file.
   const d = card.dragon,
-    ctx = target.getContext('2d')!,
+    ctx = target.getContext('2d', { willReadFrequently: true })!,
     p = palettes[d.element],
     tier = rarity(d),
     metal = foil(ctx, p, tier),
@@ -320,7 +436,7 @@ export async function paintCard(target: HTMLCanvasElement, card: Card, sitting?:
     ctx.fillRect(art.x, art.y, art.w, art.h)
     ctx.globalCompositeOperation = 'source-over'
   }
-  if (sitting) ctx.drawImage(sitting.place, room.x, room.y)
+  ctx.drawImage(sitting.place, room.x, room.y)
   air(ctx, art, d.element, d.seed)
   ctx.restore()
   ctx.lineWidth = 12
@@ -329,7 +445,7 @@ export async function paintCard(target: HTMLCanvasElement, card: Card, sitting?:
   ctx.lineWidth = 7
   ctx.strokeStyle = metal
   ctx.stroke(window)
-  if (sitting?.figure) {
+  if (sitting.figure) {
     ctx.save()
     // Only what lies outside of the window, clear of the ground at its foot.
     const over = new Path2D()
@@ -345,6 +461,15 @@ export async function paintCard(target: HTMLCanvasElement, card: Card, sitting?:
     ctx.drawImage(sitting.figure, room.x, room.y)
     ctx.restore()
   }
+
+  // The logo is a watermark in the corner of the art, over all that is in it. Its
+  // shade keeps it visible on snow.
+  ctx.save()
+  ctx.globalAlpha = 0.7
+  ctx.shadowColor = p.ink
+  ctx.shadowBlur = 22
+  drawLogo(ctx, 1268, 1212, 124, '#ffffff')
+  ctx.restore()
 
   // Title: element, name and level.
   const [left, right] = [148, 1352]

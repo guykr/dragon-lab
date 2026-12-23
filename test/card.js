@@ -16,7 +16,7 @@ async function open(options = {}, hash = '', from = browser) {
   await page.waitForFunction(() => document.querySelectorAll('#lineup img[src]').length === 6)
   return page
 }
-const painted = (page) => page.waitForFunction(() => document.querySelector('#card-save').textContent === 'Download card' && document.querySelector('#card-face canvas:not(.draft)'))
+const painted = (page) => page.waitForFunction(() => document.querySelector('#card-save').textContent === 'Download card' && document.querySelector('#card-leaf.up .front'))
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('dragon-lab:1') || '[]'))
 const title = (page) => page.locator('h1').innerText()
 async function exported(page) {
@@ -183,6 +183,47 @@ async function poses() {
   assert.equal(await title(guest), 'Old Smoke 龍')
   console.log('PASS poses')
 }
+// The card waits face down, and only turns over when it is finished.
+async function reveal() {
+  const guest = await open({ reducedMotion: 'no-preference' })
+  const leaf = guest.locator('#card-leaf')
+  // Notes every state in which the picture side can be seen.
+  await guest.evaluate(() => {
+    window.seen = []
+    const leaf = document.querySelector('#card-leaf')
+    const look = () => {
+      if (leaf.checkVisibility() && new DOMMatrix(getComputedStyle(leaf).transform).m11 > 0) window.seen.push(leaf.querySelector('.front')?.width ?? 0)
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  const rest = () => guest.waitForFunction(() => getComputedStyle(document.querySelector('#card-leaf')).transform === 'none')
+  // Looks right after the click, before a card could be ready.
+  const facing = (selector) =>
+    guest.evaluate((s) => {
+      document.querySelector(s).click()
+      const leaf = document.querySelector('#card-leaf')
+      return [leaf.getAttribute('aria-label'), leaf.querySelectorAll('.front').length]
+    }, selector)
+  assert.deepEqual(await facing('#card'), ['A card, face down', 0])
+  await painted(guest)
+  await rest()
+  assert.match(await leaf.getAttribute('aria-label'), /^Card of /)
+  // Another pose, and a change of mind on the way: one new card comes up.
+  await guest.evaluate(() => (window.old = document.querySelector('#card-leaf .front')))
+  await facing('#card-poses [data-value=curious]')
+  assert.equal((await facing('#card-poses [data-value=gaze]'))[0], 'A card, face down')
+  await painted(guest)
+  await rest()
+  assert.ok(await guest.evaluate(() => !window.old.isConnected && document.querySelectorAll('#card-leaf canvas').length === 2))
+  const seen = await guest.evaluate(() => window.seen)
+  assert.ok(seen.length && seen.every((width) => width === 1500), 'never an empty card: ' + [...new Set(seen)])
+  // Closing in the middle leaves the next visit face down.
+  await guest.keyboard.press('Escape')
+  await closed(guest)
+  assert.deepEqual(await facing('#card'), ['A card, face down', 0])
+  console.log('PASS reveal')
+}
 async function phone(width, height) {
   const guest = await open({ viewport: { width, height }, isMobile: true, hasTouch: true })
   await guest.screenshot({ path: `previews/card-studio-${width}.png` })
@@ -237,10 +278,10 @@ async function camera() {
   await painted(guest)
   await guest.click('#card-camera')
   await note(guest, 'camera is not available')
-  assert.ok(await guest.locator('#card-face canvas').isVisible())
+  assert.ok(await guest.locator('#card-leaf .front').isVisible())
   console.log('PASS camera')
 }
-await Promise.all([roundTrip(), refusals(), poses(), phone(390, 780), phone(320, 568), camera()])
+await Promise.all([reveal(), roundTrip(), refusals(), poses(), phone(390, 780), phone(320, 568), camera()])
 assert.deepEqual(errors, [])
 await browser.close()
 console.log('PASS cards')
