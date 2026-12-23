@@ -20,6 +20,7 @@ export function crown(out: Hide, f: Field, kit: Kit, head: Head) {
     dim(mixC(dim(P.horn, 0.62), mixC(P.horn, P.tip, 0.4), t), 0.88 + 0.12 * Math.abs(Math.cos(a)))
 
   if (d.crown === 6) return
+  if (d.crown === 4 && head.rooted) return head.scimitar(out, f)
   if (kit.cub) {
     // The horns of a cub grow from its own round skull.
     const ear = d.crown === 3 || d.crown === 5
@@ -189,30 +190,61 @@ export function circlet(out: Hide, f: Field, kit: Kit, seat: Head['seat'], size:
   crystal(out, stone, [-0.55, -1, 0], 10 * u, 3.4 * u, (t) => mixC(dim(P.glow, 0.6), P.glow, t), anchor)
 }
 
-// A cub's crown is a small jewelled ring on top of its head.
-function tiara(out: Hide, f: Field, kit: Kit) {
+// A cub's crown is a small one of solid gold, with five points and a stone in each.
+function tiara(plain: Hide, f: Field, kit: Kit) {
+  const out = plain.gilded()
   const { hs, face, palette: P, preview } = kit
-  const gold = (t: number, a = 0): Rgb => mixC(hex('8a5518'), hex('ffcf6a'), 0.4 + 0.45 * Math.abs(Math.cos(a + 0.5)) + 0.15 * t)
+  const gold = (t: number, a = 0): Rgb => mixC(hex('a8691a'), hex('ffdc82'), 0.34 + 0.5 * Math.abs(Math.cos(a + 0.5)) + 0.2 * t)
   const top = f.cast(face(-0.2, 0.1), [0, 1, 0])
-  const R = 0.28 * hs,
-    tilt = 0.2
+  const R = 0.29 * hs,
+    tilt = 0.2,
+    points = 5
   const ring = (a: number, lift: number, wide = 1): V => {
     const x = Math.cos(a) * R * wide,
       z = Math.sin(a) * R * wide,
-      y = (lift - 0.05) * hs
+      y = (lift - 0.07) * hs
     return [top[0] + x * Math.cos(tilt) - y * Math.sin(tilt), top[1] + x * Math.sin(tilt) + y * Math.cos(tilt), z]
   }
-  const n = 24
-  for (const [lift, r] of [[0, 0.036], [0.1, 0.026]])
-    thorn(out, Array.from({ length: n + 1 }, (_, i) => ring((i / n) * Math.PI * 2, lift)), [r * hs, r * hs], gold, { steps: preview ? 24 : 48, sides: 7, anchor: top })
-  for (let i = 0; i < 8; i++) {
-    const a = ((i + 0.5) / 8) * Math.PI * 2,
-      tall = i % 2 ? 0.27 : 0.36
-    thorn(out, [ring(a, 0.03), ring(a, 0.6 * tall, 1.06), ring(a, tall, 1.16)], [0.05 * hs, 0.03 * hs, 0.004 * hs], gold, { steps: 8, sides: 7, anchor: top })
-    const bead = ring(a, tall, 1.16)
-    thorn(out, [add(bead, [0, 1, 0], -0.03 * hs), bead, add(bead, [0, 1, 0], 0.03 * hs)], [0, 0.03 * hs, 0], gold, { steps: 6, sides: 7, anchor: top })
-    const o = ring(a, 0.05, 1.03)
+  // The first point stands over the brow, taller than the rest.
+  const rise = (a: number) => {
+    const turn = (((a - Math.PI) / (2 * Math.PI)) * points + 2 * points) % points,
+      off = Math.abs(turn - Math.round(turn)) * 2
+    return 0.17 + (Math.round(turn) % points ? 0.25 : 0.33) * (1 - off) ** 1.35
+  }
+  // Outside up to the rim and down again inside.
+  const n = preview ? 40 : 100,
+    wall = preview ? [0, 1] : [0, 0.25, 0.5, 0.75, 1],
+    m = 2 * wall.length
+  const pos: number[] = [],
+    idx: number[] = [],
+    col: Rgb[] = []
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 2 * Math.PI,
+      tall = rise(a)
+    for (let j = 0; j < m; j++) {
+      const inside = j >= wall.length,
+        v = wall[inside ? m - 1 - j : j]
+      pos.push(...ring(a, v * tall, (inside ? 0.9 : 1) + 0.16 * v * tall))
+      // Chased with fine scrolls.
+      const work = 0.5 + 0.5 * Math.sin(a * 20 + 5 * Math.sin(v * tall * 26))
+      col.push(dim(gold(v, inside ? 1.1 : 0.7 * work), inside ? 0.55 : 0.82 + 0.22 * work))
+      const q = i * m + j,
+        r = ((i + 1) % n) * m + j
+      if (j) idx.push(q - 1, r - 1, q, r - 1, r, q)
+    }
+  }
+  out.put('claw', pos, idx, (i) => col[i], { anchor: top })
+  const N = preview ? 20 : 48
+  for (const [lift, r] of [[0, 0.032], [0.13, 0.02]])
+    thorn(out, Array.from({ length: 25 }, (_, i) => ring((i / 24) * Math.PI * 2, lift, 1.02)), [r * hs, r * hs], gold, { steps: N, sides: preview ? 5 : 7, anchor: top })
+  for (let i = 0; i < points; i++) {
+    const a = Math.PI + (i / points) * Math.PI * 2,
+      tall = rise(a)
+    const bead = ring(a, tall + 0.02, 1.06),
+      size = (i ? 0.034 : 0.042) * hs
+    thorn(out, [add(bead, [0, 1, 0], -size), bead, add(bead, [0, 1, 0], size)], [0, size, 0], gold, { steps: 6, sides: 7, anchor: top })
+    const o = ring(a, i ? 0.07 : 0.19, 1.04)
     const away = unit([o[0] - top[0], 0, o[2]])
-    crystal(out, o, away, 0.05 * hs, 0.036 * hs, () => (i % 2 ? hex('d9262e') : mixC(P.glow, [1, 1, 1], 0.2)), top)
+    crystal(out, o, away, 0.05 * hs, (i ? 0.032 : 0.05) * hs, () => (i % 2 ? mixC(P.glow, [1, 1, 1], 0.2) : hex('d9262e')), top)
   }
 }

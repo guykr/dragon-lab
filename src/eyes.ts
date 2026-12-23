@@ -49,6 +49,10 @@ export function cornea() {
       pigment*=1.-.52*smoothstep(.47,.868,r)*smoothstep(-.46,.3,lens.y);
       // Cast the brow across the upper iris, leaving a bright crescent below.
       pigment*=1.-age*.68*smoothstep(-.28,.59,lens.y+.26*lens.x*lens.x-.18*lens.x);
+      // The very young have deep, saturated color above and a wide soft window in it.
+      float baby=clamp(1.-age*3.1,0.,1.);
+      vec3 rich=diffuseColor.rgb/max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
+      pigment*=mix(vec3(1.),mix(vec3(1.12),.2+.8*rich*rich,smoothstep(-.5,.42,lens.y)),.85*baby);
       vec3 dark=vec3(.003,.002,.004);
       // Warm, shaded inner canthus, seen only in the corner of the eye.
       dark+=vec3(.096,.043,.021)*smoothstep(.712,.994,-lens.x);
@@ -65,13 +69,13 @@ export function cornea() {
       float frame=(1.-.78*exp(-abs(pane.x+.29)*35.))*(1.-.52*exp(-abs(pane.y-.13)*29.));
       float bounce=exp(-abs(q.y+.57-.25*q.x*q.x)*20.)*(1.-smoothstep(.12,.63,abs(q.x)));
       float glint=length((q-vec2(-.284,.348))*vec2(.84,1.16));
-      float reflection=(1.-smoothstep(.038,.098+.032*age,glint))+.104*exp(-glint*9.);
+      float reflection=(1.-smoothstep(.038+.03*baby,.098+.032*age+.05*baby,glint))+.104*exp(-glint*9.);
       reflection+=.68*(1.-smoothstep(.017,.045,length(q-vec2(-.171,.394))));
       float edge=length(lens*vec2(1.,1.055));
       float fresnel=smoothstep(.62,.98,edge);
       float meniscus=exp(-abs(edge-.854)*42.)*max(0.,-lens.y);
       eye*=1.-.33*(1.-age)*smoothstep(.36,.82,lens.y+.23*lens.x*lens.x);
-      eye+=(1.-smoothstep(.77,1.,edge))*(vec3(.107,.132,.174)*sky*frame+vec3(.066,.042,.023)*bounce+
+      eye+=(1.-smoothstep(.77,1.,edge))*(vec3(.107,.132,.174)*sky*frame*(1.+1.4*baby)+vec3(.066,.042,.023)*bounce+
         vec3(1.,.95,.86)*reflection*(1.+.76*age)+vec3(.036,.047,.062)*smoothstep(.13,.78,q.y)*fresnel);
       eye+=age*diffuseColor.rgb*(.066+.184*exp(-abs(r-.496)*9.))*(1.-smoothstep(.38,.94,r))*smoothstep(.91,1.32,pupil);
       eye+=vec3(.27,.22,.16)*(meniscus+.44*exp(-45.*length(q-vec2(.414,-.5))));

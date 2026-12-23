@@ -1,13 +1,14 @@
 import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
-import { add, cross, dim, mixC, step, unit, vane, type Hide, type Rgb } from '../../plating.ts'
-import { claws, forejoints, hindjoints, foreleg, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
+import { add, cross, dim, mixC, mixV, step, unit, vane, type Hide, type Rgb } from '../../plating.ts'
+import { claws, forejoints, hindjoints, foreleg, growing, hindleg, muscle, tailMass, type Foreleg, type Hindleg } from '../limbs.ts'
 import { mane } from '../mane.ts'
+import { plumes } from '../pelt.ts'
 import { PART, type Body, type Kit, type Plan } from '../types.ts'
 
 // Gryphon, grown: seated upright, deep-breasted and feathered to the elbow.
 // Landmarks come from docs/references/adult-storm-turnaround.png.
-const fore: Foreleg = {
+const grown: Foreleg = {
   blade: [694, 620, 42],
   shoulder: [662, 676, 62],
   elbow: [690, 768, 66],
@@ -44,12 +45,37 @@ const standing: Hindleg = {
   paw: { size: 1, reach: 1.1 },
 }
 
+// A chick stands straight on stout legs.
+const chickFore: Foreleg = {
+  blade: [690, 640, 34],
+  shoulder: [672, 690, 54],
+  elbow: [678, 770, 68],
+  wrist: [670, 850, 72],
+  ball: [652, 890, 74],
+  bulk: 1.3,
+  paw: { size: 1.3, reach: 0.78, splay: 0.9 },
+}
+const chickHind: Hindleg = {
+  hip: [880, 690, 40],
+  thigh: [872, 752, 60],
+  knee: [850, 800, 72],
+  hock: [896, 838, 74],
+  ankle: [890, 864, 75],
+  ball: [866, 890, 76],
+  bulk: 1.35,
+  paw: { size: 1.2, reach: 0.78, splay: 0.9 },
+}
+
 function build(kit: Kit): Body {
   const { at, near, j, d, palette: P, rng, spikes, k, preview, up } = kit
-  const hind = up ? standing : seated
+  // What only the hatchling has.
+  const chick = up ? step(kit.cub, 0.5, 1) : 0
+  const fore = growing(grown, chickFore, chick),
+    hind = up ? growing(standing, chickHind, chick) : seated
+  const many = plumes(kit)
   // The tail of a chick is short.
   type Knot = [x: number, y: number, z: number, r: number]
-  const short = ([x, y, z, r]: Knot): Knot => (up ? [905 + (x - 905) * (1 - 0.55 * kit.cub), 698 + (y - 698) * (1 - 0.4 * kit.cub), z, r] : [x, y, z, r])
+  const short = ([x, y, z, r]: Knot, i: number): Knot => (up ? [905 + (x - 905) * (1 - 0.55 * kit.cub), 698 + (y - 698) * (1 - 0.4 * kit.cub) + chick * [0, 8, 6, 18, 42, 84, 126][i], z, r] : [x, y, z, r])
   const tail = ((up ? [
     [905, 698, 0, 50],
     [972, 730, 0, 42],
@@ -75,8 +101,10 @@ function build(kit: Kit): Body {
     f.cone(j(720, 660, 0, 48), up ? j(858, 678, 0, 48) : j(850, 752, 0, 48), { ...trunk, flow: up ? [1, -0.1, 0] : [1, -0.6, 0] })
     f.cone(up ? j(868, 698, 0, 58) : j(845, 784, 0, 58), up ? j(915, 702, 0, 48) : j(895, 806, 0, 48), trunk)
     // Neck swells into a long, keeled breast.
-    f.chain([j(652, 462, 0, 37), j(652, 520, 0, 41), j(640, 576, 0, 52)], { ...plumed, scale: 0.105 })
-    f.chain([j(640, 576, 0, 52), j(626, 640, 0, 66), j(640, 706, 0, 62)], { ...plumed, scale: 0.14 })
+    // That of a chick slopes off, or it stands out like a shelf when the head turns.
+    const crop = j(640 + 24 * chick, 576 + 6 * chick, 0, 52 - 8 * chick)
+    f.chain([j(652 + 10 * chick, 462, 0, 37), j(652 + 12 * chick, 520, 0, 41 - 3 * chick), crop], { ...plumed, scale: 0.105 })
+    f.chain([crop, j(626 + 28 * chick, 640 + 26 * chick, 0, 66 - 4 * chick), j(640 + 12 * chick, 706, 0, 62)], { ...plumed, scale: 0.14 })
     f.cone(j(640, 706, 0, 58), j(676, 770, 0, 30), { ...plumed, scale: 0.13 })
     tailMass(f, kit, tail, [0.13, 0.135, 0.13, 0.12, 0.11, 0.09])
     for (const s of [1, -1]) {
@@ -104,10 +132,20 @@ function build(kit: Kit): Body {
     dim(mixC(mixC(P.deep, P.skin, 0.8), mixC(P.tip, P.glow, 0.3), step(t, 0.15, 1)), 0.94 + 0.12 * x)
   function ornaments(out: Hide, f: Field) {
     // A chick's plumage is loose and shaggy.
+    // The bib stays free of brown feathers, and those of the bib keep to it.
+    const facing = (p: V, n: V) => (f.sample(...p).part === PART.limb ? 0 : -n[0] - 0.3 * n[1])
+    const skip = chick ? (p: V, n: V) => facing(p, n) > 0.42 : undefined
     if (kit.cub)
-      mane(out, f, kit, { path: [at(630, 600), at(690, 690), at(785, up ? 700 : 742), at(890, up ? 704 : 790)], count: 680 * kit.cub, spread: 3.14, young: 1, length: () => 0.56, width: 0.2, lift: 0.36, curl: [0.04, -0.16, 0], color: (t, x, tone) => dim(mixC(mixC(P.deep, P.skin, 0.5), mixC(P.skin, P.tip, 0.15 + 0.45 * tone), step(t, 0.1, 1)), 0.94 + 0.12 * x) })
+      mane(out, f, kit, { skip, path: [...(chick ? [at(676, 570), at(708, 636)] : [at(630, 600), at(690, 690)]), at(785, up ? 700 : 742), at(890, up ? 704 : 790), ...(chick ? [at(975, 745)] : [])], count: 680 * kit.cub + 620 * chick, spread: 3.14 - 0.95 * chick, young: 1, length: () => 0.56 - 0.2 * chick, width: 0.2 + 0.08 * chick, lift: 0.36, curl: [0.04, -0.16, 0], color: (t, x, tone) => dim(mixC(mixC(P.deep, P.skin, 0.5), mixC(mixC(P.skin, P.tip, 0.15 + 0.45 * tone), many(tone), kit.cub), step(t, 0.1, 1)), 0.94 + 0.12 * x) })
     if (kit.cub)
-      mane(out, f, kit, { path: [near(8, 14), at(644, 560), at(640, 640), at(676, 740)], up: [-1, 0, 0], count: 230 * kit.cub, spread: 0.95, reach: 0.8, young: 1, length: (t) => 0.42 - 0.08 * t, width: 0.2, lift: 0.4, curl: [0, -0.14, 0], color: (t, x, tone) => dim(mixC(mixC(P.belly, P.skin, 0.45), mixC(P.belly, [1, 1, 1], 0.3 * tone), step(t, 0.05, 0.7)), 0.94 + 0.12 * x) })
+      mane(out, f, kit, { skip: chick ? (p, n) => facing(p, n) < 0.3 : undefined, path: [near(8, 14), at(644, 560), at(640, 640), at(676, 740), ...(chick ? [at(790, 760)] : [])], up: [-1, 0, 0], count: 230 * kit.cub + 430 * chick, spread: 0.95 + 0.25 * chick, reach: 0.8, young: 1, length: (t) => 0.42 - 0.08 * t - 0.15 * chick, width: 0.2 + 0.12 * chick, lift: 0.4, curl: [0, -0.14, 0], color: (t, x, tone) => dim(mixC(mixC(P.belly, P.skin, 0.45), mixC(mixC(P.belly, P.warm, 0.2 * chick * (1 - tone)), [1, 1, 1], 0.3 * tone * (1 - 0.8 * chick)), step(t, 0.05, 0.7)), 0.94 + 0.12 * x) })
+    if (chick)
+      for (const s of [1, -1])
+        for (const { path, count } of [
+          { path: [at(700, 590, 24 * s), at(676, 700, 58 * s), at(670, 850, 72 * s)], count: 260 },
+          { path: [at(900, 650, 34 * s), at(876, 750, 62 * s), at(886, 850, 74 * s)], count: 190 },
+        ])
+          mane(out, f, kit, { skip, path, count: count * chick, spread: 2.5, up: [0.5, 0, s], young: 1, length: (t) => 0.33 - 0.12 * t, width: 0.27, lift: 0.3, curl: [0.03, -0.12, 0], color: (t, x, tone) => dim(mixC(mixC(P.deep, P.skin, 0.4), many(0.85 * tone), step(t, 0.1, 1)), 0.94 + 0.12 * x) })
     // A loose mane behind the neck, then barbed plumes down the back and tail.
     mane(out, f, kit, {
       path: [near(20, 0), at(664, 500), at(668, 550), at(690, 604)],
@@ -213,5 +251,6 @@ export const gryphon: Plan = {
     },
   },
   wing: { at: [690, 612, 50], size: 1 },
+  cub: { plumes: true, head: 0.96, seat: [0, -0.72], wing: [800, 622, 44] },
   build,
 }

@@ -3,6 +3,7 @@ import type { V } from '../../mesh.ts'
 import { add, dim, mixC, mixV, step, thorn, unit, type Hide, type Rgb } from '../../plating.ts'
 import { hex } from '../tones.ts'
 import { milk } from '../youth.ts'
+import { earFin, frill } from '../finery.ts'
 import { fan } from '../webs.ts'
 import { PART, type Coating, type Head, type HeadPlan, type Kit } from '../types.ts'
 
@@ -99,7 +100,9 @@ function build(kit: Kit): Head {
     base: (p, n, s, q) => (mouthSide(n, q) ? inside : undefined),
   }
 
-  const silver = (t: number): Rgb => mixC(dim(P.horn, 0.62), mixC(P.horn, P.tip, 0.45), t ** 0.7)
+  // The horns of a young swimmer still have the blue of the fins they grew from.
+  const blue = kit.plan.fins ? 0.6 * step(kit.youth, 0.4, 0.66) : 0
+  const silver = (t: number): Rgb => mixC(mixC(dim(P.horn, 0.62), mixC(P.horn, P.tip, 0.45), t ** 0.7), mixC(P.skin, P.deep, 0.5 * t), blue)
   const ivory = (t: number): Rgb => mixC(hex('cfcab8'), hex('f3efdf'), step(t, 0, 0.45))
 
   // Long horns, keeled in front, with a few old growth steps.
@@ -109,18 +112,24 @@ function build(kit: Kit): Head {
       const H = (x: number, y: number, z: number) =>
         h(646 + (x - 646) * horns, 316 + (y - 316) * horns + 14 * kit.youth, s * (30 + (z - 30) * horns))
       // Swimmers hatch with soft, ear-like fins that turn to horn.
-      const fin = kit.plan.fins ? kit.cub : 0
-      const hr = hk * (0.55 + 0.45 * horns) * (1 + 0.45 * fin)
+      const fin = kit.plan.fins ? Math.max(kit.cub, 0.24 * step(kit.youth, 0.4, 0.66)) : 0
+      const hr = hk * (0.55 + 0.45 * horns) * (1 + 0.2 * kit.cub)
+      const path = [H(634, 326, 27), H(664, 299, 42), H(702, 274, 58), H(744, 248, 71), H(778, 224, 76), H(799, 208, 73)],
+        thick = [16, 16.5, 15, 11, 5.6, 0.3].map((r) => r * hr)
+      if (fin) {
+        earFin(out, kit, s, fin, { path, r: thick, color: silver })
+        continue
+      }
       thorn(
         out,
-        [H(634, 326, 27), H(664, 299, 42), H(702, 274, 58), H(744, 248, 71), H(778, 224, 76), H(799, 208, 73)],
-        [16, 16.5, 15, 11, 5.6, 0.3].map((r) => r * hr),
-        (t, a) => dim(mixC(silver(step(t, 0.15, 0.95)), mixC(P.skin, P.warm, 0.7 * t), 0.95 * fin), 0.86 + 0.16 * Math.abs(Math.cos(a)) + 0.05 * Math.sin(a * 9 + t * 14)),
+        path,
+        thick,
+        (t, a) => dim(silver(step(t, 0.15, 0.95)), 0.86 + 0.16 * Math.abs(Math.cos(a)) + 0.05 * Math.sin(a * 9 + t * 14)),
         {
           sides: kit.preview ? 8 : 16,
           steps: kit.preview ? 16 : 56,
-          rings: fin === 1 ? 0 : 6,
-          ringDepth: 0.06 * (1 - fin),
+          rings: 6,
+          ringDepth: 0.06,
           keel: 0.24,
           flat: 0.82,
           anchor: h(640, 322, 26 * s),
@@ -129,6 +138,7 @@ function build(kit: Kit): Head {
     }
   }
   function ornaments(out: Hide, f: Field) {
+    const bald = kit.plan.fins && kit.cub === 1
     for (const s of [1, -1]) {
       // Webbed cheek frill.
       const web = kit.plan.fins
@@ -149,7 +159,8 @@ function build(kit: Kit): Head {
         ray(root(646, 367, 47), 706, 390, 78, 3),
         ray(root(640, 379, 45), 675, 408, 63, 4),
       ]
-      rays.forEach((r, i) =>
+      if (web && kit.cub) frill(out, f, kit, s, rays, [6 * hk, 0, -7 * hk * s])
+      else rays.forEach((r, i) =>
         thorn(out, r, [5.8 - 0.6 * i, 3.4 - 0.35 * i, 0].map((x) => x * hk), web ? (t) => mixC(mixC(P.skin, P.warm, 0.5), P.tip, t) : silver, {
           steps: 10,
           sides: 7,
@@ -157,7 +168,7 @@ function build(kit: Kit): Head {
           anchor: r[0],
         }),
       )
-      if (web)
+      if (web && !kit.cub)
         fan(
           out,
           rays,
@@ -197,7 +208,7 @@ function build(kit: Kit): Head {
         )
       }
       // Small teeth on the crown between the horns.
-      for (let i = 0; i < 5; i++) {
+      for (let i = bald ? 5 : 0; i < 5; i++) {
         const t = i / 4
         spike(
           out,
@@ -212,7 +223,7 @@ function build(kit: Kit): Head {
       teeth(out, s, false)
     }
     // Center line of the crest.
-    for (let i = 0; i < 6; i++) {
+    for (let i = bald ? 6 : 0; i < 6; i++) {
       const t = i / 5
       spike(
         out,
@@ -286,6 +297,7 @@ function build(kit: Kit): Head {
     jawOrnaments,
     seat: { horn: [642, 320, 28], ear: [652, 336, 40], brow: [600, 322, 0], back: [664, 314, 0], u: 1.48 },
     scimitar,
+    rooted: !!kit.plan.fins && !!kit.cub,
   }
 }
 

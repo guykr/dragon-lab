@@ -88,7 +88,7 @@ export interface Plan {
   wing: { at: V; size: number; yaw?: number; pitch?: number; roll?: number }
   // How a hatchling carries its head: its size, and the point of it, seen from the
   // middle of the skull, that rests on the nape.
-  cub?: { head?: number; seat?: [number, number]; ruff?: number } // `ruff` is how long the down stands around its face
+  cub?: { head?: number; seat?: [number, number]; ruff?: number; wing?: V; plumes?: boolean } // `ruff` is how long the down stands around its face, `wing` where its wings sit, `plumes` gives its feathers several tones
   build: (kit: Kit) => Body
 }
 // The coat of a furry lineage once grown.
@@ -159,6 +159,7 @@ export interface Head {
   // Where crowns grow, in head pixels. `u` is one percent of the head's length.
   seat: { horn: V; ear: V; brow: V; back: V; u: number }
   scimitar: (out: Hide, f: Field) => void
+  rooted?: boolean // it already draws them where a cub's round skull carries them
 }
 export interface WingShape {
   plate?: Body['plate']
@@ -170,6 +171,7 @@ export interface WingShape {
   inner?: V[]
   claws?: number
   thickness?: number
+  whole?: number // one for a young membrane without tears
   knuckles?: number[]
   web?: (u: number, v: number, panel: number) => Rgb
   ornaments?: (out: Hide, w: (x: number, y: number, z: number) => V, arm?: Field) => void

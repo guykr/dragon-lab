@@ -4,6 +4,7 @@ import { knob } from '../../dna.ts'
 import { add, cross, dim, mixC, mixV, step, thorn, unit, vane, type Hide, type Rgb } from '../../plating.ts'
 import { mandible } from '../beak.ts'
 import { circlet } from '../crowns.ts'
+import { plumes } from '../pelt.ts'
 import { hex } from '../tones.ts'
 import { PART, type Coating, type Head, type HeadPlan, type Kit } from '../types.ts'
 
@@ -13,7 +14,7 @@ const eye: V = [567.5, 443.5, 24.5]
 // to bronze with age, but it is always there. A `flesh` color replaces both.
 export function hooked(out: Hide, kit: Kit, face: Field, inner: V, unit: number, lower: boolean, flesh?: Rgb) {
   const { youth, preview, palette: P } = kit
-  const gold = hex('eda63a'),
+  const gold = mixC(hex('eda63a'), hex('f2b02a'), kit.cub),
     bronze = mixC(P.horn, hex('b8752c'), 0.72)
   const horn = flesh ?? mixC(bronze, gold, 0.95 * youth ** 0.7)
   const tone = {
@@ -23,8 +24,8 @@ export function hooked(out: Hide, kit: Kit, face: Field, inner: V, unit: number,
   }
   // Plant the root behind the skin, wherever this face ends.
   // A chick's is a small one.
-  const front = face.cast(mixV(inner, kit.face(-0.3, -0.2), kit.cub), [-1, 0, 0])
-  const g = unit * (0.86 + 0.1 * youth) * (1 - kit.cub) + 0.0125 * kit.hs * kit.cub,
+  const front = face.cast(mixV(inner, kit.face(-0.3, -0.24), kit.cub), [-1, 0, 0])
+  const g = unit * (0.86 + 0.1 * youth) * (1 - kit.cub) + 0.0097 * kit.hs * kit.cub,
     long = (1 - 0.22 * youth) * (1 + 0.8 * (knob(kit.d, 'muzzle') / 100 - 1))
   const place = (x: number, y: number, z: number): V => [
     front[0] + (x + 7) * g * (x < 0 ? long : 1),
@@ -125,8 +126,56 @@ function build(kit: Kit): Head {
 
   const plume = (t: number, x: number): Rgb =>
     dim(mixC(mixC(P.deep, P.skin, 0.75), mixC(P.warm, P.tip, 0.35), step(t, 0.1, 1)), 0.94 + 0.12 * x)
+  // Long feathers that sweep back from the cheeks and the crown of a chick.
+  function sweep(out: Hide, f: Field) {
+    const { cub, hs, face } = kit
+    const many = plumes(kit),
+      spare = rng
+    const one = (x: number, y: number, z: number, dir: V, len: number, tone: number, s: number, wide = 0.15) => {
+      const o = f.settle(face(x, y, z)),
+        n = f.normal(...o),
+        way = unit(dir),
+        L = len * hs * cub * (0.92 + 0.16 * spare())
+      const tip = many(tone),
+        root = mixC(P.deep, tip, 0.45)
+      vane(out, add(o, n, -0.03 * hs), way, add(cross(n, way), n, 0.5 * s), L, L * wide, (t, x) => dim(mixC(root, tip, step(t, 0.05, 0.6)), 0.92 + 0.14 * x), {
+        seed: Math.floor(spare() * 16),
+        rows: kit.preview ? 5 : 9,
+        point: 0.55,
+        curl: [0.02, 0.1, 0],
+        camber: 0.3,
+        anchor: o,
+      })
+    }
+    for (const s of [1, -1]) {
+      const rows: [x: number, y: number, z: number, dx: number, dy: number, dz: number, len: number, tone: number][] = [
+        [0.12, 0.6, 0.62, 0.9, 0.52, 0.32, 0.8, 0.8],
+        [0.2, 0.44, 0.76, 0.95, 0.36, 0.42, 0.88, 0.95],
+        [0.24, 0.28, 0.84, 1, 0.2, 0.48, 0.84, 0.78],
+        [0.24, 0.12, 0.87, 1, 0.05, 0.5, 0.78, 0.94],
+        [0.22, -0.04, 0.88, 1, -0.1, 0.5, 0.74, 0.7],
+        [0.18, -0.2, 0.86, 0.96, -0.24, 0.5, 0.68, 0.93],
+        [0.1, -0.35, 0.8, 0.9, -0.38, 0.46, 0.72, 0.6],
+        [0.0, -0.48, 0.7, 0.8, -0.5, 0.42, 0.56, 0.9],
+        [0.02, 0.42, 0.8, 0.95, 0.4, 0.4, 0.62, 0.4],
+        [0.06, 0.2, 0.9, 1, 0.14, 0.45, 0.66, 0.5],
+        [0.05, 0.0, 0.92, 1, -0.04, 0.45, 0.6, 0.9],
+        [0.0, -0.18, 0.9, 0.95, -0.24, 0.42, 0.52, 0.45],
+        [-0.08, -0.34, 0.84, 0.88, -0.4, 0.4, 0.44, 0.75],
+      ]
+      for (const [x, y, z, dx, dy, dz, len, tone] of rows) one(x, y, s * z, [dx, dy, dz * s], len, tone, s, 0.13)
+    }
+    // And a loose crest behind the brow.
+    for (let i = 0; i < 13; i++) {
+      const z = ((i % 5) - 2) * 0.13,
+        x = 0.12 + 0.13 * Math.floor(i / 5)
+      one(x, 0.8, z, [0.72 + 0.4 * x, 0.72 - 0.5 * x, 0.5 * z], 0.66 - 0.14 * Math.abs(i % 5 - 2), i % 3 ? 0.25 + 0.5 * spare() : 0.93, z < 0 ? -1 : 1, 0.15)
+    }
+  }
   function ornaments(out: Hide, f: Field) {
     bill(out, false)
+    if (kit.cub) sweep(out, f)
+    if (kit.cub === 1) return
     const quill = (p: V, dir: V, len: number, w: number, bend: V = [0, 0.1, 0], turn = 0) => {
       const o = f.settle(p),
         n = f.normal(...o)
@@ -227,19 +276,31 @@ function build(kit: Kit): Head {
   // Bronze crescents that nearly close over the crest.
   function scimitar(out: Hide, f: Field) {
     circlet(out, f, kit, seat, 1)
-    const horns = kit.crown
+    const horns = kit.crown,
+      gilt = kit.cub === 1 ? out.gilded() : out
     const bronze = (t: number, a: number): Rgb =>
       dim(mixC(dim(P.horn, 0.5), mixC(P.horn, hex('d9a45c'), 0.45), (0.5 + 0.5 * Math.cos(a + 0.8)) ** 1.3), 0.95 - 0.35 * step(t, 0.6, 1))
     for (const s of [1, -1]) {
       const H = (x: number, y: number, z: number) =>
         h(602 + (x - 602) * horns, 415 + (y - 415) * horns + 14 * kit.youth, s * (28 + (z - 28) * horns))
       const hr = hk * (0.55 + 0.45 * horns) * (1 - 0.35 * kit.cub)
+      // A chick's are golden and sweep back in a long curve before they rise.
+      const big = 0.35 + (0.65 * kit.d.horns) / kit.plan.horns
+      const young = [[-0.2, 0.5, 0.32], [-0.03, 0.75, 0.52], [0.18, 0.84, 0.64], [0.4, 0.94, 0.74], [0.6, 1.08, 0.82], [0.75, 1.27, 0.87], [0.83, 1.5, 0.9], [0.84, 1.78, 0.92]].map(([x, y, z]) =>
+        kit.face(-0.2 + (x + 0.2) * big, 0.5 + (y - 0.5) * big, s * (0.32 + (z - 0.32) * big)))
+      if (kit.cub === 1)
+        for (let i = 0; i < 5; i++) {
+          // Small barbs along the top.
+          const o = mixV(young[2 + i], young[Math.min(7, 3 + i)], 0.3),
+            r = 0.05 * kit.hs * kit.cub * (1 - 0.13 * i)
+          thorn(gilt, [add(o, [0, 0.4 * r, 0]), add(o, [0.4 * r, 2.4 * r, 0]), add(o, [2 * r, 4.4 * r, 0.6 * r * s])], [r, 0.7 * r, 0], (t) => mixC(hex('b0701e'), hex('ffd88a'), t), { steps: 6, sides: 6, anchor: kit.face(-0.1, 0.5, 0.35 * s) })
+        }
       thorn(
-        out,
-        [h(578, 434, 6 * s), H(600, 413, 27), H(624, 390, 46), H(662, 366, 67), H(694, 334, 82), H(708, 296, 85), H(700, 254, 72), H(676, 221, 50)],
-        [6, 12, 13.6, 12.8, 10.6, 7.8, 4.2, 0.3].map((r) => r * hr),
-        bronze,
-        { sides: kit.preview ? 9 : 16, steps: kit.preview ? 20 : 64, rings: 15, ringDepth: 0.1, keel: 0.2, anchor: h(600, 420, 22 * s) },
+        gilt,
+        [h(578, 434, 6 * s), H(600, 413, 27), H(624, 390, 46), H(662, 366, 67), H(694, 334, 82), H(708, 296, 85), H(700, 254, 72), H(676, 221, 50)].map((p, i) => (kit.cub ? mixV(p, young[i], kit.cub) : p)),
+        [6, 12, 13.6, 12.8, 10.6, 7.8, 4.2, 0.3].map((r, i) => r * hr + (0.165 * kit.hs * (0.4 + 0.6 * big) * (1 - (i / 7) ** 1.15) + 0.004 - r * hr) * kit.cub),
+        (t, a) => mixC(bronze(t, a), dim(mixC(hex('8a5216'), hex('ffd070'), 0.3 + 0.5 * Math.abs(Math.cos(1.5 * a + 9 * t)) + 0.2 * t), 0.86 + 0.2 * Math.sin(5 * a + 40 * t)), kit.cub),
+        { sides: kit.preview ? 9 : 16, steps: kit.preview ? 20 : 64, rings: 15, ringDepth: 0.1, keel: 0.2, anchor: kit.cub ? kit.face(-0.1, 0.5, 0.35 * s) : h(600, 420, 22 * s) },
       )
     }
   }
@@ -257,6 +318,7 @@ function build(kit: Kit): Head {
     jawOrnaments,
     seat,
     scimitar,
+    rooted: !!kit.cub,
   }
 }
 

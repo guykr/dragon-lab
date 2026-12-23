@@ -21,6 +21,7 @@ export interface Growth {
   // Skip a vane whose skin is farther than this from the path. A path inside a
   // young head can otherwise reach right through the body and out underneath.
   reach?: number // how far along a lock on top of the neck is held, so it lies on when the head tilts back
+  skip?: (p: V, n: V) => boolean // leaves out places that other feathers cover
   young?: number // length at hatching, relative to a grown one
 }
 
@@ -45,7 +46,7 @@ export function mane(out: Hide, f: Field, kit: Kit, g: Growth) {
     const L = hang * g.length(t) * (0.85 + 0.3 * rng()) * (young + (1 - young) * kit.age) * (preview && kind === 'fur' ? 1.1 : 1)
     const dir = unit(add(add(flow, n, lift), cross(n, flow), (rng() - 0.5) * 0.3))
     // Nothing on the body grows out of a cub's big head or its feet.
-    if (part === PART.head || part === PART.paw) continue
+    if (part === PART.head || part === PART.paw || g.skip?.(p, n)) continue
     if (Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]) > (g.reach ?? Infinity)) continue
     vane(out, add(p, n, -0.03), dir, add(cross(n, dir), n, (rng() - 0.5) * (g.even ? 0.6 : 1.7)), L, L * width * (preview ? 1.4 : 1), (q, x) => (kit.worn ? kit.worn(p, ink(q, x, tone)) : ink(q, x, tone)), {
       kind: kind === 'feather' ? 0 : kind === 'leaf' ? 1 : 2,

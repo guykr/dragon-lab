@@ -14,7 +14,7 @@ export function coverage(kit: Kit) {
   if (!pelt) return () => -1
   const sx = k * (1 - 0.32 * youth),
     sy = k * (1 - 0.38 * youth),
-    cub = 1.9 * step(youth, 0.12, 0.8)
+    cub = 1.9 * step(youth, 0.12, 0.8) + 2.4 * step(kit.cub, 0.5, 1)
   return (p: V, s: Sample) => {
     // Paws and shins stay bare from the start, as they hatched.
     if (s.part === PART.paw) return -1
@@ -33,3 +33,11 @@ export const lock =
     dim(mixC(root, tip, step(t, 0.05, 1) * (0.55 + 0.45 * tone)), (0.88 + 0.24 * tone) * (0.94 + 0.12 * x))
 // Length of the locks where `coverage` has that value.
 export const furry = (value: number) => clamp(0.4 + 0.75 * value, 0.35, 1.1)
+
+// Feathers of a chick come in three tones: dark brown, gold and cream.
+export const plumes = ({ palette: P }: Kit) => {
+  const dark = mixC(P.deep, P.skin, 0.42),
+    gold = mixC(mixC(P.skin, P.warm, 0.6), P.glow, 0.28),
+    cream = mixC(P.belly, P.tip, 0.35)
+  return (tone: number): Rgb => (tone < 0.3 ? mixC(dark, P.skin, tone) : tone > 0.88 ? cream : mixC(P.skin, gold, (tone - 0.3) / 0.58))
+}

@@ -12,7 +12,7 @@ export function membranes(
   finish: Finish,
   preview: boolean,
 ) {
-  const { fingers, inner, web, thickness = 7, claws = 20, knuckles = [] } = shape
+  const { fingers, inner, web, thickness = 7, claws = 20, knuckles = [], whole = 0 } = shape
   if (!fingers || !inner || !web) return
   // Keep the bones straight between knuckles instead of arcing through them.
   const bones = (row: V[]) =>
@@ -36,7 +36,7 @@ export function membranes(
         dir = line.getTangentAt(t).toArray() as V
       // Knuckles
       const joint = [0.02, ...knuckles].reduce((s, q) => s + Math.exp(-(((t - q) / 0.022) ** 2)), 0)
-      const r = thick * (1 - 0.66 * t) * (1 + 0.6 * joint)
+      const r = thick * (1 - 0.66 * t) * (1 + 0.6 * joint * (1 - 0.8 * whole))
       const b = unit(cross(dir, a))
       a = cross(b, dir)
       for (let j = 0; j < sides; j++) {
@@ -78,7 +78,7 @@ export function membranes(
       // Scallops with a few ragged tears.
       const tear =
         0.05 * Math.max(0, Math.sin(u * 23 + seed)) ** 6 + 0.035 * Math.max(0, Math.sin(u * 41 + seed * 2)) ** 4
-      const depth = 1 - (last ? 0.16 : 0.185) * arch ** 0.7 - tear * arch
+      const depth = 1 - (last ? 0.16 : 0.185) * arch ** 0.7 - tear * arch * (1 - whole)
       for (let j = 0; j <= N; j++) {
         const v = (j / N) * depth
         const a = A.getPointAt(Math.min(1, v * tip)).toArray() as V,

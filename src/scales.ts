@@ -28,6 +28,10 @@ const noise = `
   }
 `
 
+// How silky a young skin is, from zero to one, and whether it wears a nap, as an offset
+// to its uv. It has to be the same for a whole triangle.
+export const silken = (much: number, nap = false): [number, number] => [2 * Math.round(8 * much), nap && much > 0 ? 2 : 0]
+
 const stillSkin = `
         vec3 cs;float cid;
         float cell=grain(restP*96.+(broad-.5)*2.,.02,.3,cid,cs);
@@ -36,11 +40,12 @@ const stillSkin = `
         float fleck=smoothstep(.68,.86,n3(restP*47.+11.));
         float polish=smoothstep(.3,.7,broad*.6+mottle*.4);
         // Pigment pools between the cells and lightens over their crowns.
-        diffuseColor.rgb*=mix(1.,(.78+.29*cell)*(.9+.2*cid),close);
-        diffuseColor.rgb*=1.+(mottle-.5)*.7;
-        diffuseColor.rgb+=sqrt(diffuseColor.rgb)*fleck*.05;
-        relief+=mottle*.0045;
-        bump+=cs*close*.2;
+        float raw=1.-.72*silk;
+        diffuseColor.rgb*=mix(1.,(.78+.29*cell)*(.9+.2*cid),close*raw);
+        diffuseColor.rgb*=1.+(mottle-.5)*.7*raw;
+        diffuseColor.rgb+=sqrt(diffuseColor.rgb)*fleck*.05*raw;
+        relief+=mottle*.0045*(1.-.85*silk);
+        bump+=cs*close*.2*raw;
         // Settle dark into the creases and lift the worn crowns, relative to
         // the light the sculpt already baked into them.
         float lit=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
@@ -93,20 +98,32 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
         float focus=1.-smoothstep(.004,.02,width);
         float broad=n3(restP*7.)*.6+n3(restP*17.)*.4;
         float pore=n3(restP*${claw ? 'vec3(60.,46.,60.)' : '92.'})*.62+n3(restP*188.)*.38;
-        float grime=1.+(broad-.5)*${claw ? '.3' : '.42'}+(pore-.5)*.4*focus;
+        // Every whole two of uv.x is an eighth of silk: the soft skin of the very young,
+        // see silken(). Two more on uv.y make it velvet.
+        float silk=${claw ? '0.' : 'floor(fine.x*.5+.001)*.125'};
+        float hide=${claw ? 'fine.x' : 'max(0.,fine.x-16.*silk)'},pick=mod(fine.y+.001,2.),rough=1.-silk;
+        float velvet=silk*step(1.9,fine.y);
+        float grime=1.+(broad-.5)*${claw ? '.3' : `mix(.42,${wet ? '.2' : '.1'},silk)`}+(pore-.5)*.4*focus*rough;
         diffuseColor.rgb*=grime;
         vec3 bump=vec3(0.);
-        float relief=(pore*.003+n3(restP*41.)*.004)*focus*${claw ? '.55' : '1.'};
+        float relief=(pore*.003+n3(restP*41.)*.004)*focus*${claw ? '.55' : `(1.-${wet ? '.7' : '.95'}*silk)`};
+        ${claw ? '' : `if(velvet>.01){
+          // A nap too short to draw as locks, brushed away from the nose.
+          float near=1.-smoothstep(.003,.016,width);
+          float nap=n3(restP*vec3(70.,150.,150.))*.6+n3(restP*vec3(150.,260.,260.))*.4;
+          diffuseColor.rgb*=1.+velvet*(nap-.5)*.55*near;
+          relief+=velvet*nap*.0022*near;
+        }`}
         // Hide between the plates: small scales whose size and strength vary
         // over the body. uv.x is the strength, uv.y picks fine or coarse grain.
-        if(fine.x>.01){
+        if(hide>.01){
           vec3 q=restP+(vec3(n3(restP*9.),n3(restP*9.+7.),n3(restP*9.+15.))-.5)*.07;
           vec3 ss,sl;float is,il;
           float gs=grain(q*44.,.03,.34,is,ss),gl=grain(q*25.,.02,.28,il,sl);
           float near=1.-smoothstep(.006,.022,width),mid=1.-smoothstep(.014,.05,width);
-          float g=mix(mix(1.,gs,near),mix(1.,gl*mix(1.,.8+.2*gs,near),mid),fine.y);
-          diffuseColor.rgb*=mix(1.,(.62+.42*g)*(.88+.24*mix(is,il,fine.y)),fine.x);
-          bump=fine.x*(ss*near*mix(.3,.08,fine.y)+sl*mid*.36*fine.y);
+          float g=mix(mix(1.,gs,near),mix(1.,gl*mix(1.,.8+.2*gs,near),mid),pick);
+          diffuseColor.rgb*=mix(1.,(.62+.42*g)*(.88+.24*mix(is,il,pick)),hide);
+          bump=hide*(ss*near*mix(.3,.08,pick)+sl*mid*.36*pick);
         }
         ${still ? (claw ? stillHorn : stillSkin) : ''}
       `,
@@ -124,7 +141,7 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
         // Keep bumps on the horizon from flipping away and catching stray light.
         vec3 eyeward=normalize(vViewPosition);
         normal=normalize(normal+eyeward*max(0.,.12-dot(normal,eyeward)));
-        if(${still ? 'dot(bump,bump)>1.e-8' : 'fine.x>.01'}){
+        if(${still ? 'dot(bump,bump)>1.e-8' : 'hide>.01'}){
           vec3 tilt=normalMatrix*bump;
           tilt*=length(bump)/max(length(tilt),1.e-5);
           tilt-=normal*dot(normal,tilt);
@@ -132,11 +149,36 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
         }
         float tone=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
         // Creases stay matte, or warm key light would muddy them.
-        roughnessFactor=clamp(roughnessFactor+.45*(1.-smoothstep(.0,.16,tone))+(broad-.5)*.3+(pore-.5)*.22,.42,1.);
+        roughnessFactor=clamp(roughnessFactor+.45*(1.-smoothstep(.0,.16,tone))+((broad-.5)*.3+(pore-.5)*.22)*rough+silk*${wet ? '.13' : '.12'}+velvet*.2,.42,1.);
         float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);
         totalEmissiveRadiance+=heat+sqrt(diffuseColor.rgb)*rim*${wet ? 'vec3(.05,.085,.11)' : 'vec3(.06,.04,.03)'};
+        // Light soaks into young skin and softens the edge of every shadow.
+        ${claw ? `if(fine.y>3.9){
+          // Polished metal, for crowns: it mirrors a bright room above and a warm floor.
+          vec3 room=reflect(-eyeward,normal);
+          float shine=smoothstep(.15,.45,room.y)*(1.-smoothstep(.55,.95,room.y))+.7*smoothstep(.8,.97,room.x*.5+room.z*.75+.12);
+          roughnessFactor=.3;metalnessFactor=.45;
+          totalEmissiveRadiance+=diffuseColor.rgb*(.12+.75*shine)+vec3(1.,.86,.55)*.16*shine;
+        }` : ''}
+        #if NUM_DIR_LIGHTS > 0
+        if(silk>.01) for(int i=0;i<NUM_DIR_LIGHTS;i++){
+          float nl=dot(normal,directionalLights[i].direction);
+          totalEmissiveRadiance+=directionalLights[i].color*diffuseColor.rgb*silk*.085*max(0.,1.-abs(nl-.05)*1.7);
+        }
+        #endif
+        totalEmissiveRadiance+=diffuseColor.rgb*velvet*rim*.5;
       `,
         )
+    // The head of a hatchling hangs right over its belly. On soft skin its shadow is
+    // wide and faint, or its edge would look like a crease.
+    if (!claw)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_fragment_begin>',
+        T.ShaderChunk.lights_fragment_begin.replace(
+          /(directionalLightShadow\.shadowIntensity)(, directionalLightShadow\.shadowBias, )(directionalLightShadow\.shadowRadius)/,
+          '$1*(1.-.88*(silk-velvet))$2$3*(1.+2.*(silk-velvet))',
+        ),
+      )
     if (still)
       shader.fragmentShader = shader.fragmentShader
       .replace(

@@ -77,6 +77,8 @@ export class Hide {
   bind: Binding
   // Anything drooping below the ground lies flat on it instead.
   floor = -Infinity
+  // Added to the uv of parts that come without one, see `silken`.
+  silk = 0
   constructor(bind: Binding = () => [0, 0, 0, 0, 1, 0, 0, 0]) {
     this.bind = bind
   }
@@ -96,17 +98,25 @@ export class Hide {
     const nor = extra.nor ?? smoothNormals(pos, idx)
     // Rigid ornaments follow the skin at their root.
     const fixed = extra.anchor && this.bind(extra.anchor)
+    const plain = finish === 'slick' || finish === 'crust' ? this.silk : 0
     for (let i = 0; i < n; i++) {
       const y = pos[i * 3 + 1]
       b.pos.push(pos[i * 3], y < this.floor ? this.floor + (y - this.floor) * 0.08 : y, pos[i * 3 + 2])
       b.nor.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2])
       b.col.push(...col(i))
-      b.uv.push(extra.uv?.[i * 2] ?? 0, extra.uv?.[i * 2 + 1] ?? 0)
+      b.uv.push(extra.uv?.[i * 2] ?? plain, extra.uv?.[i * 2 + 1] ?? 0)
       const w = fixed ?? this.bind([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], extra.parts?.[i])
       b.bone.push(w[0], w[1], w[2], w[3])
       b.weight.push(w[4], w[5], w[6], w[7])
     }
     for (let i = 0; i < idx.length; i++) b.idx.push(idx[i] + at)
+  }
+  // The same parts in polished gold. Its uv tells the shader of `claw`.
+  gilded(): Hide {
+    const gilt: Hide = Object.create(this)
+    gilt.put = (finish, pos, idx, col, extra = {}) =>
+      this.put(finish, pos, idx, col, finish === 'claw' ? { ...extra, uv: Array.from({ length: (pos.length / 3) * 2 }, (_, i) => (i % 2 ? 4 : 0)) } : extra)
+    return gilt
   }
   finish(materials: Materials, skeleton?: T.Skeleton, mirror = false) {
     const group = new T.Group()

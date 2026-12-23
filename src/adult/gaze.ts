@@ -29,12 +29,13 @@ export function gazers(
   hs: number,
   skin: (p: V) => Rgb,
   grain: number, // strength of the fine scales on the lids
+  silk: [number, number], // see `silken`
 ) {
   const center = kit.h(...eye.at)
   const R = lensSize(kit, eye, hs)
   const O: V = [(center[0] - seat.x) / hs, (center[1] - seat.y) / hs, center[2] / hs]
   // A cub's round skull stands further out around them.
-  for (let i = 0; i < 3; i++) O[i] -= 0.015 * kit.cub * gazeAxis[i]
+  for (let i = 0; i < 3; i++) O[i] -= 0.04 * kit.cub * gazeAxis[i]
   const pigment = new T.Color(...kit.eye).multiplyScalar(eye.glow + (1 - eye.glow) * kit.youth)
   // Cubs look out of round, wide-open eyes with large pupils.
   const ripe = (eye.age ?? 1) * kit.age,
@@ -42,7 +43,7 @@ export function gazers(
     // Chicks look keen, everyone else wide-eyed.
     tilt = eye.tilt * kit.age + (kit.d.face === 1 && kit.plan.soft ? 0.16 : -0.24) * kit.youth,
     // and a hatchling's upper lids hang a little, softest under down.
-    drowsy = kit.plan.down || kit.plan.soft ? 0.62 : 0.74,
+    drowsy = kit.plan.down || kit.plan.soft ? 0.74 : 0.76,
     open = eye.open.map((x, i) => x + ([0.94 + (drowsy - 0.94) * kit.cub, 0.95 - 0.07 * kit.cub][i] - x) * kit.youth)
   const cols = 14,
     rows = 12
@@ -57,7 +58,7 @@ export function gazers(
   const up: V = U[1] < 0 ? (U.map((x) => -x) as V) : U
   // A ball half out of its socket looks startled. Big eyes show a shallow dome
   // and leave the rest of the ball inside the head.
-  const dome = 1 - 0.5 * step(kit.youth, 0, 0.24)
+  const dome = (1 - 0.5 * step(kit.youth, 0, 0.24)) * (1 - 0.14 * kit.cub)
   const surface = (s: number, a: number, b: number, r: number, flat = dome): V => {
     const ca = Math.cos(a)
     const q = add(add(add([0, 0, 0], H, Math.sin(a) * r), N, ca * Math.cos(b) * r * flat), up, ca * Math.sin(b) * r)
@@ -88,6 +89,8 @@ export function gazers(
   const soft = step(kit.youth, 0, 0.3)
   const C = soft ? 44 : 16,
     B = soft ? 9 : 6
+  // The eyes of a small swimmer are only lined with a deeper blue.
+  const wet = kit.plan.fins && kit.cub === 1
   const lids = new T.BufferGeometry()
   const lp = new T.Float32BufferAttribute(new Float32Array(4 * (C + 1) * (B + 1) * 3), 3)
   const lc: number[] = [],
@@ -103,20 +106,29 @@ export function gazers(
         const p = surface(q < 2 ? -1 : 1, ((i / C) * 2 - 1) * 1.2, q % 2 ? -1.2 : 1.2, R * 1.2)
         around = mixC(around, skin([p[0] * hs + seat.x, p[1] * hs + seat.y, p[2] * hs]), 0.45)
       }
-      // A lower lid that lies on the border of two tones takes the one below the eye.
+      // A lower lid that lies on the border of two tones takes the one below the eye,
+      // or on a pale cheek the one above.
       if (q % 2 && kit.cub) {
-        const p = surface(q < 2 ? -1 : 1, 0, -1.2, R * 1.35)
+        const p = surface(q < 2 ? -1 : 1, 0, kit.plan.fins ? 1.2 : -1.2, R * 1.35)
         around = mixC(around, skin([p[0] * hs + seat.x, p[1] * hs + seat.y, p[2] * hs]), 0.8 * kit.cub)
       }
       const fold = mixC(mixC(kit.palette.warm, around, 0.5), around, kit.youth)
+      // Where a lid sinks into the face of a cub it has the tone of that very spot.
+      const seam = kit.cub && soft ? [7, 8, 9].map((j) => {
+        const p = surface(q < 2 ? -1 : 1, ((i / C) * 2 - 1) * 1.45, (q % 2 ? -1 : 1) * [1.25, 1.5, 1.75][j - 7], R * 1.115)
+        return skin([p[0] * hs + seat.x, p[1] * hs + seat.y, p[2] * hs])
+      }) : undefined
       for (let j = 0; j <= B; j++) {
         const y = kit.youth
-        const lash = 1 + 0.22 * soft * Math.sin(i * 12.9898 + j * 2.4 + q) * Math.sin(i * 4.1)
-        const tone = soft
-          ? dim(fold, (kit.plan.pelt ? 1 - 0.42 * kit.cub : 1 - (kit.plan.soft || kit.plan.down ? 0.18 : 0) * kit.cub) * [0.05, 0.07, 0.16, 0.62, 0.76, 0.8, 0.8, 0.8, 0.78, 0.74][j] * (j > 2 ? lash : 1))
+        // Down streaks the lids, smooth skin does not. Past the corners the rim is gone.
+        const past = kit.cub * step(Math.abs((i / C) * 2 - 1) * 1.45, 1.16, 1.34)
+        const lash = 1 + (kit.plan.fins ? 0.22 * (1 - kit.cub) : 0.22) * soft * Math.sin(i * 12.9898 + j * 2.4 + q) * Math.sin(i * 4.1)
+        const rim = soft
+          ? dim(fold, (kit.plan.pelt ? 1 - 0.42 * kit.cub : 1 - (kit.plan.soft || kit.plan.down ? 0.18 : 0) * kit.cub) * (wet ? [0.2, 0.17, 0.34, 0.66, 0.8, 0.86, 0.88, 0.88, 0.86, 0.84] : [0.05, 0.07, 0.16, 0.62, 0.76, 0.8, 0.8, 0.8, 0.78, 0.74])[j] * (j > 2 ? lash : 1))
           : dim(fold, [0.12 - 0.07 * y, 0.3 - 0.18 * y, 0.55 - 0.2 * y, 0.68, 0.8, 0.88, 0.9][j])
-        lc.push(...tone)
-        lu.push(0.8 * grain * step(j, 1, 4), 0)
+        const tone = past && j < 5 ? mixC(rim, dim(fold, 0.76), past) : rim
+        lc.push(...(seam && j > 6 ? mixC(tone, seam[Math.min(2, j - 7)], kit.cub * [0.5, 0.85, 1][Math.min(2, j - 7)]) : tone))
+        lu.push(silk[0] + 0.8 * grain * (1 - 0.8 * kit.cub) * step(j, 1, 4), silk[1])
         const at = q * (C + 1) * (B + 1) + i * (B + 1) + j
         if (i && j) {
           const flip = q === 0 || q === 3
@@ -178,11 +190,11 @@ export function gazers(
             // The dark rim keeps its width, and the lids meet in a low curve.
             const low = -0.24 + 0.12 * a * a + (upper ? -0.03 : 0.03)
             // They also meet at the corners.
-            const from = low + (edge + slant - low) * (1 - closed) * (1 - 0.85 * kit.cub * step(Math.abs(a), 0.95, 1.4))
-            const rim = (upper ? 1 : -1) * 0.16
+            const from = low + (edge + slant - low) * (1 - closed) * (1 - kit.cub * (1 - Math.sqrt(Math.max(0, 1 - (Math.abs(a) / 1.3) ** 4))))
+            const rim = (upper ? 1 : -1) * (0.16 - 0.095 * kit.cub)
             b = j < 3 ? from + (rim * j) / 2 : from + rim + (end - from - rim) * ((j - 2) / (B - 2)) ** 1.2
           }
-          const r = R * (1.045 + 0.07 * Math.sin(Math.min(1, j / 2) * 1.57))
+          const r = R * (1.045 - 0.01 * kit.cub + (0.07 - 0.03 * kit.cub) * Math.sin(Math.min(1, j / 2) * 1.57))
           lp.setXYZ(q * (C + 1) * (B + 1) + i * (B + 1) + j, ...surface(s, a, b, r, flat(s)))
         }
     }

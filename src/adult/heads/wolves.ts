@@ -109,7 +109,8 @@ export const guardian = wolfish({
           const W = (0.45 + 0.55 * age) * (1 - 0.2 * youth)
           const at = (x: number, y: number, z: number) => h(488 + x * W, 539 + y * W, s * (10 + z * W))
           const root = add(f.cast(h(489, 539), [0, 0, s]), [0, 0, s], -4 * hk)
-          thorn(
+          // They sprout at the second level.
+          if (kit.cub < 1) thorn(
             out,
             [root, at(-5, -2, 13), at(10, 7, 32), at(44, 24, 48), at(82, 20, 62), at(114, 0, 74), at(146, -3, 80)],
             [2, 2, 1.8, 1.5, 1.1, 0.7, 0.15].map((r) => r * hk),

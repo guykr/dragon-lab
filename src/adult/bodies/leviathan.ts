@@ -115,7 +115,7 @@ function build(kit: Kit): Body {
       // The hatchling's lure, grown long.
       const root = f.settle(near(-44, -40))
       const reach = 0.5 + 0.5 * age
-      const L = (x: number, y: number): V => add(root, [x * reach, y * reach, 0])
+      const L = (x: number, y: number): V => add(root, [x * reach * (1 - 0.3 * kit.cub), y * reach, 0])
       thorn(out, [L(0.03, -0.06), L(-0.04, 0.34), L(-0.3, 0.74), L(-0.72, 0.78), L(-0.94, 0.5)], [0.05, 0.036, 0.026, 0.018, 0.014], (t) => mixC(mixC(P.deep, P.skin, 0.6), P.tip, t), { steps: preview ? 14 : 34, sides: 7, finish: 'slick', anchor: root })
       const bulb = 0.075 * (0.7 + 0.3 * age)
       // A round drop of light in a small calyx.

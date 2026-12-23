@@ -34,6 +34,16 @@ export interface Hindleg {
   plates?: number
   paw: Paw
 }
+// The same leg part of the way between the two.
+export function growing<L extends Foreleg | Hindleg>(own: L, young: L, cub: number): L {
+  if (!cub) return own
+  const mix = (a: unknown, b: unknown): unknown =>
+    Array.isArray(a) ? mixV(a as V, b as V, cub)
+    : typeof a === 'object' ? Object.fromEntries(Object.entries({ size: 1, reach: 1, splay: 1, ...a }).map(([k, v]) => [k, mix(v, { ...(b as object) }[k as never] ?? v)]))
+    : (a as number) + ((b as number) - (a as number)) * cub
+  return Object.fromEntries(Object.entries(own).map(([k, v]) => [k, mix(v, young[k as keyof L] ?? v)])) as unknown as L
+}
+
 type Px = [number, number, number]
 const lerp = (a: V, b: V, t: number) => mixV(a, b, t) as Px
 
@@ -118,14 +128,14 @@ export function claws(out: Hide, kit: Kit, s: number, ball: V, shape: Paw, long 
     const [, b, c] = toe(ball, i, s, shape)
     const o = kit.at(...lerp(b, c, 0.8))
     const dir = unit([-1, 0, (i - (toes - 1) / 2) * 0.16 * s])
-    const L = 0.29 * size * long * u * (0.8 + 0.2 * kit.age) * (1 - 0.5 * kit.cub)
+    const L = 0.29 * size * long * u * (0.8 + 0.2 * kit.age) * (1 - (kit.plan.pelt ? 0.4 : 0.5) * kit.cub)
     const tip = add(add(o, dir, L), [0, 1, 0], -0.055 * size * u)
     tip[1] = Math.max(0.012, tip[1])
     thorn(
       out,
       [add(o, dir, -0.03), add(add(o, dir, L * 0.5), [0, 1, 0], 0.045 * size * u), tip],
       [0.078 * size * u * (1 - 0.25 * kit.cub), 0.062 * size * u * (1 - 0.25 * kit.cub), 0],
-      (t) => mixC(kit.palette.claw, hex('8d7a62'), t ** 2 * 0.7),
+      (t) => mixC(mixC(kit.palette.claw, hex('8d7a62'), t ** 2 * 0.7), mixC(hex('4d382a'), hex('2c201a'), t), kit.plan.pelt ? kit.cub : 0),
       { steps: 7, sides: 8, keel: 0.1 },
     )
   }
