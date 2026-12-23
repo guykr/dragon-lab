@@ -10,7 +10,7 @@ import { auras, bursts } from './sparks.ts'
 import { random, maturity, type DNA } from './dna.ts'
 import { Part, dispose, finishes, type V } from './mesh.ts'
 import { builder } from './builder.ts'
-import { diorama } from './diorama.ts'
+import { diorama, veil } from './diorama.ts'
 import { egg } from './egg.ts'
 import { replay } from './tape.ts'
 import { trail } from './trail.ts'
@@ -243,10 +243,11 @@ export function contactShadow() {
 // Expose one posed dragon away from the viewer, for its card: once standing in
 // the world of its element, and once alone, so that a card can let a wing or a
 // horn reach over the edge of the art.
-// A close-up is cut off by the window, so nothing of it reaches out.
+// A close-up is cut off by the window, so nothing of it reaches out. It is still
+// exposed alone once, for the outline that the air behind it follows.
 export type Sitting = { place: HTMLCanvasElement; figure?: HTMLCanvasElement }
 export const exposures = 2 * samples + 1,
-  closeExposures = samples
+  closeExposures = samples + 1
 // The empty share of a picture under its subject.
 function below(picture: HTMLCanvasElement) {
   const [w, h] = [72, 96],
@@ -257,6 +258,62 @@ function below(picture: HTMLCanvasElement) {
   for (let i = data.length - 1; i > 0; i -= 4) if (data[i] > 90) return 1 - (Math.floor(i / 4 / w) + 1) / h
   return 0
 }
+// A soft halo in the shape of a dragon, and how light that dragon is at its edges.
+const halo = { w: 158, h: 138, near: 3, wide: 13 }
+function outline(picture: HTMLCanvasElement) {
+  const { w, h } = halo,
+    small = Object.assign(document.createElement('canvas'), { width: w, height: h }),
+    ctx = small.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(picture, 0, 0, w, h)
+  const { data } = ctx.getImageData(0, 0, w, h),
+    // Row zero of a texture is at the bottom.
+    solid = Float32Array.from({ length: w * h }, (_, i) => data[4 * ((h - 1 - Math.floor(i / w)) * w + (i % w)) + 3] / 255)
+  // Three box blurs in a row come close to a round one.
+  const blur = (from: Float32Array, r: number) => {
+    let now = from
+    for (let pass = 0; pass < 6; pass++) {
+      const next = new Float32Array(w * h),
+        [n, m, along, across] = pass % 2 ? [h, w, w, 1] : [w, h, 1, w]
+      for (let line = 0; line < m; line++) {
+        const at = (k: number) => line * across + Math.min(n - 1, Math.max(0, k)) * along
+        let sum = 0
+        for (let k = -r; k <= r; k++) sum += now[at(k)]
+        for (let k = 0; k < n; k++) {
+          next[at(k)] = sum / (2 * r + 1)
+          sum += now[at(k + r + 1)] - now[at(k - r)]
+        }
+      }
+      now = next
+    }
+    return now
+  }
+  const [near, wide] = [blur(solid, halo.near), blur(solid, halo.wide)]
+  let light = 0,
+    area = 0
+  for (let i = 0; i < solid.length; i++) {
+    const at = 4 * ((h - 1 - Math.floor(i / w)) * w + (i % w)),
+      edge = solid[i] * Math.max(0, 1 - near[i])
+    light += (edge * (0.213 * data[at] + 0.715 * data[at + 1] + 0.072 * data[at + 2])) / 255
+    area += edge
+  }
+  const map = new T.DataTexture(Uint8Array.from(near, (v, i) => 255 * Math.min(1, 0.38 * v + 0.57 * wide[i])), w, h, T.RedFormat)
+  map.minFilter = map.magFilter = T.LinearFilter
+  map.unpackAlignment = 1
+  map.needsUpdate = true
+  return { map, light: area ? light / area : 0 }
+}
+// Low lights from behind, one on each side of the picture. They catch the edges
+// of the dragon, and only graze the ground.
+function kickers(scene: T.Scene) {
+  const right = new T.Vector3(direction.z, 0, -direction.x).normalize()
+  return [-0.9, 0.9].map((side) => {
+    const l = new T.DirectionalLight(0xffffff, 1.9)
+    l.position.copy(direction).multiplyScalar(-1).setY(0.16).addScaledVector(right, side).multiplyScalar(9)
+    scene.add(l)
+    return l
+  })
+}
 export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes>) {
   const scene = new T.Scene(),
     lens = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 60),
@@ -264,6 +321,7 @@ export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes
     [sky, , , rim] = scene.children as [T.HemisphereLight, ...T.DirectionalLight[]],
     lamps = [sky.color, sky.groundColor, rim.color].map((c) => [c, c.clone()] as const),
     lampAt = key.position.clone(),
+    edges = kickers(scene),
     contact = contactShadow()
   let refiner: ReturnType<typeof createRefiner> | undefined
   return async function sit(
@@ -293,7 +351,8 @@ export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes
     const film = () => Object.assign(document.createElement('canvas'), { width: w, height: h })
     const figure = film(),
       place = film()
-    let done = 0
+    let done = 0,
+      ring: ReturnType<typeof outline> | undefined
     // The thumbnails share this renderer, so hand it back after every sample.
     const expose = async (count: number, into: HTMLCanvasElement) => {
       for (let i = 0; i < count; i++) {
@@ -313,6 +372,7 @@ export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes
     try {
       // The place throws its own light back on the dragon.
       for (const [i, [c, plain]] of lamps.entries()) c.copy(plain).lerp(new T.Color([world.above, world.under, world.rim][i]), [0.4, 0.6, 0.6][i])
+      for (const l of edges) l.color.set(world.rim)
       key.position.copy(lampAt).multiplyScalar(reach)
       Object.assign(key.shadow.camera, { left: -8 * reach, right: 8 * reach, top: 8 * reach, bottom: -8 * reach, far: 20 * reach })
       key.shadow.camera.updateProjectionMatrix()
@@ -328,7 +388,12 @@ export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes
       lens.position.addScaledVector(direction, away)
       lens.far = 18 + away + 40 * unit
       lens.updateProjectionMatrix()
-      if (!close && !(await expose(samples, figure))) return
+      if (!(await expose(close ? 1 : samples, figure))) return
+      ring = outline(figure)
+      veil.outline.value = ring.map
+      veil.veilTone.value.set(ring.light > world.pale ? world.dusk : world.glow)
+      veil.veilFrom.value = 18 + away - 0.8 * unit
+      veil.veilTo.value = 18 + away + 2.4 * unit
 
       const right = new T.Vector3(1, 0, 0).applyQuaternion(lens.quaternion)
       world.root.rotation.y = Math.atan2(direction.x, direction.z)
@@ -350,6 +415,8 @@ export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes
       scene.fog = null
       scene.remove(contact.mesh)
       dispose(world.root)
+      if (veil.outline.value === ring?.map) veil.outline.value = null
+      ring?.map.dispose()
       refiner.release()
     }
     return close ? { place } : { place, figure }
