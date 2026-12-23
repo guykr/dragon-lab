@@ -20,7 +20,7 @@ type Pose = {
 const upright = (d: DNA) => gaitOf(d) === 'two'
 // The grown gryphon is sculpted sitting, and long bellies or stilts get in the way.
 const seated = rises
-const low = (d: DNA) => gaitOf(d) !== 'four' || d.body === 5
+const low = (d: DNA) => gaitOf(d) !== 'four' || d.body === 4 || d.body === 5
 export const poses = {
   rest: { title: 'Natural', motion: () => ({}) },
   regal: {

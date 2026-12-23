@@ -53,7 +53,7 @@ export function physique(d: DNA) {
 // deep-sea body only flippers. A part that was left off has nothing to adjust.
 export function adjusts(d: DNA, k: Knob | 'span' | 'horns') {
   if (k === 'arms') return d.body !== 1 && d.body !== 2
-  if (k === 'legs') return d.body !== 2 && d.body !== 4 && d.body !== 7
+  if (k === 'legs') return d.body !== 2 && d.body !== 7
   if (k === 'horns') return d.crown !== 6
   if (k === 'span' || k === 'sweep') return d.wings !== 5
   return true
@@ -65,6 +65,7 @@ const stands: Partial<Record<number, [number, number, number, number]>> = {
   0: [720, 850, 135, 150],
   1: [0, 1, 150, 150],
   3: [700, 870, 95, 105],
+  4: [668, 874, 140, 138],
   5: [0, 1, 200, 200],
   6: [710, 870, 125, 140],
   8: [700, 885, 98, 110],
