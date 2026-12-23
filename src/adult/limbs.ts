@@ -128,7 +128,7 @@ export function claws(out: Hide, kit: Kit, s: number, ball: V, shape: Paw, long 
     const [, b, c] = toe(ball, i, s, shape)
     const o = kit.at(...lerp(b, c, 0.8))
     const dir = unit([-1, 0, (i - (toes - 1) / 2) * 0.16 * s])
-    const L = 0.29 * size * long * u * (0.8 + 0.2 * kit.age) * (1 - (kit.plan.pelt ? 0.4 : 0.5) * kit.cub)
+    const L = 0.29 * size * long * u * (0.8 + 0.2 * kit.age) * (1 - (kit.plan.pelt ? 0.4 : kit.plan.cub?.plumes ? 0.25 : 0.5) * kit.cub)
     const tip = add(add(o, dir, L), [0, 1, 0], -0.055 * size * u)
     tip[1] = Math.max(0.012, tip[1])
     thorn(

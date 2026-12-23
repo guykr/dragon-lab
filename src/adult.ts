@@ -11,6 +11,7 @@ import { legwork, mingle, owner, weigher, type Limb } from './legs.ts'
 import { wagger } from './tails.ts'
 import type { Materials, V } from './mesh.ts'
 import { crown } from './adult/crowns.ts'
+import { velvet } from './adult/chick.ts'
 import { closeJaw, cubFace, cubHide, cubSkull, milkTeeth, nestle, ruffle, surfaced } from './adult/cub.ts'
 import { flourish } from './adult/flourish.ts'
 import { eyeSpace, gazers, lensSize } from './adult/gaze.ts'
@@ -94,7 +95,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     cub,
     preview,
     // Gryphons hatch on their feet and learn to sit later.
-    up: afoot || (cub === 1 && d.body === 12),
+    up: afoot || (cub > 0 && d.body === 12),
     rng,
     palette,
     trim,
@@ -460,7 +461,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         under =
           belly ? (s.part === PART.paw || (plan.fins && !perched && s.part === PART.limb && p[1] > 0.95) ? 0 : paunch(p, n) * (plan.fins && s.part !== PART.tail ? 1 - step(Math.abs(p[2]), 0.24, 0.36) * (1 - step(p[1], 0.62, 0.85)) * step(p[0], -0.4, -0.2) : 1))
           : s.part === PART.limb || s.part === PART.paw ? 0
-          : s.part === PART.neck || s.part === PART.head ? step(-0.8 * n[0] - 0.6 * n[1], 0.05, 0.5) : 0
+          : s.part === PART.neck || s.part === PART.head || (plan.cub?.plumes && s.part === PART.body) ? (plan.cub?.plumes ? step(-n[0] - 0.12 * n[1], 0.3, 0.7) * step(open, 0.45, 0.75) : step(-0.8 * n[0] - 0.6 * n[1], 0.05, 0.5)) : 0
         // His round thighs stand against the belly in their own blue.
         if (perched && under) under *= 1 - step(follows(p)?.w.reduce((a, b) => a + b, 0) ?? 0, 0.3, 0.75)
         // His chin is pale all the way to the throat, which shows when he looks up.
@@ -520,16 +521,18 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         }
         coat.groove = mixC(coat.groove, top, 0.8 * light)
       }
-      // A pale bib on cubs without belly shields.
-      const front = s.part === PART.head ? step(-n[1], 0.2, 0.8) : step(-n[0] * 0.8 - n[1] * 0.6, 0.12, 0.62)
+      // A pale bib on cubs without belly shields. Folds behind a feathered one's legs stay
+      // brown, for when they open.
+      const front = s.part === PART.head ? step(-n[1], 0.2, 0.8) : cub && plan.cub?.plumes ? step(-n[0] - 0.12 * n[1], 0.35, 0.75) * step(open, 0.45, 0.75) : step(-n[0] * 0.8 - n[1] * 0.6, 0.12, 0.62)
       // The breast makes a shelf under the jaw that faces up. It lies in the
       // jaw's shadow already, so it keeps little of its own.
       const shelf = s.part === PART.neck ? step(hinge[0] - p[0], 0, 0.2) : 0
       const bib = belly || s.part === PART.limb || s.part === PART.paw ? 0 : youth ** 0.6 * Math.max(front, shelf)
       if (!bib) return { ...coat, top }
       // The skin under it is pale too, or gaps in the feathers look like holes.
-      const lit = 1 + bib * shelf * step(n[1], -0.3, 0.2) * (Math.min(2.6, 0.9 / Math.max(open, 0.05)) - 1)
-      const pale = dim(mixC(top, palette.belly, 0.95 * bib), Math.max(1, lit))
+      const lit = 1 + (plan.cub?.plumes ? 1 - Math.min(1, 2 * cub) : 1) * bib * shelf * step(n[1], -0.3, 0.2) * (Math.min(2.6, 0.9 / Math.max(open, 0.05)) - 1)
+      // Under breast feathers it stays as dark as their roots, for when the neck turns.
+      const pale = dim(mixC(top, plan.cub?.plumes ? mixC(palette.belly, palette.warm, 0.4 * Math.min(1, 2 * cub)) : palette.belly, 0.95 * bib), Math.max(1, lit) * (plan.cub?.plumes ? 1 - 0.25 * Math.min(1, 2 * cub) : 1))
       return { ...coat, top: pale, groove: mixC(coat.groove, pale, 0.8 * bib) }
     },
     size: (p, n, s, q) => {
@@ -763,7 +766,8 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   }
   body.ornaments(torso, field, skull)
   if (d.body < 10 && body.spine) flourish(torso, field, kit, body.spine.path)
-  if (baby && downy) ruffle(torso, field, kit)
+  if (baby && plan.cub?.plumes && d.face === 1) velvet(torso, field, kit, (p, n) => baby.trim(baby.tone(p, n, 1), p, n))
+  else if (baby && downy) ruffle(torso, field, kit)
   if (infantSkull && plan.fins && d.face !== 1) milkTeeth(torso, field, kit, infantSkull)
   skull.ornaments(cub ? surfaced(torso, field, 0.1 * hs) : torso, field)
   crown(torso, field, kit, skull)

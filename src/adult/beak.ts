@@ -17,9 +17,9 @@ export function mandible(
   { ridge, edge, wide, lower = false }: Mandible,
   place: (x: number, y: number, z: number) => V,
   tone: { horn: Rgb; pale: Rgb; dark: Rgb },
-  opts: { preview: boolean; anchor: V; nostril?: V },
+  opts: { preview: boolean; anchor: V; nostril?: V; flare?: number },
 ) {
-  const { preview, anchor, nostril } = opts
+  const { preview, anchor, nostril, flare = 1 } = opts
   const steps = preview ? 16 : 40,
     sides = preview ? 14 : 36
   const top = smooth(ridge),
@@ -54,7 +54,7 @@ export function mandible(
         // A slanted slit with a soft rim.
         const dx = p[0] - nx,
           dy = p[1] - ny
-        const r = Math.hypot(dx * 0.6 + dy * 0.3, dy - dx * 0.35)
+        const r = Math.hypot(dx * 0.6 + dy * 0.3, dy - dx * 0.35) / flare
         if (over && Math.abs(z) > nz) {
           const hole = 1 - step(r, 0.7, 2.3)
           p[2] -= Math.sign(z) * 2.2 * hole

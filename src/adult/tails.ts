@@ -1,8 +1,8 @@
 import type { Field } from '../field.ts'
 import type { V } from '../mesh.ts'
 import { add, cross, crystal, curve, dim, mixC, mixV, step, thorn, tongue, unit, vane, type Hide, type Rgb } from '../plating.ts'
+import { plumed, train } from './chick.ts'
 import { fluke } from './finery.ts'
-import { plumes } from './pelt.ts'
 import { hex } from './tones.ts'
 import { PART, type Kit } from './types.ts'
 import { blossom, fan, leaf, sheet } from './webs.ts'
@@ -46,15 +46,14 @@ export function tailTip(out: Hide, f: Field, kit: Kit, end: TailEnd) {
   const around = (phi: number) => add(mixV([0, 0, 0], side, Math.cos(phi)), up, Math.sin(phi))
   const ground = (q: V): V => [q[0], Math.max(0.015, q[1]), q[2]]
 
-  if (d.tail === 0) {
+  if (d.tail === 0 && plumed(kit)) train(out, kit, p, dir, r)
+  else if (d.tail === 0) {
     // Long plumes, layered from the outside in.
-    const n = preview ? 13 : 28,
-      many = plumes(kit),
-      chick = kit.plan.cub?.plumes ? kit.cub : 0
+    const n = preview ? 13 : 28
     for (let i = 0; i < n; i++) {
       const u = i / (n - 1),
         phi = i * 2.4
-      const spread = 0.4 * (1 - u) + 0.05 + 0.16 * chick
+      const spread = 0.4 * (1 - u) + 0.05
       const ray = around(phi)
       const L = (0.75 + 0.75 * u) * size * (0.9 + 0.2 * rng())
       const root = add(add(p, dir, (u - 0.75) * 0.5 * size), ray, r * 0.75)
@@ -65,8 +64,8 @@ export function tailTip(out: Hide, f: Field, kit: Kit, end: TailEnd) {
         add(unit(dir), ray, spread),
         cross(ray, dir),
         L,
-        (0.085 + 0.03 * rng()) * size * (1 + 0.6 * chick),
-        (t, x) => dim(mixC(mixC(P.deep, P.web, 0.5), mixC(mixC(P.warm, P.tip, 0.25 + 0.5 * tone), many(tone ** 0.7), chick), step(t, 0.05, 0.85)), 0.95 + 0.1 * x),
+        (0.085 + 0.03 * rng()) * size,
+        (t, x) => dim(mixC(mixC(P.deep, P.web, 0.5), mixC(P.warm, P.tip, 0.25 + 0.5 * tone), step(t, 0.05, 0.85)), 0.95 + 0.1 * x),
         { seed: Math.floor(rng() * 16), rows: preview ? 6 : 10, point: 0.5, camber: 0.3, curl: add(mixV([0, 0, 0], ray, -0.1), [0, 1, 0], 0.09), anchor: p, hug: ground },
       )
     }

@@ -1,7 +1,8 @@
 import type { V } from '../mesh.ts'
 import { add, cross, curve, dim, mixC, mixV, step, sub, thorn, unit, vane, type Rgb } from '../plating.ts'
+import { fledgling, plumed } from './chick.ts'
 import { mane } from './mane.ts'
-import { lock, plumes } from './pelt.ts'
+import { lock } from './pelt.ts'
 import { hex } from './tones.ts'
 import { PART, type Kit, type WingShape } from './types.ts'
 import { blossom, fan, sheet } from './webs.ts'
@@ -160,8 +161,6 @@ function ray(kit: Kit): WingShape {
 // Raised bird's wing. Flight feathers turn from the elbow to the wing tip
 // under two rows of coverts.
 function feather(kit: Kit): WingShape {
-  const chick = kit.plan.cub?.plumes ? kit.cub : 0,
-    many = plumes(kit)
   const { preview, rng } = kit
   const P = kit.trim
   const line = curve([
@@ -181,13 +180,7 @@ function feather(kit: Kit): WingShape {
     [1002, 200, 196],
     [946, 118, 180],
   ])
-  // A chick holds its wing up behind its head: the feathers turn about the elbow.
-  if (chick)
-    for (const p of tips.points) {
-      const [x, y] = [p.x - 740, p.y - 540],
-        a = -0.3 * chick
-      p.set(740 + x * Math.cos(a) - y * Math.sin(a), 540 + x * Math.sin(a) + y * Math.cos(a), p.z)
-    }
+  if (plumed(kit)) return fledgling(kit, tips)
   return {
     socket: [690, 612, 50],
     k: 0.0073,
@@ -205,9 +198,9 @@ function feather(kit: Kit): WingShape {
     ornaments(out, w) {
       const rows = [
         // share of the full length, count, start, spread across the wing, tone
-        { long: 1 + 0.3 * chick, n: preview ? 12 : Math.round(19 - 9 * chick), from: 0.04, lift: 0, w: 21 + 21 * chick, tone: 0 },
-        { long: 0.6 + 0.08 * chick, n: preview ? 11 : Math.round(20 - 7 * chick), from: 0.02, lift: 5, w: 16 + 7 * chick, tone: 0.16 },
-        { long: 0.6, n: preview ? 8 : Math.round(18 - 5 * chick), from: 0.02, lift: -6, w: 16 + 7 * chick, tone: 0.1 },
+        { long: 1, n: preview ? 12 : 19, from: 0.04, lift: 0, w: 21, tone: 0 },
+        { long: 0.6, n: preview ? 11 : 20, from: 0.02, lift: 5, w: 16, tone: 0.16 },
+        { long: 0.6, n: preview ? 8 : 18, from: 0.02, lift: -6, w: 16, tone: 0.1 },
         { long: 0.37, n: preview ? 11 : 22, from: 0, lift: 11, w: 10.5, tone: 0.12 },
         { long: 0.36, n: preview ? 0 : 18, from: 0, lift: -12, w: 10.5, tone: 0.08 },
       ]
@@ -236,14 +229,14 @@ function feather(kit: Kit): WingShape {
             wide * scale * (1 + 0.12 * hand) * (0.9 + 0.2 * rng()),
             (v, x) => {
               const dark = mixC(P.deep, P.bone, 0.3 + 0.7 * mottle)
-              const lit = mixC(mixC(P.web, P.tip, 0.06 + tone + 0.5 * mottle ** 3), many(mottle), 0.8 * chick)
+              const lit = mixC(P.web, P.tip, 0.06 + tone + 0.5 * mottle ** 3)
               const c = mixC(dark, lit, step(v, 0.08, 0.8) * (0.55 + 0.45 * mottle))
               return dim(mixC(c, P.deep, 0.35 * step(v, 0.82, 1) * hand), (0.62 + 0.38 * step(v, 0, 0.35)) * (0.95 + 0.09 * x))
             },
             {
               seed: Math.floor(rng() * 16),
               rows: preview ? 6 : 11,
-              point: 0.36 - 0.12 * chick + 0.25 * hand * (1 - 0.7 * chick),
+              point: 0.36 + 0.25 * hand,
               curl: [0.05 - 0.17 * hand, -0.05 + 0.15 * hand, 0.03],
               camber: 0.16,
               lean: -0.22,

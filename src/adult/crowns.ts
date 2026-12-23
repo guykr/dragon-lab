@@ -1,6 +1,7 @@
 import type { Field } from '../field.ts'
 import type { V } from '../mesh.ts'
 import { add, cross, crystal, curve, dim, mixC, mixV, step, sub, thorn, unit, vane, type Hide, type Rgb } from '../plating.ts'
+import { coronet, plumed } from './chick.ts'
 import { shifted } from './cub.ts'
 import { hex } from './tones.ts'
 import type { Head, Kit } from './types.ts'
@@ -155,6 +156,7 @@ export function crown(out: Hide, f: Field, kit: Kit, head: Head) {
 export function circlet(out: Hide, f: Field, kit: Kit, seat: Head['seat'], size: number) {
   const { h, hk, palette: P, preview } = kit
   const { brow, horn, u: per } = seat
+  if (plumed(kit)) return coronet(out, f, kit)
   if (kit.cub) return tiara(out, f, kit)
   const u = per * hk * size
   const gold = (t: number, a = 0): Rgb => mixC(hex('7c4d16'), hex('f0c266'), 0.35 + 0.45 * Math.abs(Math.cos(a + 0.5)) + 0.2 * t)
