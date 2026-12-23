@@ -208,12 +208,12 @@ export function strandMaterial(still = false) {
       #include <normal_fragment_maps>
       // The strand is double sided. Its underlying scalp normal stays outward.
       normal*=faceDirection;
-      // A live strip is lit on the side it shows. Hairs lit from behind would lie on it like pale wire.
-      ${still ? '' : 'normal*=normal.z<0.?-1.:1.;'}
+      // The strip below is lit on the side it shows. Hairs lit from behind would lie on it like pale wire.
+      normal*=normal.z<0.?-1.:1.;
       vec3 axis=normalize(fiberTangent);
       float sheen=pow(max(0.,1.-abs(axis.z-.09)),5.);
       // The highlight runs along each strand, and shifts with the key.
-      vec3 scatter=vec3(0.);
+      vec3 scatter=vec3(0.),through=vec3(0.);
       #if NUM_DIR_LIGHTS > 0
       for(int i=0;i<NUM_DIR_LIGHTS;i++){
         vec3 light=directionalLights[i].direction;
@@ -222,9 +222,11 @@ export function strandMaterial(still = false) {
         float glint=exp(-29.*longitudinal*longitudinal)*max(0.,dot(normal,light));
         float rim=max(0.,-light.z)*pow(max(0.,1.-abs(normal.z)),2.);
         scatter+=directionalLights[i].color*(glint*.062+rim*.114*sheen);
+        through+=directionalLights[i].color*max(0.,-dot(normal,light));
       }
       #endif
-      totalEmissiveRadiance+=sqrt(diffuseColor.rgb)*scatter+diffuseColor.rgb*(.039+.118*sheen);
+      // As much light comes through as in plume(), or hairs in the shade would be dark flecks on their strip.
+      totalEmissiveRadiance+=sqrt(diffuseColor.rgb)*scatter+diffuseColor.rgb*(.039+.118*sheen+.13*through);
     `,
       )
   }
