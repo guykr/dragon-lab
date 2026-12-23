@@ -172,6 +172,7 @@ export interface WingShape {
   claws?: number
   thickness?: number
   whole?: number // one for a young membrane without tears
+  soft?: number // one for bowed ribs in the tone of the skin, between deep, even scallops
   knuckles?: number[]
   web?: (u: number, v: number, panel: number) => Rgb
   ornaments?: (out: Hide, w: (x: number, y: number, z: number) => V, arm?: Field) => void

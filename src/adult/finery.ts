@@ -8,7 +8,7 @@ import { fan } from './webs.ts'
 // What a swimmer hatches with instead of horns and spines: fins like a shark's for
 // ears, a webbed frill with its rays rooted on the cheeks, and a fluke.
 
-const { sin, cos, PI, max, abs } = Math
+const { sin, cos, exp, PI, max, abs } = Math
 
 // A thick, soft-edged blade between a leading and a trailing edge. `shape` may bend
 // each point of it into something else, given how far out and around it lies.
@@ -73,8 +73,14 @@ export function earFin(out: Hide, kit: Kit, s: number, cub: number, horn: { path
   const big = 1 - 0.16 * cub + 0.8 * (clamp(kit.d.horns / kit.plan.horns, 0.4, 1.8) - 1),
     root: V = [0.15, 0.56, 0.52]
   const at = (list: V[]) => list.map((p, i) => face(...mixV(root, p, 1 + ((big - 1) * i) / 4).map((c, k) => (k === 2 ? c * s : c)) as V))
-  const lead = at([[-0.36, 0.72, 0.4], [0.12, 1.02, 0.58], [0.62, 1.25, 0.8], [1.08, 1.4, 1.0], [1.5, 1.46, 1.12]])
-  const trail = at([[0.62, 0.1, 0.74], [0.86, 0.4, 0.88], [1.04, 0.78, 0.99], [1.24, 1.16, 1.07], [1.5, 1.46, 1.12]])
+  // On a broad head they lie further back and bend down a little toward the tip.
+  const back = kit.plan.cub?.perched ? 1 : 0
+  const swept = ([x, y, z]: number[]): V => {
+    const u = back * step(y, 0.7, 1.46)
+    return [x + 0.08 * u, y - 0.17 * u, z - 0.03 * u]
+  }
+  const lead = at([[-0.36, 0.72, 0.4], [0.12, 1.02, 0.58], [0.62, 1.25, 0.8], [1.08, 1.4, 1.0], [1.5, 1.46, 1.12]].map(swept))
+  const trail = at([[0.62, 0.1, 0.74], [0.86, 0.4, 0.88], [1.04, 0.78, 0.99], [1.24, 1.16, 1.07], [1.5, 1.46, 1.12]].map(swept))
   const skin = wet(kit),
     pale = pearl(kit)
   const axis = curve(horn.path)
@@ -108,6 +114,7 @@ export function earFin(out: Hide, kit: Kit, s: number, cub: number, horn: { path
 // Rays of the frill. They start as ridges on the cheek and stand out behind it.
 export function frill(out: Hide, f: Field, kit: Kit, s: number, grown: V[][], sag: V) {
   const { cub, face, hs, palette: P, preview } = kit
+  const broad = !!kit.plan.cub?.perched
   const side = ([x, y, z]: V): V => face(x, y, z * s)
   const root = (p: V, out1: number): V => {
     const q = f.settle(side(p))
@@ -125,7 +132,7 @@ export function frill(out: Hide, f: Field, kit: Kit, s: number, grown: V[][], sa
     return young.map((p, k) => mixV(old[i].getPoint(k / 3).toArray() as V, p, cub))
   })
   const skin = wet(kit),
-    pale = pearl(kit)
+    pale = broad ? mixC(pearl(kit), dim(mixC(P.belly, hex('b99a8c'), 0.65), 0.8), cub) : pearl(kit)
   rays.forEach((r, i) =>
     thorn(out, r, [0.04, 0.085, 0.082, 0.062, 0.036, 0].map((x) => x * hs * (1 - 0.13 * i)), (t) => mixC(skin, P.deep, 0.25 * step(t, 0.55, 1)), {
       steps: preview ? 10 : 22,
@@ -136,7 +143,7 @@ export function frill(out: Hide, f: Field, kit: Kit, s: number, grown: V[][], sa
   )
   fan(out, rays.map((r) => r.map((p, k) => add(p, unit(sub(r[3], r[0])), k ? 0 : 0.1 * hs))), sag, (u, v) => {
     const arch = sin(PI * u)
-    return mixC(mixC(skin, P.deep, 0.1), pale, (0.06 + 0.58 * step(v, 0.15, 0.8)) * (0.35 + 0.65 * arch ** 0.6) * (1 - 0.35 * step(v, 0.8, 1)))
+    return mixC(mixC(skin, P.deep, 0.1), pale, (0.06 + 0.58 * (broad ? step(v, 0.42, 0.95) : step(v, 0.15, 0.8))) * (0.35 + 0.65 * arch ** 0.6) * (1 - 0.35 * step(v, 0.8, 1)))
   }, { scallop: 0.27, preview })
   // A short ray of its own over the temple, and one below the frill.
   for (const [a, b, c, r] of [
@@ -173,6 +180,37 @@ export function fluke(out: Hide, kit: Kit, p: V, dir: V, r: number, much: number
 export function thornlets(out: Hide, f: Field, kit: Kit, path: V[]) {
   const { cub, face, hs, palette: P, preview } = kit
   const line = curve(path)
+  if (kit.plan.cub?.perched) {
+    // One small, even crest: every blade starts where the last one ends, lowest between
+    // the wings and gone before the fluke.
+    const blade = (q: V, up: V, back: V, w: number, L: number) => {
+      const lean = unit(add(up, back, 0.55))
+      thorn(out, [add(q, up, -0.35 * L), add(add(q, up, 0.1 * L), back, 0.04 * L), add(add(q, up, 0.5 * L), back, 0.32 * L), add(add(q, lean, L), back, 0.35 * L)], [0.62 * w, 0.55 * w, 0.27 * w, 0], (t) => mixC(mixC(wet(kit), P.deep, 0.22), P.tip, 0.4 * step(t, 0.45, 1)), { finish: 'slick', steps: preview ? 4 : 7, sides: preview ? 5 : 8, flat: 0.34, anchor: q })
+    }
+    const mid = face(0.1, 0),
+      m = preview ? 8 : 13
+    for (let i = 0; i < m; i++) {
+      const a = 1.3 - (2.25 * i) / (m - 1)
+      const ray = unit(sub(face(0.1 + cos(a), sin(a), 0), mid)),
+        q = f.cast(mid, ray)
+      const w = (2.25 / (m - 1)) * hs * 0.95
+      blade(q, ray, [ray[1], -ray[0], 0], w, (0.1 + 0.035 * sin(i * 2.3 + 1)) * hs * (0.55 + 0.45 * sin((PI * (i + 1)) / (m + 1))))
+    }
+    // The shields of level two bring blades of their own.
+    if (cub < 1) return gild(out, f, kit)
+    const from = 0.24,
+      n = preview ? 14 : 26,
+      w = (line.getLength() * (0.93 - from)) / n
+    for (let i = 0; i < n; i++) {
+      const t = from + ((0.93 - from) * (i + 0.5)) / n
+      const o = line.getPointAt(t).toArray() as V,
+        dir = line.getTangentAt(t).toArray() as V
+      const ray = unit(sub([0.35, 1, 0], dir.map((x) => x * (dir[1] + 0.35 * dir[0])) as V))
+      const q = f.cast(o, ray)
+      blade(q, ray, dir, w, (0.115 + 0.03 * sin(i * 2.1)) * (1 - 0.35 * exp(-(((t - 0.42) / 0.1) ** 2))) * (1 - 0.55 * step(t, 0.68, 0.93)))
+    }
+    return gild(out, f, kit)
+  }
   const n = preview ? 11 : 17
   for (let i = 0; i < n; i++) {
     const t = 0.16 + (0.76 * i) / (n - 1)
@@ -193,7 +231,10 @@ export function thornlets(out: Hide, f: Field, kit: Kit, path: V[]) {
     const down: V = [ray[1] * -0.2 + 0.1, -0.5 * abs(ray[0]), 0]
     thorn(out, [add(q, ray, -0.02), add(add(q, ray, 0.6 * L), down, 0.35 * L), add(add(q, ray, 1.1 * L), down, 1.1 * L)], [0.42 * L, 0.27 * L, 0], (t) => mixC(P.skin, P.tip, 0.5 * t), { finish: 'slick', steps: 5, sides: 6, anchor: q })
   }
-  // A golden few on the crown.
+  gild(out, f, kit)
+}
+// A golden few on the crown.
+function gild(out: Hide, f: Field, { cub, face, hs, palette: P }: Kit) {
   for (const [x, z, k] of [[-0.08, 0.02, 0.6], [0.14, -0.06, 0.9], [0.2, 0.06, 0.6], [0.44, 0, 0.7]]) {
     const q = f.cast(face(0, 0.1), sub(face(x, 1.1, z), face(0, 0.1))),
       L = 0.1 * k * hs * cub

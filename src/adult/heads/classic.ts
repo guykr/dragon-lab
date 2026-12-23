@@ -13,6 +13,8 @@ const eye: V = [589, 358.5, 26.5]
 // Landmarks come from docs/references/adult-tide-turnaround.png.
 function build(kit: Kit): Head {
   const { h, hj, hk, age, palette: P, spike, bone, spikes } = kit
+  // At level three Skipper still has some of the hatchling's look.
+  const lead = kit.plan.cub?.perched && !kit.cub ? step(kit.youth, 0.4, 0.66) : 0
 
   function skull(f: Field) {
     const face = { part: PART.head, scale: 0.035, blend: 0.045, flow: [1, -0.25, 0] as V }
@@ -288,8 +290,8 @@ function build(kit: Kit): Head {
     hinge: [640, 374],
     bite: 0.15,
     shut: 0.07,
-    cheek: [612, 383, 29, 15],
-    eye: { at: eye, r: 8.8, tilt: 0.3, open: [0.36, 0.56], glow: 1.5 },
+    cheek: [612 + 4 * lead, 383 - 9 * lead, 29, 15 - 2 * lead],
+    eye: { at: eye, r: 8.8 * (1 + 0.16 * lead), tilt: 0.3, open: [0.36, 0.56], glow: 1.5 },
     paint,
     base,
     jawCoat,

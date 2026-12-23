@@ -244,7 +244,7 @@ export function nursery(own: Palette & { eye: Rgb }, c: Style, plan: Plan, youth
   }
   // A swimmer hatches bluer than it grows up to be, over a belly like cream.
   if (plan.fins) {
-    const cub = Math.max(infancy(youth), 0.6 * step(youth, 0.4, 0.66)),
+    const cub = Math.max(infancy(youth), (plan.cub?.perched ? 0.85 : 0.6) * step(youth, 0.4, 0.66)),
       pale = Math.max(Math.min(1, 1.8 * infancy(youth)), cub),
       cream = rgb(new Color('#f1f2f1')),
       dip = (c: Rgb): Rgb => rgb(new Color(...c).offsetHSL(0.018 * cub, 0.03 * cub, 0.004 * cub))

@@ -102,11 +102,20 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
         // see silken(). Two more on uv.y make it velvet.
         float silk=${claw ? '0.' : 'floor(fine.x*.5+.001)*.125'};
         float hide=${claw ? 'fine.x' : 'max(0.,fine.x-16.*silk)'},pick=mod(fine.y+.001,2.),rough=1.-silk;
-        float velvet=silk*step(1.9,fine.y);
+        float velvet=silk*step(1.9,mod(fine.y+.001,4.)),beaded=silk*step(3.9,fine.y);
         float grime=1.+(broad-.5)*${claw ? '.3' : `mix(.42,${wet ? '.2' : '.1'},silk)`}+(pore-.5)*.4*focus*rough;
         diffuseColor.rgb*=grime;
         vec3 bump=vec3(0.);
         float relief=(pore*.003+n3(restP*41.)*.004)*focus*${claw ? '.55' : `(1.-${wet ? '.7' : '.95'}*silk)`};
+        float slack=1.;
+        ${wet ? `if(beaded>.01){
+          // Where a lifted arm draws the skin out in one direction, its scales would
+          // turn to streaks, so they flatten there.
+          vec3 rx=dFdx(restP),ry=dFdy(restP),wx=dFdx(vViewPosition),wy=dFdy(vViewPosition);
+          vec4 pull=vec4(length(rx)/max(length(wx),1.e-7),length(ry)/max(length(wy),1.e-7),length(rx+ry)/max(length(wx+wy),1.e-7),length(rx-ry)/max(length(wx-wy),1.e-7));
+          slack=smoothstep(.45,.8,min(min(pull.x,pull.y),min(pull.z,pull.w))/max(max(pull.x,pull.y),max(pull.z,pull.w)));
+          relief*=slack;
+        }` : ''}
         ${claw ? '' : `if(velvet>.01){
           // A nap too short to draw as locks, brushed away from the nose.
           float near=1.-smoothstep(.003,.016,width);
@@ -129,9 +138,17 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
           // A wet young skin is finely pebbled, but not on the pale belly.
           float pid;vec3 ps;
           float bead=grain(restP*82.+(broad-.5)*1.5,.0,.45,pid,ps);
-          float seen=silk*(1.-smoothstep(.005,.017,width))*smoothstep(.0,.16,diffuseColor.b-diffuseColor.r);
+          float seen=slack*silk*(1.-smoothstep(.005,.017,width))*smoothstep(.0,.16,diffuseColor.b-diffuseColor.r);
           diffuseColor.rgb*=1.+seen*((bead-.7)*.13+(pid-.5)*.09);
           bump+=ps*seen*.12;
+          if(beaded>.01){
+            // Uneven little scales, thickest where the light falls: over brow, shoulders and back.
+            float tid;vec3 ts;
+            float tile=grain(restP*44.+(broad-.5)*2.2,.03,.36,tid,ts);
+            float thick=slack*beaded*(1.-smoothstep(.008,.026,width))*smoothstep(.03,.14,diffuseColor.b-diffuseColor.r)*(.35+.65*smoothstep(.38,.62,broad));
+            diffuseColor.rgb*=1.+thick*((tile-.75)*.2+(tid-.5)*.1);
+            bump+=ts*thick*.26;
+          }
         }` : ''}
         ${still ? (claw ? stillHorn : stillSkin) : ''}
       `,
