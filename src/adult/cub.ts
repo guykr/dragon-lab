@@ -1,5 +1,6 @@
 import type { Field } from '../field.ts'
 import type { V } from '../mesh.ts'
+import { blush, smirk } from './chick.ts'
 import { plumes } from './pelt.ts'
 import { add, clamp, cross, dim, mixC, step, thorn, unit, vane, type Hide, type Rgb } from '../plating.ts'
 import { knob, type DNA } from '../dna.ts'
@@ -75,6 +76,12 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false): Skul
     // The brow slopes down to it, and the cheeks run out to its corners.
     oval(-0.7, 0.02, 0, 0.42, 0.26, 0.3, 0.24)
     oval(-0.76, -0.24, 0, 0.42, 0.22, 0.32, 0.16)
+    // A gryphon's face runs out to the bill in one gentle wedge, under a high forehead.
+    if (d.body === 12) {
+      oval(-0.5, 0.3, 0, 0.66, 0.5, 0.58, 0.2)
+      oval(-0.8, -0.1, 0, 0.5, 0.33, 0.36, 0.2)
+      oval(-0.7, -0.42, 0, 0.5, 0.22, 0.4, 0.16)
+    }
   }
   else if (smile) {
     // A short, broad muzzle over a round chin.
@@ -244,6 +251,7 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
     // The coat under any markings.
     tone(p: V, n: V, open: number): Rgb {
       const [x, y, z] = toEye(p)
+      if (plan.cub?.plumes && d.face === 1) return dim(blush(kit, [x, y, z], n, eyeR, t), 0.8 + 0.2 * step(open, 0.35, 0.9))
       const lit = 0.72 + 0.28 * step(open, 0.35, 0.9)
       let top = mixC(P.skin, P.tip, downy ? (plan.pelt ? 0.5 : 0.34) : (plan.fins ? 0.12 : 0.3) * step(y, 0.1, 0.95))
       if (plan.pelt) {
@@ -272,6 +280,8 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
       const e = toEye(p),
         [x, y] = e
       const r = socket(e)
+      // A chick wears softer shades of its own, and a smile that runs on from the bill.
+      if (plan.cub?.plumes && d.face === 1) return mixC(mixC(top, dusk, 0.8 * exp(-((max(0, r - 1) / 0.09) ** 2))), mixC(line, P.deep, 0.2), 0.95 * smirk(e))
       const upper = step(y, -0.16, 0.17)
       const near = d.face === 1 ? 1 : 1 - 0.85 * step(-x, 0.8, 1.02)
       top = mixC(top, dusk, near * (plan.fins ? 0.26 : plan.pelt ? 1 - 0.12 * t : 1) * (0.62 + 0.3 * upper) * t ** 0.5 * exp(-(max(0, r - 0.85) ** 2) / (plan.pelt ? 0.045 + 0.24 * t : 0.07 + 0.06 * upper)))
@@ -296,7 +306,8 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
       const r = socket(e)
       if (r < 1.24) return 0
       // Fur is velvet on a small face, and too short to draw. The ears are bare.
-      if ((plan.pelt || plan.cub?.plumes) && t === 1 && (e[0] < 0.2 || r < 1.6 || skull.at(...e) > 0.05)) return 0
+      if (plan.cub?.plumes && d.face === 1) return 0 // it has a velvet of its own
+      if ((plan.cub?.plumes || (plan.pelt && t === 1)) && (e[0] < 0.2 || r < 1.6 || skull.at(...e) > 0.05)) return 0
       return 0.012 + 0.009 * step(e[0], -0.95, -0.6) + 0.03 * step(e[0], -0.75, 0.1) * step(r, 1.3, 2.4)
     },
     flat: (p: V) => 1 - 0.85 * step(toEye(p)[0], -0.6, 0.15),
@@ -314,7 +325,8 @@ export function cubHide(kit: Kit, p: V, n: V, part: number, open: number, under:
   top = mixC(top, P.deep, 0.22 * step(-n[1], 0.1, 0.9) * (part === PART.limb || part === PART.paw ? 1 : 0.4))
   if (part === PART.paw) top = mixC(top, P.tip, 0.18)
   if (kit.plan.fins) top = mixC(dim(top, 1.24), P.deep, 0.1 * (1 + sin(4.1 * p[0] + 2 * sin(3.3 * p[1])) * sin(3.9 * p[1] + 1.7 * sin(3 * p[2]))) + 0.12 * step(n[0] * 0.8 + n[1] * 0.4, 0.2, 0.9))
-  return dim(mixC(top, P.belly, 0.92 * under), lit)
+  // Between pale feathers it has the tone of their roots.
+  return dim(mixC(top, kit.plan.cub?.plumes ? mixC(P.belly, P.warm, 0.55 * min(1, 2 * kit.cub)) : P.belly, 0.92 * under), lit)
 }
 
 // Put that skull in the place of the masses added since `from`. Whatever comes
@@ -427,7 +439,7 @@ export function ruffle(out: Hide, f: Field, kit: Kit) {
   const { cub, hs, face, palette: P, plan, preview, rng } = kit
   const fur = !!plan.pelt
   if (fur) return tousle(out, f, kit)
-  const count = Math.round((plan.cub?.plumes ? 1400 + 2600 * step(cub, 0.5, 1) : 1700) * (preview ? 0.4 : 1)),
+  const count = Math.round((plan.cub?.plumes ? 2800 + 1200 * step(cub, 0.5, 1) : 1700) * (preview ? 0.4 : 1)),
     lens = cubLens(kit.d),
     { at: eye } = cubEye(kit.d.face, cub)
   const many = plumes(kit)

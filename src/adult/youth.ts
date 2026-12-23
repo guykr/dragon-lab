@@ -236,9 +236,9 @@ export function nursery(own: Palette & { eye: Rgb }, c: Style, plan: Plan, youth
   if (plan.cub?.plumes) {
     const cub = infancy(youth),
       dip = (c: Rgb, h: number, l: number): Rgb => rgb(new Color(...c).offsetHSL(h * cub, 0.03 * cub, l * cub))
-    first.skin = dip(first.skin!, 0.01, -0.045)
-    first.deep = dip(first.deep!, 0.008, -0.06)
-    first.warm = dip(first.warm!, 0.025, -0.02)
+    first.skin = dip(first.skin!, 0.004, -0.085)
+    first.deep = dip(first.deep!, 0.004, -0.075)
+    first.warm = dip(first.warm!, 0.014, -0.07)
     first.tip = dip(first.tip!, 0.02, 0.02)
     first.web = dip(first.web!, 0.018, -0.02)
   }

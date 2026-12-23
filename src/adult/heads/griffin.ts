@@ -3,6 +3,7 @@ import type { V } from '../../mesh.ts'
 import { knob } from '../../dna.ts'
 import { add, cross, dim, mixC, mixV, step, thorn, unit, vane, type Hide, type Rgb } from '../../plating.ts'
 import { mandible } from '../beak.ts'
+import { gilding, plumed, tresses } from '../chick.ts'
 import { circlet } from '../crowns.ts'
 import { plumes } from '../pelt.ts'
 import { hex } from '../tones.ts'
@@ -22,17 +23,19 @@ export function hooked(out: Hide, kit: Kit, face: Field, inner: V, unit: number,
     pale: mixC(horn, hex('f6dba0'), 0.5),
     dark: flesh ? dim(flesh, 0.45) : mixC(dim(horn, 0.35), hex('24140f'), 0.5),
   }
+  const hook = 1 - 0.45 * youth,
+    // Under velvet the bill runs on from the bridge of the nose.
+    soft = kit.plan.cub?.plumes ? kit.cub : 0
   // Plant the root behind the skin, wherever this face ends.
   // A chick's is a small one.
   const front = face.cast(mixV(inner, kit.face(-0.3, -0.24), kit.cub), [-1, 0, 0])
-  const g = unit * (0.86 + 0.1 * youth) * (1 - kit.cub) + 0.0097 * kit.hs * kit.cub,
+  const g = unit * (0.86 + 0.1 * youth) * (1 - kit.cub) + (kit.plan.cub?.plumes ? 0.0118 : 0.0097) * kit.hs * kit.cub,
     long = (1 - 0.22 * youth) * (1 + 0.8 * (knob(kit.d, 'muzzle') / 100 - 1))
   const place = (x: number, y: number, z: number): V => [
     front[0] + (x + 7) * g * (x < 0 ? long : 1),
-    front[1] - y * g,
+    front[1] - y * g * (1 - 0.12 * soft),
     z * g,
   ]
-  const hook = 1 - 0.45 * youth
   if (lower)
     mandible(
       out,
@@ -50,13 +53,13 @@ export function hooked(out: Hide, kit: Kit, face: Field, inner: V, unit: number,
     mandible(
       out,
       {
-        ridge: [[22, -15], [0, -16], [-18, -11], [-33, 0], [-41, 15], [-40, 25 + 9 * hook]],
+        ridge: [[22, -15 + 6 * soft], [0, -16 + 4 * soft], [-18, -11], [-33, 0], [-41, 15], [-40, 25 + 9 * hook]],
         edge: [[22, 12], [0, 18.5], [-14, 20.5], [-26, 20], [-34, 22], [-39.5, 25 + 9 * hook]],
         wide: [12, 15.6, 13.6, 9.6, 5, 0.1],
       },
       place,
       tone,
-      { preview, anchor: front, nostril: [-9, -1, 4] },
+      { preview, anchor: front, nostril: [-9, -1 - soft, 4], flare: 1 + 0.55 * soft },
     )
 }
 
@@ -174,7 +177,8 @@ function build(kit: Kit): Head {
   }
   function ornaments(out: Hide, f: Field) {
     bill(out, false)
-    if (kit.cub) sweep(out, f)
+    if (plumed(kit)) tresses(out, f, kit)
+    else if (kit.cub) sweep(out, f)
     if (kit.cub === 1) return
     const quill = (p: V, dir: V, len: number, w: number, bend: V = [0, 0.1, 0], turn = 0) => {
       const o = f.settle(p),
@@ -278,6 +282,10 @@ function build(kit: Kit): Head {
     circlet(out, f, kit, seat, 1)
     const horns = kit.crown,
       gilt = kit.cub === 1 ? out.gilded() : out
+    if (plumed(kit)) {
+      const grown = ([[578, 434, 6], [600, 413, 27], [624, 390, 46], [662, 366, 67], [694, 334, 82], [708, 296, 85], [700, 254, 72], [676, 221, 50]] as V[]).map(([x, y, z]) => h(602 + (x - 602) * horns, 415 + (y - 415) * horns + 14 * kit.youth, 28 + (z - 28) * horns))
+      return gilding(out, kit, grown, [6, 12, 13.6, 12.8, 10.6, 7.8, 4.2, 0.3].map((r) => r * hk * (0.55 + 0.45 * horns)))
+    }
     const bronze = (t: number, a: number): Rgb =>
       dim(mixC(dim(P.horn, 0.5), mixC(P.horn, hex('d9a45c'), 0.45), (0.5 + 0.5 * Math.cos(a + 0.8)) ** 1.3), 0.95 - 0.35 * step(t, 0.6, 1))
     for (const s of [1, -1]) {

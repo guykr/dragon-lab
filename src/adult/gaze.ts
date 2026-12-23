@@ -52,9 +52,11 @@ export function gazers(
   const ripe = (eye.age ?? 1) * kit.age,
     // The outer corners droop a little until the brow hardens.
     // Chicks look keen, everyone else wide-eyed.
-    tilt = eye.tilt * kit.age + (kit.d.face === 1 && kit.plan.soft ? 0.16 : kit.plan.fins ? -0.24 + 0.14 * kit.cub : -0.24) * kit.youth,
+    // The feathered chick is the gentlest of them.
+    chick = kit.plan.cub?.plumes ? kit.cub : 0,
+    tilt = eye.tilt * kit.age + (kit.d.face === 1 && kit.plan.soft ? 0.16 - 0.2 * chick : kit.plan.fins ? -0.24 + 0.14 * kit.cub : -0.24) * kit.youth,
     // and a hatchling's upper lids hang a little, softest under down.
-    drowsy = kit.plan.down || kit.plan.soft ? 0.74 : kit.plan.fins ? 0.86 : 0.76,
+    drowsy = kit.plan.down || kit.plan.soft ? 0.74 + 0.05 * chick : kit.plan.fins ? 0.86 : 0.76,
     open = eye.open.map((x, i) => x + ([0.94 + (drowsy - 0.94) * kit.cub, 0.95 - 0.07 * kit.cub][i] - x) * kit.youth)
   // The eyes of a small swimmer are only lined with a deeper blue, and show some white.
   const wet = kit.plan.fins && kit.cub === 1 && kit.d.face === 0
@@ -119,7 +121,7 @@ export function gazers(
       // A lower lid that lies on the border of two tones takes the one below the eye,
       // or on a pale cheek the one above.
       if (q % 2 && kit.cub) {
-        const p = surface(q < 2 ? -1 : 1, 0, kit.plan.fins ? 1.2 : -1.2, R * 1.35)
+        const p = surface(q < 2 ? -1 : 1, 0, kit.plan.fins || chick ? 1.2 : -1.2, R * 1.35)
         around = mixC(around, skin([p[0] * hs + seat.x, p[1] * hs + seat.y, p[2] * hs]), 0.8 * kit.cub)
       }
       const fold = mixC(mixC(kit.palette.warm, around, 0.5), around, kit.youth)
@@ -132,9 +134,9 @@ export function gazers(
         const y = kit.youth
         // Down streaks the lids, smooth skin does not. Past the corners the rim is gone.
         const past = kit.cub * step(Math.abs((i / C) * 2 - 1) * 1.45, 1.02, 1.2)
-        const lash = 1 + (kit.plan.fins ? 0.22 * (1 - kit.cub) : 0.22) * soft * Math.sin(i * 12.9898 + j * 2.4 + q) * Math.sin(i * 4.1)
+        const lash = 1 + (kit.plan.fins ? 0.22 * (1 - kit.cub) : 0.22 - 0.16 * chick) * soft * Math.sin(i * 12.9898 + j * 2.4 + q) * Math.sin(i * 4.1)
         const rim = soft
-          ? dim(fold, (kit.plan.pelt ? 1 - 0.42 * kit.cub : 1 - (kit.plan.soft || kit.plan.down ? 0.18 : 0) * kit.cub) * (wet ? [0.16, 0.18, 0.46, 0.82, 0.92, 0.96, 0.97, 0.96, 0.94, 0.92] : [0.05, 0.07, 0.16, 0.62, 0.76, 0.8, 0.8, 0.8, 0.78, 0.74])[j] * (j > 2 ? lash : 1))
+          ? dim(fold, (kit.plan.pelt ? 1 - 0.42 * kit.cub : 1 - (kit.plan.soft || kit.plan.down ? 0.18 : 0) * kit.cub) * (wet ? [0.16, 0.18, 0.46, 0.82, 0.92, 0.96, 0.97, 0.96, 0.94, 0.92] : [0.05, 0.07, 0.16, 0.62, 0.76, 0.8, 0.8, 0.8, 0.78, 0.74])[j] * (j > 2 ? lash * (1 + 0.3 * chick) : 1))
           : dim(fold, [0.12 - 0.07 * y, 0.3 - 0.18 * y, 0.55 - 0.2 * y, 0.68, 0.8, 0.88, 0.9][j])
         const tone = past && j < 5 ? mixC(rim, dim(fold, 0.76), past) : rim
         lc.push(...(seam && j > 6 ? mixC(tone, seam[Math.min(2, j - 7)], kit.cub * [0.5, 0.85, 1][Math.min(2, j - 7)]) : tone))
