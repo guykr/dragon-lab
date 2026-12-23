@@ -87,6 +87,17 @@ export class Field {
       r[o + 8] = blend
     }
   }
+  // Thicken or thin every mass by where its ends are, and lift them to match.
+  swell(edit: (p: V, r: number, part: number) => { much: number; lift: number }) {
+    for (let i = 0; i < this.count; i++)
+      for (const o of [i * STRIDE, i * STRIDE + 4]) {
+        const r = this.rows,
+          part = r[i * STRIDE + 17]
+        const { much, lift } = edit([r[o], r[o + 1], r[o + 2]], r[o + 3], part < 0 ? -1 - part : part)
+        r[o + 1] += lift
+        r[o + 3] *= much
+      }
+  }
   // Take over the solid masses of another field, turned around the z axis.
   absorb(other: Field, [ox, oy]: [number, number], angle: number, blend: number) {
     const cos = Math.cos(angle),

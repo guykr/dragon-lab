@@ -6,7 +6,7 @@ import { eyeSpace, gazeAxis } from './gaze.ts'
 import type { Style } from '../dragon.ts'
 import { rgb } from './tones.ts'
 import { knob, type DNA } from '../dna.ts'
-import { physique, stance } from '../shape.ts'
+import { figure, physique, stance } from '../shape.ts'
 import { PART, type Head, type HeadPlan, type Kit, type Palette, type Plan } from './types.ts'
 
 // Level two still has to read as the hatchling that was there a level ago.
@@ -23,12 +23,15 @@ const REACH = 27 // and how far around them the face makes room, in head pixels
 
 // Bend the landmarks of a grown body and head toward a cub's, and to the build
 // and proportions this dragon inherited.
-export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
+export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number, up = false) {
   const { k } = plan
   const { stout, neck, legs } = physique(d)
   const cub = infancy(youth)
   const rise = stance(d, plan.ground, legs)
-  const tuck = 0.52 * youth + neck
+  const form = figure(d, cub, up, youth)
+  // A cub has little neck to lose.
+  const reach = form?.neck ?? 0
+  const tuck = 0.52 * youth + neck - reach * (reach < 0 ? 1.05 - 0.6 * youth : 1.05)
   const [ax, ay] = plan.chest,
     [bx, by] = plan.nape
   const nx0 = bx - ax,
@@ -43,10 +46,11 @@ export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
   const at = (x: number, y: number, z = 0): V => {
     // Short neck, short legs and a compact trunk.
     const pull = tuck ? tuck * along(x, y) : 0
+    const [back, high] = form?.shift(x, y) ?? [0, 0]
     return [
-      (x - pull * nx0 - plan.x0) * k * (1 - 0.32 * youth),
-      (plan.ground - y + pull * ny0 + rise(x, y)) * k * (1 - 0.38 * youth),
-      z * k * (1 - 0.04 * youth),
+      (x + back - pull * nx0 - plan.x0) * k * (1 - 0.32 * youth),
+      (plan.ground - y + high + pull * ny0 + rise(x, y)) * k * (1 - 0.38 * youth),
+      z * k * (1 - 0.04 * youth) * (form && z ? form.width([x, y, z]) : 1),
     ]
   }
   const j = (x: number, y: number, z: number, r: number): Joint => {
@@ -63,7 +67,8 @@ export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
   const head = 1 + 0.7 * (knob(d, 'skull') / 100 - 1)
   // A borrowed head meets the neck it lands on halfway.
   const fit = (plan.head ?? 1) * (plan.girth / face.girth) ** 0.6 * (1 + 0.78 * youth) * head
-  const nape = at(...plan.nape)
+  const nape = at(...plan.nape),
+    chest = at(...plan.chest)
   const [nx, ny] = face.nape,
     [ex, ey, ez] = face.eye
   const lift = 0.1 * youth
@@ -126,7 +131,38 @@ export function proportions(d: DNA, plan: Plan, face: HeadPlan, youth: number) {
     const u = k * (1 + 0.6 * youth) * head
     return [nape[0] + (dx < 0 ? dx * skull : dx) * u, nape[1] - dy * u + lift, dz * u]
   }
-  return { cub, at, j, h, hj, hk, nape, unhead, near, stout, eyes: 1 + 0.8 * large + 0.3 * youth }
+  // Spread the mass once the body is sculpted. Each piece grows by where it sits
+  // and what it is, and whatever lies on the ground stays there.
+  const spread = form && ((f: Field) => {
+    const place = (p: V) => at(...p)
+    const hip = at(...form.hip)[1]
+    f.swell((p, r, part) => {
+      const { near, w } = form.shares(p, place, k)
+      const trunk = form.mean(w)
+      let much = trunk
+      if (part === PART.limb || part === PART.paw) {
+        // Shoulders and thighs belong to the trunk as much as to the leg.
+        const high = step(p[1] / hip, 0.4, 1)
+        much = (part === PART.paw ? 1 + 0.6 * (form.limbs - 1) : form.limbs) * trunk ** ((0.6 - 0.5 * youth) * high)
+      } else if (part === PART.neck) {
+        const t = ((p[0] - chest[0]) * (nape[0] - chest[0]) + (p[1] - chest[1]) * (nape[1] - chest[1])) / Math.hypot(nape[0] - chest[0], nape[1] - chest[1]) ** 2
+        much = trunk ** (1 - 0.72 * step(t, 0.1, 1))
+      } else if (part === PART.tail) {
+        const off = step(near, 25, 130) * w[2]
+        much = trunk ** (1 - off) * form.tail ** off
+      }
+      // Several sliders can meet on one leg. Past this it would grow into its
+      // neighbors, and the joined skin would tear when they move apart. The short
+      // legs of the young stand closer together.
+      const most = 1.4 - 0.2 * youth
+      if ((part === PART.limb || part === PART.paw) && much > most) much = most + 0.25 * (much - most)
+      const under = p[1] - r,
+        lift = (1 - step(under, 0.02, 0.3)) * r * (much - 1)
+      // A belly may sag to the ground, not into it.
+      return { much, lift: Math.max(lift, Math.min(under, 0.02) - p[1] + r * much) }
+    })
+  })
+  return { cub, at, j, h, hj, hk, nape, unhead, near, stout, spread, tail: form?.tail ?? 1, room: form?.room ?? 1, eyes: 1 + 0.8 * large + 0.3 * youth }
 }
 
 // Melt the bones of a grown skull into a round forehead and full cheeks. Brows,

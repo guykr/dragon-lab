@@ -57,7 +57,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const plan = plans[d.body],
     face = plan.heads?.[d.face] ?? heads[d.face]
   const { k } = plan
-  const { cub, at, j, h, hj, hk, nape, unhead, near, eyes, stout } = proportions(d, plan, face, youth)
+  const { cub, at, j, h, hj, hk, nape, unhead, near, eyes, stout, spread, tail: heft, room } = proportions(d, plan, face, youth, afoot)
   const nx = face.nape[0],
     ny = face.nape[1]
   const { palette, trim, eye } = dye(d, plan, age, infant)
@@ -112,6 +112,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     hj,
     hk,
     unhead,
+    room,
     hs,
     face: (x, y, z = 0) => [seat.x + x * hs, seat.y + y * hs, z * hs],
     near,
@@ -167,12 +168,13 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const field = new Field(),
     jawField = new Field()
   body.field(field)
+  spread?.(field)
   const tipDir = unit(tailLine.getTangent(1).toArray() as V)
   const end: TailEnd = {
     p: tailLine.getPoint(0.94).toArray() as V,
     tip: tailLine.getPoint(1).toArray() as V,
     dir: tipDir,
-    r: body.tip * stout,
+    r: body.tip * stout * heft,
   }
   const dressed = !body.bareTail?.includes(d.tail)
   if (dressed) tailField(field, kit, end)

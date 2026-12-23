@@ -6,7 +6,7 @@ import { scan } from '../src/scan.ts'
 import { bites, cardSize, carve, eyes, eye, girth, jaw, longest, slots, uncarve } from '../src/teeth.ts'
 
 const bred = { ...generate(4711), generation: 6, echo: 2, mutation: 'Twin tails' }
-const edited = { ...hatchlings[1], muzzle: 60, eyes: 140, iris: -180, skull: 61, arms: 139, legs: 60, sweep: -45, hue: -60, seed: 999999, size: 140, span: 60 }
+const edited = { ...hatchlings[1], muzzle: 60, eyes: 140, iris: -180, skull: 61, arms: 139, legs: 60, sweep: -45, hue: -60, seed: 999999, size: 140, span: 60, chest: 140, belly: 60, hips: 139, limbs: 61, trunk: 140, neck: 60, heft: 101 }
 const through = (card) => uncarve(carve(inscribe(card)), decipher)
 // Seal a changed message again, as a forger would.
 function forge(change) {
@@ -44,14 +44,15 @@ test('damage and impossible dragons are refused', () => {
     assert.equal(decipher(message), undefined)
   assert.deepEqual(decipher([...good, 0, 0, 0, 0]), { dragon: bred })
   assert.deepEqual(forge((b) => b), good)
-  assert.equal(decipher(forge(([a, ...b]) => [(a & 15) | 32, ...b])), 'newer')
+  assert.equal(decipher(forge(([a, ...b]) => [(a & 15) | 48, ...b])), 'newer')
+  assert.equal(decipher(forge(([a, ...b]) => [(a & 15) | 16, ...b])), 'older')
   // A valid seal does not excuse a trait that does not exist, bytes left over
   // at the end, or a seed out of range.
   assert.equal(decipher(forge((b) => b.map((v, i) => (i === 3 ? 255 : v)))), 'damaged')
   assert.equal(decipher(forge((b) => [...b, 0])), 'damaged')
   assert.equal(decipher(forge((b) => [...b, 7])), 'damaged')
-  assert.equal(decipher(forge((b) => [31, 255, 255, ...b.slice(3)])), 'damaged')
-  assert.equal(decipher(forge(() => [16])), 'damaged')
+  assert.equal(decipher(forge((b) => [47, 255, 255, ...b.slice(3)])), 'damaged')
+  assert.equal(decipher(forge(() => [32])), 'damaged')
   let kept = 0
   const roll = noise(5)
   for (let i = 0; i < 3000; i++) {

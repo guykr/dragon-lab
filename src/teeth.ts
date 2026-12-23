@@ -39,7 +39,7 @@ export const slots: Slot[] = []
 const total = slots.length / 2
 // What is not needed for the message protects it. A short one survives a thumb
 // over the edge or a missing corner.
-const grades = [30, 44, 58, 74]
+const grades = [30, 44, 58, 78]
 export const longest = grades.at(-1)!
 // Scatter the values, so equal bytes don't make a dull row of equal teeth.
 const veil = (() => {
