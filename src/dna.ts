@@ -1,4 +1,6 @@
 export const traits = {
+  // Older dragons were born with one of these. `shape.ts` still draws the small
+  // difference it made. The knobs do that work now, so it is no longer offered.
   build: ['Titan', 'Prowler', 'Regal'],
   body: [
     'Drake',
@@ -40,6 +42,13 @@ export const knobs = {
   arms: { title: 'Arm length', min: 60, max: 140, rest: 100 },
   legs: { title: 'Leg length', min: 60, max: 140, rest: 100 },
   sweep: { title: 'Wing tilt', min: -45, max: 45, rest: 0 },
+  chest: { title: 'Chest', min: 60, max: 140, rest: 100 },
+  belly: { title: 'Belly', min: 60, max: 140, rest: 100 },
+  hips: { title: 'Hips', min: 60, max: 140, rest: 100 },
+  limbs: { title: 'Limb width', min: 60, max: 140, rest: 100 },
+  trunk: { title: 'Body length', min: 60, max: 140, rest: 100 },
+  neck: { title: 'Neck length', min: 60, max: 140, rest: 100 },
+  heft: { title: 'Tail width', min: 60, max: 140, rest: 100 },
 } as const
 export type Knob = keyof typeof knobs
 export const knob = (d: DNA, k: Knob): number => d[k] ?? knobs[k].rest
@@ -84,6 +93,8 @@ export const random = (seed: number) => () => {
   seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
   return seed / 4294967296
 }
+// The build each body was drawn with.
+export const builds = [2, 1, 2, 0, 2, 1, 0, 2, 0, 0, 0, 2, 2]
 export function generate(seed: number): DNA {
   const rand = random(Math.imul(seed, 2654435761)),
     pick = (n: number) => Math.floor(rand() * n),
@@ -106,12 +117,20 @@ export function generate(seed: number): DNA {
     horns: 74 + pick(60),
     size: 76 + pick(47),
     hue: pick(53) - 26,
-    build: pick(3),
+    // Every body as it was drawn. The roll stays, or those after it would move.
+    build: (pick(3), builds[body]),
     muzzle: 82 + pick(41),
     eyes: 85 + pick(31),
     arms: 84 + pick(33),
     legs: 84 + pick(33),
     sweep: pick(25) - 12,
+    chest: 78 + pick(45),
+    belly: 78 + pick(45),
+    hips: 80 + pick(41),
+    limbs: 82 + pick(37),
+    trunk: 80 + pick(41),
+    neck: 80 + pick(41),
+    heft: 80 + pick(41),
   }
 }
 export function valid(d: DNA) {

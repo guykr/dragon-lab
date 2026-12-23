@@ -13,6 +13,8 @@ async function open(options) {
   await page.waitForFunction(() => document.querySelectorAll('#lineup img[src]').length === 6)
   return page
 }
+// Color has buttons and Body has sliders only.
+const pictured = (part) => part !== 'color' && part !== 'build'
 const drawn = (page, part) =>
   page.waitForFunction((id) => [...document.querySelectorAll(`#${id} img`)].every((i) => i.src), part)
 const height = (page) => page.evaluate(() => document.querySelector('#stage canvas').clientHeight)
@@ -24,7 +26,7 @@ async function desktop() {
   for (const part of parts) {
     await page.click('#part-' + part)
     assert.equal(await page.locator('.panel:visible').count(), 1)
-    if (part !== 'color') {
+    if (pictured(part)) {
       await drawn(page, part)
       // Every option looks different.
       const urls = await page.locator(`#${part} img`).evaluateAll((all) => all.map((i) => i.src))
@@ -35,6 +37,16 @@ async function desktop() {
     assert.equal(await page.locator('#portrait').getAttribute('aria-pressed'), String(near), part)
     assert.equal(await height(page), tall, 'the viewer keeps its height on ' + part)
   }
+  // Every slider shows what it changes, each with a picture of its own.
+  const dials = await page
+    .locator('.panel input[type=range]')
+    .evaluateAll((all) => all.map((e) => e.closest('label').querySelector('svg.dial')?.innerHTML))
+  assert.ok(dials.length >= 17 && dials.every(Boolean))
+  assert.equal(new Set(dials).size, dials.length)
+  // Body mass is set where it sits.
+  await page.click('#part-build')
+  for (const k of ['size', 'chest', 'belly', 'hips', 'limbs', 'trunk', 'neck', 'arms', 'legs'])
+    assert.ok(await page.locator('#' + k).isVisible(), k)
   await page.screenshot({ path: 'previews/controls.png' })
   // A dragon can go without a crown, wings and a tail tip, and stays so when saved.
   for (const part of ['crown', 'wings', 'tail']) {
@@ -65,7 +77,7 @@ async function phone(width, height) {
   const page = await open({ viewport: { width, height }, isMobile: true, hasTouch: true })
   for (const part of parts) {
     await page.tap('#part-' + part)
-    if (part !== 'color') await drawn(page, part)
+    if (pictured(part)) await drawn(page, part)
     const small = await page
       .locator('#parts button, .panel:not([hidden]) button, .panel:not([hidden]) input')
       .evaluateAll((all) =>

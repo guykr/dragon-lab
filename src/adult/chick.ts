@@ -115,7 +115,7 @@ export function plumage(out: Hide, f: Field, kit: Kit, legs: { path: V[]; stout:
         n = f.normal(...p)
       const { part } = f.sample(...p)
       const [r1, r2, r3, r4] = [rng(), rng(), rng(), rng()]
-      if ((part === PART.head && p[1] > chin) || (part === PART.paw && (!limb || t > 0.93)) || (!limb && part === PART.limb && n[1] < 0.35) || (limb && part !== PART.limb && part !== PART.paw) || hypot(...sub(p, o)) > 1.15) continue
+      if ((part === PART.head && p[1] > chin) || (part === PART.paw && (!limb || t > 0.93)) || (!limb && part === PART.limb && n[1] < 0.35) || (limb && part !== PART.limb && part !== PART.paw) || hypot(...sub(p, o)) > 1.15 * kit.room) continue
       const pale = limb ? 0 : step(breast(p, n) + 0.2 * (r1 - 0.5), -0.24, 0.2)
       // Underneath nothing may sweep the ground.
       const low = step(-n[1], 0.3, 0.85)

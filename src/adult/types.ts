@@ -47,6 +47,7 @@ export interface Kit {
   h: (x: number, y: number, z?: number) => V
   hj: (x: number, y: number, z: number, r: number) => Joint
   hk: number // model units per head pixel
+  room: number // how far wider than drawn the body may be
   unhead: (p: V) => V // back to head pixels
   hs: number // model units per unit of the head group, see `eyeSpace`
   face: (x: number, y: number, z?: number) => V // a point on a cub's skull, see `cubSkull`

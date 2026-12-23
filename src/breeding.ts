@@ -24,6 +24,13 @@ const owners: Record<Knob, Gene> = {
   arms: 'body',
   legs: 'body',
   sweep: 'wings',
+  chest: 'build',
+  belly: 'build',
+  hips: 'build',
+  limbs: 'build',
+  trunk: 'build',
+  neck: 'build',
+  heft: 'tail',
 }
 // Traits the breeder has assigned to one parent. The rest follow the clutch.
 export type Picks = Partial<Record<Gene | 'echo', Source>>

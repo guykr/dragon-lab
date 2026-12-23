@@ -72,7 +72,8 @@ import {
 } from './dna.ts'
 import { style } from './dragon.ts'
 import { comparison } from './comparison.ts'
-import { adjusts } from './shape.ts'
+import { adjusts, look } from './shape.ts'
+import { dials, type Dial } from './dials.ts'
 import {
   clean,
   dragonOf,
@@ -245,8 +246,8 @@ function icons() {
     },
   })
 }
-const menus = ['body', 'build', 'face', 'crown', 'wings', 'tail', 'pattern'] as const
-type Slider = Knob | 'size' | 'horns' | 'span' | 'hue'
+const menus = ['body', 'face', 'crown', 'wings', 'tail', 'pattern'] as const
+type Slider = Dial
 const sliders: Record<Slider, { title: string; min: number; max: number }> = {
   size: { title: 'Body size', min: 60, max: 140 },
   horns: { title: 'Crown size', min: 60, max: 140 },
@@ -276,7 +277,7 @@ const drawing = (path: string) =>
 const parts = {
   color: { title: 'Color', icon: icon('palette'), ranges: ['hue'] },
   body: { title: 'Type', icon: icon('paw-print'), focus: 'body', menu: 'body', cols: 4, ranges: [] },
-  build: { title: 'Body', icon: icon('biceps-flexed'), focus: 'body', menu: 'build', ranges: ['size', 'arms', 'legs'] },
+  build: { title: 'Body', icon: icon('biceps-flexed'), focus: 'body', ranges: ['size', 'trunk', 'neck', 'chest', 'belly', 'hips', 'limbs', 'arms', 'legs'] },
   pattern: { title: 'Skin', icon: icon('brush'), focus: 'body', menu: 'pattern', ranges: [] },
   face: { title: 'Face', icon: icon('smile'), focus: 'face', menu: 'face', detail: 'head', cols: 2, ranges: ['muzzle', 'eyes', 'iris', 'skull'] },
   crown: { title: 'Crown', icon: icon('crown'), focus: 'face', menu: 'crown', detail: 'head', ranges: ['horns'] },
@@ -293,7 +294,7 @@ const parts = {
     focus: 'body',
     menu: 'tail',
     detail: 'tail',
-    ranges: [],
+    ranges: ['heft'],
   },
 } satisfies Record<string, Part>
 type PartName = keyof typeof parts
@@ -301,7 +302,10 @@ const partNames = Object.keys(parts) as PartName[]
 const partOf = (k: PartName): Part => parts[k]
 const rangeField = (k: Slider) =>
   '<label>' +
+  dials[k] +
+  '<span>' +
   sliders[k].title +
+  '</span>' +
   '<output id="' +
   k +
   'Val"></output><input type="range" id="' +
@@ -322,6 +326,8 @@ el('fields').innerHTML =
       const { title, menu, cols = 3, ranges } = partOf(k)
       const choices = menu
         ? '<div id="' + menu + '" class="tiles" role="group" aria-label="' + title + '" style="--cols:' + cols + '"></div>'
+        : k !== 'color'
+        ? ''
         : '<div class="opts element" role="group" aria-label="Element">' +
           traits.element
             .map((t, i) => '<button data-key="element" data-i="' + i + '" style="--tone:' + colors[i] + '">' + icon(symbols[i]) + t + '</button>')
@@ -1453,6 +1459,7 @@ const troubles: Record<Extract<Glimpse, string>, string> = {
   'no code': 'I can’t find a dragon card in this picture. All four corners have to be in it.',
   blurry: 'I can see a card but can’t read its teeth. Try a sharper picture, closer and in good light.',
   newer: 'This card comes from a newer Dragon Lab.',
+  older: 'This card is from an older Dragon Lab and can’t be loaded anymore.',
   damaged: 'The teeth on this card are damaged, so its dragon can’t be loaded.',
 }
 // Bring in the dragon from a card, as a link does: on show, but not saved.
@@ -1899,7 +1906,7 @@ function selectChild(i: number, onHatch?: () => void) {
       .join('') +
     '</b></div>'
   el('source').innerHTML =
-    genes.map((k) => row(k, parts[k].title, traits[k][child[k]], from[k])).join('') +
+    genes.map((k) => row(k, parts[k].title, k === 'build' ? look(child) : traits[k][child[k]], from[k])).join('') +
     row('echo', 'Tail color', traits.element[child.echo!], echoFrom)
   icons()
   const all = [...genes, 'echo'] as const

@@ -1,8 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { Vector3 } from 'three'
 import { dragon } from '../src/dragon.ts'
-import { knobs } from '../src/dna.ts'
+import { bases, knobs } from '../src/dna.ts'
 import { dispose, finishes } from '../src/mesh.ts'
+import { hold } from '../src/poses.ts'
 import { adjusts } from '../src/shape.ts'
 import { bodies, grown } from './adults.js'
 
@@ -60,4 +62,33 @@ test('a proportion at rest leaves the dragon untouched', () => {
       const d = grown(body, level)
       assert.ok(apart(trace(d, materials), trace({ ...d, ...rest }, materials)) < 1e-6)
     }
+})
+test('a heavy dragon can lift its arms without tearing its skin', () => {
+  // Skipper's hands hang beside his hips. Grown together, they would pull a thread of skin along.
+  const whole = { chest: 140, belly: 140, hips: 140, limbs: 140, trunk: 140, neck: 140, heft: 140 }
+  for (const [generation, heavy, names] of [[7, whole, ['roar', 'rear']], [0, { chest: 140, hips: 140, limbs: 140 }, ['cheer', 'rear']]]) {
+    const d = { ...bases[11], ...heavy, generation },
+      { root, pose } = dragon(d, finishes(), true),
+      skins = []
+    root.traverse((o) => o.isSkinnedMesh && o.geometry.index && skins.push(o))
+    const points = (motion) => {
+      pose(0, undefined, motion)
+      root.updateMatrixWorld(true)
+      return skins.map((o) => Array.from({ length: o.geometry.attributes.position.count }, (_, i) => o.getVertexPosition(i, new Vector3())))
+    }
+    const still = points()
+    for (const name of names) {
+      const moved = points(hold(name, d))
+      let worst = 0
+      skins.forEach(({ geometry }, s) => {
+        const { array } = geometry.index
+        for (let i = 0; i < array.length; i++) {
+          const a = array[i],
+            b = array[i % 3 === 2 ? i - 2 : i + 1]
+          worst = Math.max(worst, moved[s][a].distanceTo(moved[s][b]) - still[s][a].distanceTo(still[s][b]))
+        }
+      })
+      assert.ok(worst < 0.6, name + ' ' + worst)
+    }
+  }
 })

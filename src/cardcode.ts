@@ -4,17 +4,19 @@ import { read } from './share.ts'
 import { longest } from './teeth.ts'
 
 // The message in the teeth of a dragon card. It packs the full DNA into about
-// twenty bytes. A name someone gave the dragon travels beside the DNA, never in
+// thirty bytes. A name someone gave the dragon travels beside the DNA, never in
 // it. Changing the order or a width here would orphan every printed card, so a
-// new layout needs a new `edition` that leaves this one readable.
-const edition = 1
+// new layout needs a new `edition`. The first one had no room for the way mass is
+// spread and can no longer be read.
+const edition = 2
 // Names in plain letters take six bits each. Any other script takes sixteen.
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -'
 // Room for more options than exist today.
 const widths = { build: 3, body: 6, element: 4, face: 4, crown: 5, wings: 5, tail: 5, pattern: 6 } as const
 const scales = ['span', 'horns', 'size'] as const
 const kinds = Object.keys(widths) as (keyof typeof traits)[]
-const reach: Record<Knob, number> = { muzzle: 7, eyes: 7, iris: 9, skull: 7, arms: 7, legs: 7, sweep: 7 }
+// Bits for each proportion. Its highest number stands for one that was never set.
+const reach: Record<Knob, number> = { muzzle: 7, eyes: 7, iris: 9, skull: 7, arms: 7, legs: 7, sweep: 7, chest: 7, belly: 7, hips: 7, limbs: 7, trunk: 7, neck: 7, heft: 7 }
 const dials = Object.keys(reach) as Knob[]
 
 const table = Uint32Array.from({ length: 256 }, (_, n) => {
@@ -61,7 +63,9 @@ export function inscribe({ dragon, name }: Card): number[] {
     }
   })
   maybe(d.echo, (n) => put(n, 4))
-  for (const k of dials) maybe(d[k], (n) => put(n - knobs[k].min, reach[k]))
+  const shaped = dials.some((k) => d[k] !== undefined)
+  put(+shaped, 1)
+  if (shaped) for (const k of dials) put(d[k] === undefined ? 2 ** reach[k] - 1 : d[k] - knobs[k].min, reach[k])
   const called = given(d, name),
     plain = [...called].every((c) => letters.includes(c))
   put(called.length, 5)
@@ -76,7 +80,7 @@ export function inscribe({ dragon, name }: Card): number[] {
   return [(seal >>> 16) & 255, (seal >>> 8) & 255, seal & 255, ...bytes]
 }
 
-export type Trouble = 'newer' | 'damaged'
+export type Trouble = 'newer' | 'older' | 'damaged'
 // A card comes from anywhere, so nothing in it is trusted: it needs a matching
 // seal, DNA that passes the same check as a share link, and exactly the bytes
 // this lab would have written for that dragon. Zeros may follow. Without the
@@ -91,7 +95,7 @@ export function decipher(message: number[]): Card | Trouble | undefined {
     if (i === 3 || bytes.length + 3 >= message.length) return
     bytes.push(0)
   }
-  if (bytes[0] >> 4 !== edition) return 'newer'
+  if (bytes[0] >> 4 !== edition) return bytes[0] >> 4 > edition ? 'newer' : 'older'
   let at = 0
   const take = (n: number) => {
     let value = 0
@@ -114,7 +118,11 @@ export function decipher(message: number[]): Card | Trouble | undefined {
     raw.generation = n
   }
   if (take(1)) raw.echo = take(4)
-  for (const k of dials) if (take(1)) raw[k] = take(reach[k]) + knobs[k].min
+  if (take(1))
+    for (const k of dials) {
+      const n = take(reach[k])
+      if (n < 2 ** reach[k] - 1) raw[k] = n + knobs[k].min
+    }
   const dragon = read(raw)
   if (!dragon) return 'damaged'
   const card: Card = { dragon },

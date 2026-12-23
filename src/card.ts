@@ -2,6 +2,7 @@ import lettering from '@fontsource/almendra/files/almendra-latin-700-normal.woff
 import { BicepsFlexed, Feather, Flame, Heart, Leaf, Rabbit, Shield, Snowflake, WandSparkles, Waves, Zap } from 'lucide'
 import { checksum, inscribe, type Card } from './cardcode.ts'
 import { level, name as born, random, stageNames, traits, weaned, type DNA } from './dna.ts'
+import { look } from './shape.ts'
 import type { PoseName } from './poses.ts'
 import { air, palettes, sky, type Box, type Palette } from './scenery.ts'
 import type { Sitting } from './stage.ts'
@@ -505,7 +506,7 @@ export async function paintCard(target: HTMLCanvasElement, card: Card, sitting: 
   write(ctx, traits.element[d.element] + ' ' + traits.body[d.body], W / 2, 1343, 780, 46, plain, 800)
   ctx.fillStyle = p.light
   const echo = d.echo !== undefined && d.echo !== d.element ? ' · ' + traits.element[d.echo] + ' tail' : ''
-  write(ctx, [traits.build[d.build], stageNames[level(d) - 1] ?? 'Adult', traits.pattern[d.pattern] + ' skin'].join(' · ') + echo, W / 2, 1383, 880, 30, plain, 600)
+  write(ctx, [look(d), stageNames[level(d) - 1] ?? 'Adult', traits.pattern[d.pattern] + ' skin'].join(' · ') + echo, W / 2, 1383, 880, 30, plain, 600)
 
   // Moves
   moves(d, all).forEach((move, i) => {

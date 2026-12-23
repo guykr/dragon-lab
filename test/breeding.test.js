@@ -113,9 +113,9 @@ test('an assigned trait comes whole from its parent and leaves the other rolls a
     body: ['arms', 'legs'],
     wings: ['span', 'sweep'],
     crown: ['horns'],
-    build: ['size'],
+    build: ['size', 'chest', 'belly', 'hips', 'limbs', 'trunk', 'neck'],
     pattern: ['hue'],
-    tail: [],
+    tail: ['heft'],
   }
   for (let i = 0; i < 24; i++) {
     const free = combine(a, b, 2, i)
