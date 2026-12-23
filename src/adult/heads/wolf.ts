@@ -123,14 +123,15 @@ function build(kit: Kit, breed?: Breed): Head {
   // Ears are carved after the cub's face is softened, so they stand at every age.
   // A hatchling's are small and swept out to the sides.
   const { cub } = kit
+  const low = Math.min(1, 1.7 * cub) // how far they still hang
   const small = (1 - 0.16 * youth) * pose.size
   // A small pointed one from its root to its tip, on the round skull.
-  const pup: V[] = [[0.1, 0.34, 0.76], [0.42, 0.5, 1.18], [0.86, 0.72, 1.58]]
+  const pup: V[] = [[0.1, 0.34, 0.76], [0.42, 0.5, 1.18], [0.72, 0.66, 1.36]]
   const hang = (p: V, s: number, t: number): V => {
     if (!cub) return p
     const [a, b] = t < 0.5 ? [pup[0], pup[1]] : [pup[1], pup[2]]
     const [x, y, z] = mixV(a, b, (t < 0.5 ? t : t - 0.5) * 2)
-    return mixV(p, kit.face(x, y, s * z), cub)
+    return mixV(p, kit.face(x, y, s * z), low)
   }
   const ear = (s: number, x: number, y: number, z: number) => {
     const from: V = [566, 503, 22]
@@ -141,19 +142,19 @@ function build(kit: Kit, breed?: Breed): Head {
     z += out * up
     return [from[0] + (x - from[0]) * small, from[1] + (y - from[1]) * small, s * (from[2] + (z - from[2]) * small)] as V
   }
-  const faces = (s: number) => unit(mixV([-0.8, 0.08, 0.6 * s], [-0.55, -0.2, 0.8 * s], cub))
+  const faces = (s: number) => unit(mixV([-0.8, 0.08, 0.6 * s], [-0.55, -0.2, 0.8 * s], low))
   function ears(f: Field) {
     for (const s of [1, -1]) {
       const n = faces(s)
       const shell = { part: PART.head, scale: 0.03, flow: [0.25, 1, 0.15 * s] as V }
       const J = (x: number, y: number, z: number, r: number, t: number, young: number, sunk = 0) => {
         const [a, b, c, R] = hj(...ear(s, x, y, z), r * small)
-        return [...add(hang([a, b, c], s, t), n, sunk * cub * kit.hs), R + (young * kit.hs - R) * cub] as Joint
+        return [...add(hang([a, b, c], s, t), n, sunk * low * kit.hs), R + (young * kit.hs - R) * low] as Joint
       }
-      f.cone(J(566, 501, 22, 15, 0, 0.2), J(574, 474, 29, 9.5, 0.5, 0.15), { ...shell, blend: 0.05, squash: [n, 0.42] })
-      f.cone(J(574, 474, 29, 9.5, 0.5, 0.15), J(579, 449, 33, 1.4, 1, 0.014), { ...shell, blend: 0.03, squash: [n, 0.42] })
-      const inner = (x: number, y: number, z: number, r: number, t: number, young: number) => J(x + n[0] * 5, y, z + n[2] * s * 5, r, t, young, 0.085)
-      f.cone(inner(566, 495, 23, 9, 0.12, 0.09), inner(577, 457, 32, 1.4, 0.8, 0.012), { ...shell, blend: 0.012, squash: [n, 0.5], cut: true })
+      f.cone(J(566, 501, 22, 15, 0, 0.17), J(574, 474, 29, 9.5, 0.5, 0.125), { ...shell, blend: 0.05, squash: [n, 0.42 + 0.16 * low] })
+      f.cone(J(574, 474, 29, 9.5, 0.5, 0.125), J(579, 449, 33, 1.4, 1 - 0.16 * low, 0.052), { ...shell, blend: 0.03, squash: [n, 0.42 + 0.16 * low] })
+      const inner = (x: number, y: number, z: number, r: number, t: number, young: number) => J(x + n[0] * 5, y, z + n[2] * s * 5, r, t, young, 0.096)
+      f.cone(inner(566, 495, 23, 9, 0.12, 0.075), inner(577, 457, 32, 1.4, 0.8 - 0.28 * low, 0.02), { ...shell, blend: 0.012, squash: [n, 0.5], cut: true })
     }
   }
   function jaw(f: Field) {
@@ -301,8 +302,7 @@ function build(kit: Kit, breed?: Breed): Head {
     for (const s of [1, -1]) {
       // Cheek fur sweeps back and down into the ruff.
       // The coat of a pup covers both, see `tousle`.
-      if (cub === 1) continue
-      const count = preview ? 26 : 70
+      const count = cub ? 0 : preview ? 26 : 70
       for (let i = 0; i < count; i++) {
         const t = (i + rng()) / count,
           w = rng(),
@@ -328,8 +328,32 @@ function build(kit: Kit, breed?: Breed): Head {
         const n = faces(s)
         const o = hang(h(...add(ear(s, 563 + 5 * t, 499 - 9 * t, 14 + 17 * t), [n[0] * 3, 0, n[2] * 3])), s, 0.2 * t)
         const dir = unit([-0.15 + 0.3 * t, 1, (0.45 - 0.5 * t) * s])
-        vane(out, o, dir, cross(n, dir), (15 + 6 * Math.sin(3 * t)) * hk * small, 1.8 * hk, (k, x) => lock(mid, pale)(k, x, tone), { kind: 2, seed: i, rows: 5, point: 0.9, wave: 0.2, anchor: o })
+        vane(out, o, dir, cross(n, dir), (15 + 6 * Math.sin(3 * t)) * hk * small, 1.8 * hk * (1 + cub), (k, x) => lock(mid, pale)(k, x, tone), { kind: cub ? 3 : 2, skin: cub ? n : undefined, seed: i, rows: 5, point: 0.9, wave: 0.2, anchor: o })
       }
+      // Its tip is too fine for the mesh of the head.
+      if (cub) {
+        const n = faces(s),
+          along = (t: number, r: number): V => add(hang(h(...ear(s, 566 + 13 * t, 501 - 52 * t, 22 + 11 * t)), s, t), n, r * kit.hs)
+        thorn(out, [along(0.66, 0), along(0.86, 0), along(1.12, 0)], [0.07, 0.05, 0].map((r) => r * low * kit.hs), (t) => dim(mixC(mixC(P.skin, hex('5c4036'), 0.55), P.deep, 0.75 * t), 0.8), { finish: 'crust', flat: 0.55, axis: n, sides: 10, steps: 7, anchor: hang(h(...ear(s, 566, 501, 22)), s, 0) })
+      }
+      // The back of a pup's ear is as downy as the head, to just short of its tip.
+      if (cub)
+        for (let i = 0, count = preview ? 44 : 120; i < count; i++) {
+          // The last ones close the tip to a point.
+          const end = i >= count * 0.9,
+            t = end ? 0.86 : i / (0.9 * count),
+            tone = rng(),
+            n = faces(s)
+          const line = hang(h(...ear(s, 566 + 13 * t, 501 - 52 * t, 22 + 11 * t)), s, t),
+            tip = hang(h(...ear(s, 579, 449, 33)), s, 1)
+          const along = unit(sub(tip, line)),
+            across = cross(n, along)
+          const o = f.settle(add(add(line, n, -0.09 * kit.hs), across, (rng() - 0.5) * (end ? 0.02 : 0.3 * (1 - 0.8 * t)) * kit.hs))
+          const m = f.normal(...o)
+          if (!end && dot(m, n) > 0.35) continue
+          const dir = unit(add(add(along, m, 0.16), across, (rng() - 0.5) * (end ? 0.12 : 0.35)))
+          vane(out, add(o, m, -0.006), dir, cross(m, dir), (end ? 0.24 : 0.17 - 0.07 * t) * kit.hs, 0.03 * kit.hs * (preview ? 1.4 : 1), (k) => dim(mixC(P.skin, P.tip, (0.1 + 0.3 * tone) * k), 0.62 + 0.2 * k), { kind: 3, skin: m, seed: Math.floor(rng() * 16), rows: 3, point: 0.6, camber: 0.3, anchor: o })
+        }
       if (!billed) teeth(out, s, false)
     }
   }
@@ -346,15 +370,16 @@ function build(kit: Kit, breed?: Breed): Head {
       const hr = hk * (0.55 + 0.45 * grow)
       // A pup's sit high on the crown and sweep up at the tip.
       const big = (0.35 + (0.65 * d.horns) / kit.plan.horns) * (1 + 0.3 * (1 - cub))
-      const young = [[0.02, 0.5, 0.34], [0.26, 0.84, 0.66], [0.66, 0.98, 0.92], [1.02, 1.1, 1.08], [1.26, 1.32, 1.14], [1.33, 1.6, 1.08]].map(([x, y, z]) =>
+      const young = [[-0.02, 0.36, 0.26], [0.26, 0.84, 0.66], [0.66, 0.98, 0.92], [1.02, 1.1, 1.08], [1.26, 1.32, 1.14], [1.33, 1.6, 1.08]].map(([x, y, z]) =>
         kit.face(0.02 + (x - 0.02) * big, 0.5 + (y - 0.5) * big, s * (0.34 + (z - 0.34) * big)))
       const thick = [0.24, 0.235, 0.195, 0.14, 0.075, 0.004]
       thorn(
         out,
         [H(580, 508, 13), H(596, 488, 20), H(620, 471, 32), H(646, 458, 40), H(668, 436, 38), H(680, 412, 32)].map((p, i) => mixV(p, young[i], pup)),
         [13, 12.6, 11, 8.2, 4.8, 0.3].map((r, i) => r * hr + (thick[i] * kit.hs * (0.4 + 0.6 * big) - r * hr) * pup),
-        (t, a) => dim(mixC(mixC(P.horn, mixC(hex('4b3d30'), hex('474a58'), pup), 0.4 * (1 - step(t, 0, 0.25))), hex('5e4f3f'), step(t, 0.6, 1)), 0.86 + 0.1 * Math.sin(a * 5 + t * 30)),
-        { sides: preview ? 9 : 16, steps: preview ? 24 : 80, rings: 17 - 5 * pup, ringDepth: 0.13 + 0.09 * pup, keel: 0.12, anchor: cub ? kit.face(0, 0.5, 0.4 * s) : h(584, 508, 12 * s) },
+        // Pale lines run along the edge of each ring of a pup's.
+        (t, a) => mixC(dim(mixC(mixC(P.horn, mixC(hex('4b3d30'), hex('5a5f75'), pup), Math.max(0.4 * (1 - step(t, 0, 0.25)), 0.62 * pup)), mixC(hex('5e4f3f'), hex('6d625c'), pup), step(t, 0.6, 1)), (0.86 + 0.1 * Math.sin(a * 5 + t * 30)) * (1 - 0.24 * pup)), hex('a08d7e'), 0.3 * pup * step((t * (17 - 2 * pup)) % 1, 0.78, 0.98) * (1 - 0.6 * t)),
+        { sides: preview ? 9 : 16, steps: preview ? 24 : pup ? 120 : 80, rings: 17 - 2 * pup, ringDepth: 0.13 + 0.05 * pup, keel: 0.12, anchor: cub ? kit.face(0, 0.5, 0.4 * s) : h(584, 508, 12 * s) },
       )
     }
   }

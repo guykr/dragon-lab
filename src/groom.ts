@@ -77,6 +77,10 @@ export function vaneStrands(source: T.BufferGeometry) {
       const middle = first + 3 * Math.round(rows / 2)
       for (const x of [-0.8, -0.27, 0.27, 0.8])
         guide(point(first, x), point(middle, x), point(last, x * 0.6), middle + 1, 1.12)
+    } else if (kind === 3 && rows > 1) {
+      // The strip draws most hairs of a lock of down itself. A few more stand off it.
+      const middle = first + 3 * Math.round(rows / 2)
+      for (const x of rows > 2 ? [-0.62, 0.08, 0.7] : [0.1]) guide(point(first, x), point(middle, x), point(last, x * 0.8), middle + 1, 1.06)
     } else if (kind === 0)
       for (let row = first + 3; row < last; row += 3)
         for (const x of [-1, 1]) {

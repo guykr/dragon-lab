@@ -79,7 +79,7 @@ function build(kit: Kit): Body {
     const neck = { part: PART.neck, blend: 0.16, scale: 0.092 }
     const trunk = { part: PART.body, scale: 0.055 }
     // Ribcage, withers and loin. Wider than deep at the shoulders.
-    f.chain([J([692, 628, 0, 59], [704, 612, 0, 52]), J([752, 640, 0, 52], [775, 612, 0, 50]), J([818, 642, 0, 44], [850, 614, 0, 49])], {
+    f.chain([J([692, 628, 0, 59], [704, 612, 0, 52]), J([752, 640, 0, 52], [775, 612, 0, 55]), J([818, 642, 0, 44], [850, 614, 0, 51])], {
       ...trunk,
       blend: 0.2,
       squash: [[0, 0, 1], 1.12 - 0.1 * cub],
@@ -106,6 +106,9 @@ function build(kit: Kit): Body {
     // Plates grow on the neck, shoulder, forearm and thigh. The rest is hide.
     size: (p, n, s) => {
       const fur = wool(p, s)
+      // Toes are bare around the claws.
+      if (cub && s.part === PART.paw && n[0] < -0.5) return 0
+      if (cub && fur > 0) return (s.part === PART.paw ? 0.042 : s.part === PART.limb ? 0.06 : 0.07) * (cub < 1 ? 1.16 : 1)
       return fur > 0 ? Math.min(0.086, Math.max(0.062, s.scale)) : s.scale < 0.066 ? 0 : s.scale
     },
     paint(p, n, s, q, open) {
@@ -131,26 +134,38 @@ function build(kit: Kit): Body {
   const dark = dim(mixC(P.deep, P.skin, 0.35), 1 - 0.3 * raised),
     pale = mixC(P.warm, P.tip, 0.6)
   const tail: V[] = line.map((p, i) => (i ? at(...p) : Q([860, 655, 0], [905, 634, 0])))
+  const ashes = lock(dim(mixC(P.deep, P.skin, 0.8), 0.74), dim(mixC(mixC(P.skin, P.tip, 0.42), P.belly, 0.18), 1))
+  // A pup's locks: longest on the breast, short and close on the legs, so these show.
+  function downy(out: Hide, f: Field) {
+// Throat and breast, laid over each other from the chin down.
+    const breast = [Q([640, 520, 0], [690, 470, 0]), Q([652, 590, 0], [690, 545, 0]), Q([674, 650, 0], [706, 612, 0]), Q([706, 668, 0], [730, 640, 0])]
+    const long = 1 + 0.5 * (1 - cub) // on the way to a wolf's ruff
+    mane(out, f, kit, { path: breast, up: [-1, 0.2, 0], kind: 'down', count: 760, clumps: 52, rows: 4, spread: 1.45, young: 1, length: (t) => (0.37 - 0.06 * t) * long, width: 0.2 / long, lift: 0.44, curl: [0.04, -0.16, 0], color: ashes })
+    // A ruff around the neck, and the back down to the tail.
+    mane(out, f, kit, { path: [Q([606, 530, 0], [676, 460, 0]), Q([640, 548, 0], [692, 512, 0]), Q([690, 592, 0], [716, 580, 0]), Q([740, 614, 0], [748, 606, 0])], kind: 'down', count: 620, clumps: 48, rows: 4, spread: 2.2, nape: cub < 1, young: 1, length: (t) => (0.37 - 0.1 * t) * long, width: 0.2 / long, lift: 0.48, drape: 0.5, curl: [0.06, -0.14, 0], color: ashes })
+    mane(out, f, kit, { path: [Q([732, 610, 0], [740, 606, 0]), Q([800, 636, 0], [800, 622, 0]), Q([850, 648, 0], [860, 626, 0]), Q([895, 662, 0], [915, 634, 0])], kind: 'down', count: 900, clumps: 85, rows: 4, spread: 1.9, young: 1, length: () => 0.27 * long, width: 0.2 / long, lift: 0.38, curl: [0.04, -0.14, 0], color: ashes })
+    // Shoulders and haunches, down to the feet.
+    for (const s of [1, -1]) {
+      mane(out, f, kit, { path: [Q([704, 580, 44 * s], [704, 580, 30 * s]), Q([706, 640, 72 * s], [698, 630, 46 * s]), Q([712, 696, 86 * s], [704, 700, 56 * s]), Q([684, 744, 90 * s], [702, 758, 60 * s])], kind: 'down', count: 330, clumps: 40, rows: 3, spread: 2.6, young: 1, length: (t) => 0.25 - 0.11 * t, width: 0.22, lift: 0.36, curl: [0.02, -0.12, 0], color: ashes })
+      mane(out, f, kit, { path: [Q([846, 620, 34 * s], [884, 600, 26 * s]), Q([826, 676, 54 * s], [878, 654, 42 * s]), Q([826, 712, 66 * s], [868, 706, 52 * s]), Q([862, 744, 74 * s], [886, 752, 58 * s])], kind: 'down', count: 380, clumps: 44, rows: 3, spread: 2.8, young: 1, length: (t) => 0.26 - 0.12 * t, width: 0.22, lift: 0.38, curl: [0.04, -0.12, 0], color: ashes })
+    }
+    // A fluffy tail, fullest at its curled end.
+    mane(out, f, kit, { path: tail, kind: 'down', from: 0.1, to: d.tail === 0 ? 1 : 0.86, count: 720, clumps: 110, rows: 4, spread: Math.PI, young: 1, length: (t) => 0.22 + 0.24 * step(t, 0.1, 0.75), width: 0.19, lift: 0.5, curl: [0, -0.05, 0], color: lock(dim(mixC(P.deep, P.skin, 0.92), 0.95), mixC(mixC(P.skin, P.tip, 0.42), P.belly, 0.18)) })
+  }
   function fur(out: Hide, f: Field) {
-    // Cubs are a ball of fluff.
-    if (cub)
-      mane(out, f, kit, { path: [Q([640, 610, 0], [684, 540, 0]), Q([720, 625, 0], [712, 606, 0]), Q([800, 640, 0], [790, 624, 0]), Q([890, 662, 0], [905, 632, 0])], kind: 'fur', count: 620 + 2080 * raised, rows: raised ? 5 : 7, spread: 2.1 + 1 * raised, young: 1, length: () => 0.46 - 0.25 * raised, width: 0.17 - 0.045 * raised, lift: 0.42, curl: [0.05, -0.2, 0], color: lock(dim(mixC(P.deep, P.skin, 0.25), 1 - 0.3 * raised), mixC(P.skin, pale, 0.35)) })
+    if (cub) return downy(out, f)
     const ruff = {
-      path: [cub ? mixV(near(12, 2), at(676, 460), cub) : near(12, 2), Q([632, 540, 0], [684, 500, 0]), Q([672, 578, 0], [698, 556, 0]), Q([716, 616, 0], [722, 612, 0])],
+      path: [near(12, 2), at(632, 540), at(672, 578), at(716, 616)],
       up: [0.4, 1, 0] as V,
       kind: 'fur' as const,
       width: 0.1,
       drape: 0.5,
     }
     // Long over the shoulders, and standing out behind the jaw.
-    // Down over the haunches, to the hock.
-    if (raised)
-      for (const s of [1, -1])
-        mane(out, f, kit, { path: [at(884, 604, 26 * s), at(880, 654, 42 * s), at(872, 700, 50 * s), at(884, 738, 58 * s)], kind: 'fur', count: 380 * raised, rows: 5, spread: 2.6, young: 1, length: () => 0.23, width: 0.14, lift: 0.36, curl: [0.05, -0.2, 0], color: lock(dim(mixC(P.deep, P.skin, 0.25), 0.7), mixC(P.skin, pale, 0.35)) })
-    mane(out, f, kit, { ...ruff, from: 0.42, to: 1, count: 190, spread: 2.9, length: () => 0.62 - 0.26 * raised, lift: 0.34, curl: [0.08, -0.2, 0], color: lock(dark, mixC(P.skin, pale, 0.55)) })
+    mane(out, f, kit, { ...ruff, from: 0.42, to: 1, count: 190, spread: 2.9, length: () => 0.62, lift: 0.34, curl: [0.08, -0.2, 0], color: lock(dark, mixC(P.skin, pale, 0.55)) })
     mane(out, f, kit, { ...ruff, from: 0.08, to: 0.55, count: 230, spread: 3.1, length: () => 0.6, lift: 0.7, curl: [0.12, -0.18, 0], color: lock(dark, pale) })
     // Hackles.
-    mane(out, f, kit, { path: [Q([690, 590, 0], [720, 600, 0]), Q([760, 606, 0], [780, 620, 0]), Q([830, 620, 0], [850, 624, 0]), Q([890, 652, 0], [905, 632, 0])], kind: 'fur', count: 50, to: 0.4, spread: 0.5, length: (t) => 0.44 - 0.1 * t, width: 0.12, lift: 0.5, color: lock(P.deep, P.skin) })
+    mane(out, f, kit, { path: [at(690, 590), at(760, 606), at(830, 620), at(890, 652)], kind: 'fur', count: 50, to: 0.4, spread: 0.5, length: (t) => 0.44 - 0.1 * t, width: 0.12, lift: 0.5, color: lock(P.deep, P.skin) })
     // A brush of a tail, fullest past the middle. An inherited tip shows beyond it.
     mane(out, f, kit, {
       path: tail,
@@ -159,7 +174,7 @@ function build(kit: Kit): Body {
       to: d.tail === 0 ? 1 : 0.84,
       count: 300,
       spread: Math.PI,
-      length: (t) => 0.28 + 0.42 * Math.sin(Math.PI * t ** 1.3) + 0.4 * raised * t,
+      length: (t) => 0.28 + 0.42 * Math.sin(Math.PI * t ** 1.3),
       width: 0.1,
       lift: 0.42,
       curl: [0, -0.06, 0],
@@ -172,7 +187,7 @@ function build(kit: Kit): Body {
       for (let i = 0; i < 3; i++)
         spike(out, f, at(872 - 4 * i, 728 + 13 * i, 76 * s), [1, 0.35, 0.1 * s], 0.15 * spikes, 0.045)
       // Feathering down the back of the foreleg.
-      mane(out, f, kit, { path: [Q([734, 676, 86 * s], [712, 690, 52 * s]), Q([696, 742, 90 * s], [706, 744, 52 * s])], kind: 'fur', up: [1, 0.2, 0], count: 30, spread: 0.8, length: (t) => 0.42 - 0.18 * t, width: 0.11, lift: 0.6, color: lock(dark, pale) })
+      if (!cub) mane(out, f, kit, { path: [at(734, 676, 86 * s), at(696, 742, 90 * s)], kind: 'fur', up: [1, 0.2, 0], count: 30, spread: 0.8, length: (t) => 0.42 - 0.18 * t, width: 0.11, lift: 0.6, color: lock(dark, pale) })
       claws(out, kit, s, fore.ball, fore.paw)
       claws(out, kit, s, hind.ball, hind.paw)
     }
@@ -186,6 +201,7 @@ function build(kit: Kit): Body {
       stretch: (s) => (s.part === PART.neck ? 0.66 : s.part === PART.tail ? 0.6 : 1.15),
       keel: 0.2,
       lift: 0.6,
+      length: cub ? (p, s) => (s.part === PART.paw ? 1.25 : s.part === PART.limb ? 1.45 + 0.2 * step(p[1], 0.35, 0.75) : 1.5) : undefined,
     },
     belly: {
       path: [
@@ -206,7 +222,7 @@ function build(kit: Kit): Body {
       lift: 0.66,
     },
     // Blades break through where the fur ends.
-    spine: {
+    spine: cub || youth > 0.6 ? undefined : {
       path: [Q([752, 610, 0], [760, 616, 0]), Q([800, 630, 0], [815, 624, 0]), Q([835, 636, 0], [850, 624, 0]), Q([885, 658, 0], [890, 630, 0]), Q([905, 670, 0], [920, 640, 0])],
       count: 5,
       size: (t) => ({ width: 0.31 + 0.12 * t, length: 0.29 - 0.03 * t, height: 0.05 }),

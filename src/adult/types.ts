@@ -105,7 +105,7 @@ export interface Body {
     keel: number
     lift: number
     shape?: (p: V, s: Sample) => 'plate' | 'feather' | 'fur'
-    length?: number
+    length?: number | ((p: V, s: Sample) => number)
   }
   // Underside from the throat to the tail, as centers inside the body.
   belly?: { path: V[]; down: V[]; wide: number[]; bands: number; chevron: number; lift: number }
@@ -172,6 +172,7 @@ export interface WingShape {
   claws?: number
   thickness?: number
   whole?: number // one for a young membrane without tears
+  slim?: number // how far the fingers and their claws run out into thin points
   knuckles?: number[]
   web?: (u: number, v: number, panel: number) => Rgb
   ornaments?: (out: Hide, w: (x: number, y: number, z: number) => V, arm?: Field) => void
