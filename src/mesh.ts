@@ -1,6 +1,7 @@
 import { cornea } from './eyes.ts'
 import { flame, gauze, gem, plated, plume, sail, water } from './scales.ts'
 import { isHair, strandMaterial } from './groom.ts'
+import { unthin } from './thin.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -147,7 +148,10 @@ export class Part {
 export const solid = (o: T.Object3D): o is T.Mesh => o instanceof T.Mesh && !isHair(o)
 export function dispose(group: T.Object3D) {
   group.traverse((o) => {
-    if (o instanceof T.Mesh) o.geometry.dispose()
+    if (o instanceof T.Mesh) {
+      unthin(o.geometry)
+      o.geometry.dispose()
+    }
     if (o instanceof T.SkinnedMesh) o.skeleton.dispose()
     if (o instanceof T.Points) {
       o.geometry.dispose()

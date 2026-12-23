@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Materials } from './mesh.ts'
-import { full, groomed, isHair, strandMaterial } from './groom.ts'
+import { groomed, strandMaterial } from './groom.ts'
+import { complete } from './thin.ts'
 import { gem, plated, plume, sail } from './scales.ts'
 
 export const samples = 16
@@ -52,11 +53,12 @@ export function createRefiner(renderer: T.WebGLRenderer, materials: Materials) {
       const still = stills.get(obj.material)
       if (still) swaps.push([obj, obj.material, still])
     })
+    // Whatever the live view leaves out comes back for the sample.
+    let restore = () => {}
     const detail = (on: boolean) => {
-      for (const [mesh, live, still] of swaps) {
-        mesh.material = on ? still : live
-        if (isHair(mesh)) full(mesh, on)
-      }
+      for (const [mesh, live, still] of swaps) mesh.material = on ? still : live
+      if (on) restore = complete(root)
+      else restore()
     }
     prepared.set(root, detail)
     return detail

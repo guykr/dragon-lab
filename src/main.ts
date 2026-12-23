@@ -93,6 +93,7 @@ import { coach, type Advice } from './coach.ts'
 import { readPicture, watch, type Glimpse } from './reader.ts'
 import { chime, knock, sound, sounding } from './sound.ts'
 import { closeExposures, exposures, studio, type Detail, type Focus, type Shot } from './stage.ts'
+import { tiers } from './tiers.ts'
 import { scenes, shapes, type Scene, type Shape } from './backdrop.ts'
 import { closeOf, poses, posesOf, type PoseName } from './poses.ts'
 
@@ -106,6 +107,26 @@ function notify(text: string, time = 2600) {
   el('status').textContent = text
   clearTimeout(timer)
   timer = window.setTimeout(() => (el('status').textContent = ''), time)
+}
+// The tier of detail that ran smoothly on this device last time. `?detail=2` holds one, to
+// look at it.
+function manner() {
+  const held = new URLSearchParams(location.search).get('detail'),
+    place = 'dragon-lab:1:detail',
+    known = (text: string | null) => (text && /^\d$/.test(text) && Number(text) < tiers.length ? Number(text) : undefined)
+  let start: number | undefined
+  try {
+    start = known(localStorage.getItem(place))
+  } catch {}
+  return {
+    start,
+    hold: known(held),
+    keep(tier: number) {
+      try {
+        localStorage.setItem(place, String(tier))
+      } catch {}
+    },
+  }
 }
 function setup() {
   try {
@@ -124,6 +145,7 @@ function setup() {
         download.title = busy ? 'Finishing high fidelity render' : 'Download transparent PNG'
       },
       attend,
+      manner(),
     )
   } catch (e) {
     el('stage').textContent = 'The 3D viewer needs WebGL 2. Enable hardware acceleration and reload.'

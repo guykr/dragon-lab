@@ -26,9 +26,15 @@ function grainBlock() {
 // Every shader that includes `noise` needs this.
 const grainy = (shader: { uniforms: Record<string, T.IUniform> }) => {
   shader.uniforms.grains = { value: grainBlock() }
+  shader.uniforms.afar = afar
 }
+// Shades the live view as if it were this many times farther away. Whatever would be too
+// small to see from there is never worked out. One is the full look, and everything but the
+// live view draws with that.
+export const afar = { value: 1 }
 const noise = `
   uniform highp sampler3D grains;
+  uniform float afar;
   // One random number for a whole cell.
   float h31(vec3 p){return texelFetch(grains,ivec3(floor(p))&${block - 1},0).r;}
   float n3(vec3 p){
@@ -121,10 +127,12 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
         // Vertex colors above one carry heat or bioluminescence.
         vec3 heat=max(vColor.rgb-1.,vec3(0.));
         diffuseColor.rgb*=min(vColor.rgb,vec3(1.));
-        float width=length(fwidth(restP))${still ? '*.25' : ''};
+        float width=length(fwidth(restP))${still ? '*.25' : '*afar'};
+        bool whole=afar<1.01;
         float focus=1.-smoothstep(.004,.02,width);
         float broad=n3(restP*7.)*.6+n3(restP*17.)*.4;
-        float pore=n3(restP*${claw ? 'vec3(60.,46.,60.)' : '92.'})*.62+n3(restP*188.)*.38;
+        float pore=.5;
+        if(whole||focus>0.)pore=n3(restP*${claw ? 'vec3(60.,46.,60.)' : '92.'})*.62+n3(restP*188.)*.38;
         // Every whole two of uv.x is an eighth of silk: the soft skin of the very young,
         // see silken(). Two more on uv.y make it velvet.
         float silk=${claw ? '0.' : 'floor(fine.x*.5+.001)*.125'};
@@ -133,7 +141,7 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
         float grime=1.+(broad-.5)*${claw ? '.3' : `mix(.42,${wet ? '.2' : '.1'},silk)`}+(pore-.5)*.4*focus*rough;
         diffuseColor.rgb*=grime;
         vec3 bump=vec3(0.);
-        float relief=(pore*.003+n3(restP*41.)*.004)*focus*${claw ? '.55' : `(1.-${wet ? '.7' : '.95'}*silk)`};
+        float relief=focus<=0.?0.:(pore*.003+n3(restP*41.)*.004)*focus*${claw ? '.55' : `(1.-${wet ? '.7' : '.95'}*silk)`};
         float slack=1.;
         ${wet ? `if(beaded>.01){
           // Where a lifted arm draws the skin out in one direction, its scales would
@@ -143,7 +151,7 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
           slack=smoothstep(.45,.8,min(min(pull.x,pull.y),min(pull.z,pull.w))/max(max(pull.x,pull.y),max(pull.z,pull.w)));
           relief*=slack;
         }` : ''}
-        ${claw ? '' : `if(velvet>.01){
+        ${claw ? '' : `if(velvet>.01&&width<.016){
           // A nap too short to draw as locks, brushed away from the nose.
           float near=1.-smoothstep(.003,.016,width);
           float nap=n3(restP*vec3(70.,150.,150.))*.6+n3(restP*vec3(150.,260.,260.))*.4;
@@ -152,16 +160,18 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
         }`}
         // Hide between the plates: small scales whose size and strength vary
         // over the body. uv.x is the strength, uv.y picks fine or coarse grain.
-        if(hide>.01){
+        float near=1.-smoothstep(.006,.022,width),mid=1.-smoothstep(.014,.05,width);
+        if(hide>.01&&!whole&&mid<=0.)diffuseColor.rgb*=mix(1.,1.04,hide);
+        else if(hide>.01){
           vec3 q=restP+(vec3(n3(restP*9.),n3(restP*9.+7.),n3(restP*9.+15.))-.5)*.07;
-          vec3 ss,sl;float is,il;
-          float gs=grain(q*44.,.03,.34,is,ss),gl=grain(q*25.,.02,.28,il,sl);
-          float near=1.-smoothstep(.006,.022,width),mid=1.-smoothstep(.014,.05,width);
+          vec3 ss=vec3(0.),sl;float is=.5,il,gs=1.;
+          if(whole||near>0.)gs=grain(q*44.,.03,.34,is,ss);
+          float gl=grain(q*25.,.02,.28,il,sl);
           float g=mix(mix(1.,gs,near),mix(1.,gl*mix(1.,.8+.2*gs,near),mid),pick);
           diffuseColor.rgb*=mix(1.,(.62+.42*g)*(.88+.24*mix(is,il,pick)),hide);
           bump=hide*(ss*near*mix(.3,.08,pick)+sl*mid*.36*pick);
         }
-        ${wet ? `if(silk-velvet>.01){
+        ${wet ? `if(silk-velvet>.01&&width<.018){
           // A wet young skin is finely pebbled, but not on the pale belly.
           float pid;vec3 ps;
           float bead=grain(restP*82.+(broad-.5)*1.5,.0,.45,pid,ps);

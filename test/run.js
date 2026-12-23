@@ -74,7 +74,7 @@ async function browsers(suites, env = {}) {
 }
 
 // Saved DNA, breeding rolls, printed cards and the tape replay are always among them.
-const everyday = ['adult', 'breeding', 'breeds', 'cardcode', 'cub', 'ledger', 'line', 'markings', 'poses', 'share', 'stats', 'tape']
+const everyday = ['adult', 'breeding', 'breeds', 'cardcode', 'cub', 'detail', 'ledger', 'line', 'markings', 'poses', 'share', 'stats', 'tape']
 
 if (level === 'quick') {
   await types()
@@ -89,7 +89,7 @@ if (level === 'quick') {
   if (!failed) await unit(readdirSync('test').filter((f) => f.endsWith('.test.js')).map((f) => f.slice(0, -8)))
   if (!failed)
     await browsers([
-      'maturity', 'card', 'card --camera', 'evolution', 'photo', 'deck --read', 'controls', 'walk', 'fidelity', 'lineage', 'hatchlings', 'expression',
+      'maturity', 'card', 'card --camera', 'evolution', 'photo', 'deck --read', 'controls', 'walk', 'detail', 'fidelity', 'lineage', 'hatchlings', 'expression',
       'gestures', 'growth-gallery', 'combine', 'collection', 'bloodline', 'hatch', 'browse', 'browse offline', 'card offline', 'life',
     ])
 } else throw Error('Use quick, browsers, check or all')

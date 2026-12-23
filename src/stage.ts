@@ -11,7 +11,11 @@ import { random, maturity, type DNA } from './dna.ts'
 import { Part, dispose, finishes, solid, type V } from './mesh.ts'
 import { builder } from './builder.ts'
 import { diorama, veil } from './diorama.ts'
+import { governor } from './governor.ts'
 import { groomed, isHair } from './groom.ts'
+import { afar } from './scales.ts'
+import { thinned, wear } from './thin.ts'
+import { shade, tiers } from './tiers.ts'
 import { egg } from './egg.ts'
 import { replay } from './tape.ts'
 import { trail } from './trail.ts'
@@ -436,6 +440,8 @@ export function studio(
   host: HTMLElement,
   progress: (completed: number, total: number) => void,
   attend: (focus: Focus) => void,
+  // The tier that suited this device last time, and what to do with the next one.
+  detail: { start?: number; keep?: (tier: number) => void; hold?: number } = {},
 ) {
   const renderer = new T.WebGLRenderer({
     alpha: true,
@@ -633,6 +639,7 @@ export function studio(
     if (next === focus) return
     focus = next
     faced = next === 'face'
+    wear(current.root, shownAt, faced)
     attend(next)
   }
   controls.addEventListener('change', () => {
@@ -730,11 +737,64 @@ export function studio(
     follow()
     render()
   }
+  // How much detail the live view draws. A touch screen starts in the middle and is timed
+  // with its first dragon. Everything else starts with all of it.
+  const touch = matchMedia('(pointer: coarse)').matches,
+    pilot = governor(tiers.length, detail.hold ?? detail.start ?? (touch ? 2 : 0))
+  let timed = !touch || detail.hold !== undefined,
+    shownAt = tiers[pilot.tier]
+  // High fidelity and photos keep every pixel.
+  const density = () => Math.min(quality ? tiers[0].ratio : shownAt.ratio, Math.max(1.35, devicePixelRatio))
+  host.dataset.tier = String(pilot.tier)
+  function sharpen() {
+    const ratio = density()
+    if (renderer.getPixelRatio() === ratio || exposing) return
+    renderer.setPixelRatio(ratio)
+    renderer.setSize(host.clientWidth, host.clientHeight, false)
+  }
+  function dress(tier: number) {
+    shownAt = tiers[tier]
+    host.dataset.tier = String(tier)
+    if (current) wear(current.root, shownAt, focus === 'face')
+    sharpen()
+  }
+  // Draw the live view. Only this one is shaded from afar, since thumbnails, stills and
+  // cards share its materials.
+  let shadowed = true
+  function draw() {
+    afar.value = quality ? 1 : shade(shownAt, focus === 'face')
+    renderer.shadowMap.autoUpdate = shadowed || !shownAt.slowShadow
+    renderer.render(stage, cam)
+    afar.value = 1
+    renderer.shadowMap.autoUpdate = shadowed = true
+  }
+  // How long a frame of some tier takes from start to finish. Nobody sees it: the page
+  // only shows what is on the canvas once this task ends.
+  const pixel = new Uint8Array(4)
+  function time(tier: number) {
+    dress(tier)
+    const gl = renderer.getContext(),
+      finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    // The first one also uploads the dragon and compiles its materials.
+    render()
+    finish()
+    const from = performance.now()
+    render()
+    render()
+    finish()
+    return (performance.now() - from) / 2
+  }
+  function settleOn(tier: number) {
+    dress(tier)
+    render()
+    detail.keep?.(tier)
+  }
   function resize() {
     const w = host.clientWidth,
       h = host.clientHeight
     if (!w || !h || exposing) return
-    renderer.setPixelRatio(Math.min(2, Math.max(1.35, devicePixelRatio)))
+    pilot.ignore(performance.now())
+    renderer.setPixelRatio(density())
     renderer.setSize(w, h, false)
     if (shot) reframe()
     else fit()
@@ -856,7 +916,7 @@ export function studio(
       const same = up && !raised && shown && rises(shown) && dna.seed === shown.seed
       raised = up
       folded = same && !motion.matches ? 1 : 0
-      present(dna, replay(tape, () => groomed(dragon(dna, mat, false, up), mat)), fresh)
+      present(dna, replay(tape, () => thinned(groomed(dragon(dna, mat, false, up), mat), mat)), fresh)
     })
   }
   function present(d: DNA, next: ReturnType<typeof dragon>, reset: boolean) {
@@ -869,6 +929,7 @@ export function studio(
     current = next
     hairs = []
     current.root.traverse((o) => isHair(o) && hairs.push(o))
+    wear(current.root, shownAt, focus === 'face')
     base = dais(mat, current.c)
     base.scale.setScalar(1 + 0.176 * maturity(d))
     path.tint(current.c.skin, current.c.dark, current.c.light)
@@ -886,6 +947,10 @@ export function studio(
       follow()
       render()
     }
+    pilot.ignore(performance.now(), 700)
+    if (timed || quality || document.hidden) return
+    timed = true
+    settleOn(pilot.begin(time, performance.now()))
   }
   // An export asks for a still, so it never catches a gesture midway.
   function render(dt = 0, still = false) {
@@ -895,7 +960,7 @@ export function studio(
     }
     for (const spark of [...current.accents, ...current.glows]) spark.visible = !mono
     // A silhouette takes its shape from the strips alone.
-    for (const o of hairs) o.visible = !mono
+    for (const o of hairs) o.visible = !mono && !o.userData.bare
     floor.visible = ground()
     const paved = podium() && !shot && !closed()
     contact.mesh.visible = (floor.visible || (paved && going > 0)) && !closed()
@@ -927,7 +992,7 @@ export function studio(
     completed = 0
     settleAt = performance.now() + 160
     if (quality) progress(0, samples)
-    renderer.render(stage, cam)
+    draw()
   }
   // While the camera looks for a card, nothing behind it is drawn. Whatever was
   // being painted carries on from there afterwards.
@@ -938,11 +1003,34 @@ export function studio(
     wake()
     hush = on ? new Promise((done) => (wake = done)) : undefined
   }
+  // On a phone the controls lie below the viewer. Nothing is drawn while it is out of sight.
+  let inSight = true
+  new IntersectionObserver(([{ isIntersecting }]) => (inSight = isIntersecting)).observe(host)
+  let called = 0,
+    drawn = -1,
+    frames = 0
   renderer.setAnimationLoop((now) => {
-    if (hush || document.hidden || !current || exposing) return
+    const nothing = hush || document.hidden || !current || exposing || !inSight
+    if (called) pilot.tick(now - called, !!nothing)
+    called = now
+    if (nothing) return
     const dt = Math.min(0.06, (now - last) / 1000)
     if (dt < 0.016) return
+    const gap = now - last
     last = now
+    frames++
+    if (detail.hold === undefined && !quality && !shot) {
+      // Only two frames in a row tell how long one takes.
+      if (waiting) pilot.ignore(now)
+      else if (drawn === frames - 1 && pilot.drew(gap, now)) settleOn(pilot.tier)
+      else if (pilot.curious && !touching && !act.current && !shell) {
+        const usual = pilot.tier
+        if (pilot.tried(time(usual - 1), now)) settleOn(pilot.tier)
+        else dress(usual)
+        last = performance.now()
+        pilot.ignore(last)
+      }
+    }
     if (!quality && !motion.matches) t += dt
     if (shell) {
       shell.age += dt
@@ -987,13 +1075,37 @@ export function studio(
       invalidate()
     }
     const moving = controls.update(dt)
-    if (moving || dirty || (!quality && !motion.matches && !shot)) render(dt)
+    if (moving || dirty || (!quality && !motion.matches && !shot)) {
+      shadowed = frames % 2 === 0
+      render(dt)
+      drawn = frames
+    }
     else if (quality && !waiting && completed < samples && now >= settleAt) {
       refiner ??= createRefiner(renderer, mat)
       refiner.sample(stage, cam, current.root, key, completed)
       progress(++completed, samples)
     }
   })
+  // Small pictures take a while each, so they wait while a finger turns the dragon.
+  let touching = false,
+    released: Promise<void> | undefined,
+    release = () => {}
+  controls.addEventListener('start', () => {
+    touching = true
+    released ??= new Promise((done) => (release = done))
+  })
+  controls.addEventListener('end', () => {
+    touching = false
+    setTimeout(() => {
+      if (touching) return
+      release()
+      released = undefined
+    }, 250)
+  })
+  async function lull() {
+    while (hush || released) await (hush ?? released)
+    pilot.ignore(performance.now())
+  }
   // Draw thumbnails with the same lighting. One offscreen context serves the entire gallery.
   const assistant = builder()
   const small = new T.WebGLRenderer({ alpha: true, antialias: true })
@@ -1001,25 +1113,47 @@ export function studio(
     lens = cam.clone()
   lighting(scene)
   small.setSize(320, 232)
+  // Assembling, drawing and encoding a picture each get a task of their own, or a phone
+  // would skip several frames of the dragon for every one. Encoding runs beside the page.
+  async function breather() {
+    await new Promise((done) => setTimeout(done))
+    await lull()
+  }
+  const picture = (quality: number) =>
+    new Promise<string>((done, fail) =>
+      small.domElement.toBlob(
+        (blob) => {
+          if (!blob) return fail(new Error('The picture could not be encoded.'))
+          const reader = new FileReader()
+          reader.onload = () => done(reader.result as string)
+          reader.onerror = () => fail(reader.error)
+          reader.readAsDataURL(blob)
+        },
+        'image/webp',
+        quality,
+      ),
+    )
   async function thumb(d: DNA) {
-    await hush
+    await lull()
     const tape = await assistant.build(d, true)
-    await hush
+    await lull()
     const model = replay(tape, () => dragon(d, mat, true))
+    await breather()
     scene.add(model.root)
     frame(lens, model.root, 320 / 232, false)
     small.render(scene, lens)
-    const url = small.domElement.toDataURL('image/webp', 0.93)
+    const url = picture(0.93)
     dispose(model.root)
     return url
   }
   // A close look at one part, for choosing it.
   async function peek(d: DNA, detail: Detail) {
-    await hush
+    await lull()
     const tape = await assistant.build(d, true)
-    await hush
+    await lull()
     const model = replay(tape, () => dragon(d, mat, true)),
       aspect = 320 / 232
+    await breather()
     scene.add(model.root)
     frame(lens, model.root, aspect, false)
     lens.zoom = 1.12
@@ -1037,7 +1171,7 @@ export function studio(
     }
     lens.updateProjectionMatrix()
     small.render(scene, lens)
-    const url = small.domElement.toDataURL('image/webp', 0.9)
+    const url = picture(0.9)
     dispose(model.root)
     return url
   }
@@ -1045,9 +1179,9 @@ export function studio(
   // The reader answers false once it has lost interest.
   async function stances(d: DNA, names: PoseName[], ready: (name: PoseName, url: string) => boolean) {
     const make = async (up: boolean) => {
-      await hush
+      await lull()
       const tape = await assistant.build(d, true, up)
-      await hush
+      await lull()
       return replay(tape, () => dragon(d, mat, true, up))
     }
     const sitting = await make(false)
@@ -1065,9 +1199,8 @@ export function studio(
       }
       small.render(scene, lens)
       scene.remove(model.root)
-      if (!ready(name, small.domElement.toDataURL('image/webp', 0.93))) break
-      await new Promise((done) => setTimeout(done))
-      await hush
+      if (!ready(name, await picture(0.93))) break
+      await breather()
     }
     for (const model of new Set([sitting, upright])) dispose(model.root)
   }
@@ -1129,7 +1262,7 @@ export function studio(
       }
     } finally {
       exposing = false
-      renderer.setPixelRatio(Math.min(2, Math.max(1.35, devicePixelRatio)))
+      renderer.setPixelRatio(density())
       renderer.setSize(host.clientWidth, host.clientHeight, false)
       if (room[0] !== host.clientWidth || room[1] !== host.clientHeight) resize()
       else render()
@@ -1244,6 +1377,7 @@ export function studio(
         plain = !quality
         faced = false
         quality = true
+        sharpen()
         cam.zoom = 1
       }
       shot = next
@@ -1256,6 +1390,7 @@ export function studio(
         }
         if (plain) {
           quality = false
+          sharpen()
           refiner?.release()
           progress(0, 0)
         }
@@ -1298,6 +1433,7 @@ export function studio(
     fidelity(on: boolean) {
       releaseGaze()
       quality = on
+      sharpen()
       if (!on) {
         refiner?.release()
         progress(0, 0)
@@ -1306,13 +1442,20 @@ export function studio(
     },
     async exportPNG(name: string) {
       await waiting
-      if (!quality) render(0, true)
-      else if (completed < samples || dirty) return
+      const usual = shownAt
+      if (!quality) {
+        // A file gets everything, whatever the live view can afford.
+        dress(0)
+        render(0, true)
+      } else if (completed < samples || dirty) return
       const link = document.createElement('a')
       link.download = name + '.png'
       link.href = canvas.toDataURL()
       link.click()
-      if (!quality) render()
+      if (!quality) {
+        dress(tiers.indexOf(usual))
+        render()
+      }
     },
   }
 }
