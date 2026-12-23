@@ -5,7 +5,10 @@
     "test": "tsx --test test/*.test.js",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "check": "npm test && npm run build",
+    "quick": "node test/run.js quick",
+    "browsers": "node test/run.js browsers",
+    "check": "node test/run.js check",
+    "check:all": "node test/run.js all",
     "test:offline": "npm run build && node test/offline.js",
     "capture": "node test/browse.js"
   },

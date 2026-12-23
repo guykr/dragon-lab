@@ -65,6 +65,12 @@ Vite binds to `127.0.0.1:5188` with a strict port. For a second checkout use `np
 
 ## Verify and hand off
 
-Run a focused check while iterating, for example `npx tsx --test test/shape.test.js`. Run `npm run check` for unit tests, type checking and build. For integration or packaging changes use `npm run test:offline` with installed Google Chrome. See [Development](README.md#development) for individual browser runs.
+Test as much as the moment needs (`test/run.js`), and never more than one of these at a time on the machine:
+
+1. While changing something: `npm run quick -- cub gestures` checks types and the unit tests named.
+2. Before a commit: `npm run check` checks types and the build, runs the everyday unit tests (saved DNA, breeding rolls, printed cards and the tape replay are always among them) and the browser suites `browse`, `card` and `hatchlings`. Run the focused suites from the table above as well when their area changed, for example `npm run browsers -- walk photo`.
+3. Before merging into `main`: `npm run check:all` runs every unit test and browser suite once, a few browsers at a time and `life` alone at the end.
+
+Browser suites need installed Google Chrome. They get a server of their own unless `LAB_URL` is set, and leave their output in `previews/logs/`. Don't edit sources while they run. In a suite, check anything that lasts only a moment inside the page, as `midway` in `life.js` does. A busy machine can spend that moment between two steps of a test. See [Development](README.md#development) for individual runs.
 
 For visual changes compare matched before and after captures and inspect them. Test motion live as well as stills. Check narrow phones when touching controls. Stage explicit paths and make focused local commits. Report the branch, what changed, tests actually run, any limitations and the relevant preview link or capture. Keep this guide current when invariants or launch commands change.
