@@ -609,7 +609,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   // The big head of a small swimmer is a closed shape that turns on its neck, so no
   // skin runs from the chin to the throat and stretches when it looks up.
   if (perched) field.only = 'head'
-  const front = field.mesh(fine, (x, y, z) => perched || (ahead(x, y, z) > -fine && boxed(x, y, z)), [corner, opposite])
+  const front = field.mesh(fine, (x, y, z) => perched || (ahead(x, y, z) > -fine && boxed(x, y, z)), [corner, opposite], (x, y, z, r) => !perched && ahead(x, y, z) < -fine - r)
   skin(torso, field, faceCoat, front)
   cover(torso, field, faceCoat, front, 1)
   // The jaw of a cub has not come away from the skull yet.
@@ -623,7 +623,13 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   // Both lose up to a cell at the cut. A cub's lies across the chest, in plain sight.
   const lap = cub ? 1.3 : 0.5
   if (perched) field.only = 'trunk'
-  const trunk = field.mesh(coarse, (x, y, z) => perched || ahead(x, y, z) <= coarse * lap || !boxed(x, y, z, fine * 2 + coarse * (lap - 0.5)))
+  const under = fine * 2 + coarse * (lap - 0.5)
+  const trunk = field.mesh(
+    coarse,
+    (x, y, z) => perched || ahead(x, y, z) <= coarse * lap || !boxed(x, y, z, under),
+    undefined,
+    (x, y, z, r) => !perched && ahead(x, y, z) > coarse * lap + r && boxed(x, y, z, under + r),
+  )
   skin(torso, field, coat, trunk)
   cover(torso, field, coat, trunk, 1)
   field.only = undefined

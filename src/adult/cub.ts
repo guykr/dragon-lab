@@ -170,15 +170,30 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false, shark
       z = abs(e[2])
     return pad ? hypot((x - tip) * 0.4, e[1] + (furry && blunt ? 0.125 : 0.145) + low, z - (blunt ? (furry ? 0.082 : 0.066) : 0.078)) / (blunt ? (furry ? 0.047 : 0.036) : 0.03) : hypot((x - tip * 0.95) * 0.6, (e[1] + (broad ? 0.235 : smile ? 0.17 : 0.075) + 0.05 * (1 - t)) * 1.25, z - (broad ? 0.31 : smile ? 0.23 : 0.31) * (1 - 0.1 * (1 - t))) / (smile ? 0.045 : 0.056)
   }
+  // The same ovals in one row of numbers, with the least radius of each.
+  const ovals = new Float64Array(list.flatMap(([x, y, z, a, b, c, blend]) => [x, y, z, a, b, c, min(a, b, c), blend]))
   const lash = 0.07 * lens / 0.295
   const brow: number[][] = [[-0.7, 0.44, 0.3, 0], [-0.7, 0.46, 0.42, 0], [-0.64, 0.42 + lash, 0.53, 0.02], [-0.5, 0.4 + lash, 0.65, 0.04], [-0.31, 0.32 + lash, 0.75, 0.05], [-0.1, 0.16, 0.86, 0.05]].map(([x, y, z, r], i) => [x + ex * (1 - i / 5), y, z + ez * (1 - i / 5), r])
-  const ridge = (x: number, y: number, z: number) => {
+  // Each stretch of the brow: its start, the way to its end and that length squared.
+  const stretches = new Float64Array(brow.slice(1).flatMap(([bx, by, bz, br], i) => {
+    const [ax, ay, az, ar] = brow[i]
+    return [ax, ay, az, ar, bx - ax, by - ay, bz - az, br - ar, (bx - ax) ** 2 + (by - ay) ** 2 + (bz - az) ** 2]
+  }))
+  // Only what comes closer than `most` counts.
+  const ridge = (x: number, y: number, z: number, most: number) => {
     let best = 9
-    for (let i = 1; i < brow.length; i++) {
-      const [ax, ay, az, ar] = brow[i - 1],
-        [bx, by, bz, br] = brow[i]
-      const u = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (by - ay) ** 2 + (bz - az) ** 2))
-      best = min(best, hypot(x - ax - u * (bx - ax), y - ay - u * (by - ay), z - az - u * (bz - az)) - ar - u * (br - ar))
+    const S = stretches
+    for (let o = 0; o < S.length; o += 9) {
+      const px = x - S[o],
+        py = y - S[o + 1],
+        pz = z - S[o + 2]
+      const u = clamp((px * S[o + 4] + py * S[o + 5] + pz * S[o + 6]) / S[o + 8])
+      const dx = px - u * S[o + 4],
+        dy = py - u * S[o + 5],
+        dz = pz - u * S[o + 6]
+      const reach = min(best, most) + S[o + 3] + u * S[o + 7] + 1e-6
+      if (reach < 0 || dx * dx + dy * dy + dz * dz > reach * reach) continue
+      best = min(best, hypot(dx, dy, dz) - S[o + 3] - u * S[o + 7])
     }
     return best
   }
@@ -190,7 +205,18 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false, shark
       side = z / thin,
       tall = -0.2 + (y + 0.2) / (y < -0.2 ? 0.25 + 0.75 * thin ** 0.6 : (0.8 + 0.2 * thin) * (1 + (smile ? 0.3 : 0.75) * heavy * step(-X, 0.6, 1)))
     let v = 3
-    for (const [cx, cy, cz, a, b, c, blend] of list) v = smin(v, (sqrt(((x - cx) / a) ** 2 + ((tall - cy) / b) ** 2 + ((side - cz) / c) ** 2) - 1) * min(a, b, c), blend)
+    for (let o = 0; o < ovals.length; o += 8) {
+      const p = (x - ovals[o]) / ovals[o + 3],
+        q = (tall - ovals[o + 1]) / ovals[o + 4],
+        r = (side - ovals[o + 2]) / ovals[o + 5],
+        least = ovals[o + 6],
+        blend = ovals[o + 7],
+        far = p * p + q * q + r * r
+      // Most are too far away to change anything here.
+      const clear = (v + blend) / least + 1
+      if (clear > 0 && far > clear * clear * 1.000001) continue
+      v = smin(v, (sqrt(far) - 1) * least, blend)
+    }
     v *= thin
     const ox = X - bed[0],
       oy = y - bed[1],
@@ -204,16 +230,18 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false, shark
     else if (smile) v += (bedding - v) * step(along, -0.34, -0.04) * (1 - step(sqrt(off), 1.02 * lens, 1.5 * lens))
     else if (along > -0.1) v += (bedding - v) * (1 - step(sqrt(off), 1.05 * lens, 1.42 * lens))
     // A soft brow leans over the eye and runs back to the temple.
-    if (smile) v = smin(v, ridge(X, y, abs(z)), 0.25)
+    if (smile) v = smin(v, ridge(X, y, abs(z), v + 0.25), 0.25)
     if (pad) {
       // Nose leather, with a cleft running down into the lip.
-      v = smin(v, (button([X, y, z]) - 1) * 0.105, 0.03)
-      v += 0.02 * exp(-((z / 0.026) ** 2)) * step(-x, reach - 0.16, reach) * step(-y, 0.24 + low, 0.3 + low) * (blunt ? 1 - step(-y, 0.42, 0.47) : 1)
+      if (((x - tip - 0.02) / 0.136 / snout - 1) * 0.105 < v + 0.031) v = smin(v, (button([X, y, z]) - 1) * 0.105, 0.03)
+      const cleft = step(-x, reach - 0.16, reach)
+      if (cleft) v += 0.02 * exp(-((z / 0.026) ** 2)) * cleft * step(-y, 0.24 + low, 0.3 + low) * (blunt ? 1 - step(-y, 0.42, 0.47) : 1)
     }
     if (bill) return v
     if (v < 0.4) {
       const q: V = [X, y, z]
-      v += (pad ? 0.026 : 0.05) * exp(-(nostril(q) ** 2) * 0.8) * step(-x, 0.7, 0.9)
+      const ahead = step(-x, 0.7, 0.9)
+      if (ahead) v += (pad ? 0.026 : 0.05) * exp(-(nostril(q) ** 2) * 0.8) * ahead
       // The lips meet in a soft fold that fades out at the corner.
       const open = step(-x, -corner, -corner + (smile ? 0.4 : 0.24))
       if (open) {
