@@ -1,12 +1,10 @@
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-try {
-  const page = await browser.newPage({
-    viewport: { width: 1320, height: 852 },
-    reducedMotion: 'reduce',
-  })
-  const errors = []
+const errors = []
+// Every visit has an empty browser of its own, so they can run side by side.
+async function visit(options = {}) {
+  const page = await browser.newPage({ viewport: { width: 1320, height: 852 }, reducedMotion: 'reduce', ...options })
   page.on('pageerror', (e) => {
     console.error(e)
     errors.push(e)
@@ -19,9 +17,11 @@ try {
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
     await page.screenshot({ path: 'previews/' + name + '.png', fullPage: true })
   }
-  await page.waitForFunction(() => document.querySelectorAll('#lineup img[src]').length === 6, null, {
-    timeout: 20000,
-  })
+  await page.waitForFunction(() => document.querySelectorAll('#lineup img[src]').length === 6, null, { timeout: 30000 })
+  return { page, capture }
+}
+async function looking() {
+  const { page, capture } = await visit()
   await capture('studio')
   // Verify the initial WebGL frame survives a resize with reduced motion.
   assert.ok(
@@ -79,8 +79,9 @@ try {
   await page.mouse.move(8, 8)
   await page.locator('dialog').screenshot({ path: 'previews/random.png' })
   await page.locator('#close').click()
-  await page.reload()
-  await page.waitForFunction(() => document.querySelectorAll('#lineup img[src]').length === 6)
+}
+async function choosing() {
+  const { page, capture } = await visit()
   const list = page.locator('#lineup button')
   for (let i = 1; i <= 5; i++) {
     await list.nth(i).click()
@@ -107,9 +108,9 @@ try {
   const png = page.waitForEvent('download')
   await page.locator('#download').click()
   assert.match((await png).suggestedFilename(), /\.png$/)
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.reload()
-  await page.waitForFunction(() => document.querySelectorAll('#lineup img[src]').length === 6)
+}
+async function onPhone() {
+  const { page, capture } = await visit({ viewport: { width: 390, height: 844 } })
   await capture('mobile')
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -135,6 +136,9 @@ try {
   assert.equal(await page.locator('#size').inputValue(), '125')
   assert.equal(await page.locator('#belly').inputValue(), '135')
   assert.equal(await page.locator('#muzzle').inputValue(), '130')
+}
+try {
+  await Promise.all([looking(), choosing(), onPhone()])
   assert.equal(errors.length, 0)
   console.log('Studio interactions passed')
 } finally {

@@ -9,10 +9,11 @@ import { wolf } from '../src/adult/heads/wolf.ts'
 import { foxwolf, gryphwolf, guardian } from '../src/adult/heads/wolves.ts'
 import { expression } from '../src/eyes.ts'
 import { bodies, grown, meshes, sound } from './adults.js'
+import { mine, once } from './parts.js'
 
 test('every body carries every face, crown, wing, tail and mutation', () => {
   const materials = finishes()
-  for (let body = 0; body < traits.body.length; body++)
+  for (const body of mine(traits.body.keys()))
     for (let face = 0; face < traits.face.length; face++) {
       const i = body * 4 + face
       const d = {
@@ -47,7 +48,7 @@ test('every body carries every face, crown, wing, tail and mutation', () => {
     }
 })
 
-test('Wolfkin keep a fur ruff and tail on every face, and scales in between', () => {
+once('Wolfkin keep a fur ruff and tail on every face, and scales in between', () => {
   const materials = finishes()
   for (let face = 0; face < traits.face.length; face++)
     for (const generation of [2, 7]) {
@@ -79,7 +80,7 @@ test('Wolfkin keep a fur ruff and tail on every face, and scales in between', ()
     }
 })
 
-test('the Lynx face is a wolf on Wolfkin and a dragon on every other body', () => {
+once('the Lynx face is a wolf on Wolfkin and a dragon on every other body', () => {
   assert.equal(traits.face[2], 'Lynx')
   assert.equal(heads[2], lynx)
   const materials = finishes()
@@ -96,7 +97,7 @@ test('the Lynx face is a wolf on Wolfkin and a dragon on every other body', () =
   }
 })
 
-test('Wolfkin wears every other face as a wolf too, and no other body does', () => {
+once('Wolfkin wears every other face as a wolf too, and no other body does', () => {
   const own = { 0: foxwolf, 1: gryphwolf, 3: guardian }
   plans.forEach((plan, body) => {
     for (const face of [0, 1, 3])
@@ -104,7 +105,7 @@ test('Wolfkin wears every other face as a wolf too, and no other body does', () 
   })
 })
 
-test('young eyelids meet in a blink and part again', () => {
+once('young eyelids meet in a blink and part again', () => {
   const materials = finishes()
   for (const [body, face, generation] of [[10, 0, 1], [0, 2, 2], [12, 3, 3], [10, 2, 7]]) {
     const d = { ...grown(bodies[body], generation), face }
@@ -128,7 +129,7 @@ test('young eyelids meet in a blink and part again', () => {
   }
 })
 
-test('Ironback keep their golden nose horn on every face', () => {
+once('Ironback keep their golden nose horn on every face', () => {
   const materials = finishes()
   // Horn with much more red than blue, counted against the same head on a Drake.
   const gold = (d) => {
@@ -151,7 +152,7 @@ test('Ironback keep their golden nose horn on every face', () => {
     }
 })
 
-test('the twin of a coiled tail moves with its own bones', () => {
+once('the twin of a coiled tail moves with its own bones', () => {
   const materials = finishes()
   for (const body of [2, 4, 9]) {
     const { root } = dragon({ ...grown(bodies[body], 9), mutation: 'Twin tails' }, materials, true)
