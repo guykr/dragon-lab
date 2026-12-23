@@ -2,7 +2,7 @@ import type { Field } from '../field.ts'
 import type { V } from '../mesh.ts'
 import { blush, smirk } from './chick.ts'
 import { plumes } from './pelt.ts'
-import { add, clamp, cross, dim, mixC, step, thorn, unit, vane, type Hide, type Rgb } from '../plating.ts'
+import { add, clamp, cross, dim, dot, mixC, step, sub, thorn, unit, vane, type Hide, type Rgb } from '../plating.ts'
 import { knob, type DNA } from '../dna.ts'
 import { cubEye, cubLens, eyeSpace } from './gaze.ts'
 import { hex } from './tones.ts'
@@ -128,11 +128,11 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false, shark
   const bed: V = [eye.at.x - nx * depth, eye.at.y - ny * depth, eye.at.z - nz * depth]
   // The mouth, from its corner to the nose. Swimmers and dragons grin.
   // Its crease runs on below the eye and curls up into the cheek.
-  const corner = smile ? -0.2 - 0.3 * (1 - t) : pad ? -0.74 : -0.5 - 0.16 * (1 - t)
+  const corner = smile ? -0.2 - 0.3 * (1 - t) : pad ? -0.74 : (furry && blunt ? -0.58 : -0.5) - (furry && blunt ? 0.08 : 0.16) * (1 - t)
   const seam = (x: number) => {
     if (smile) return -0.42 - 0.14 * step(-x, 0.55, 1.35) + 0.3 * step(x, -0.62, 0.05)
     const t = clamp((-x - 0.44) / (reach - 0.44))
-    if (blunt) return -0.37 - 0.14 * step(t, 0.26, 0.74) + 0.04 * step(t, 0.76, 1)
+    if (blunt) return -0.37 - 0.14 * step(t, 0.26, 0.74) + 0.04 * step(t, 0.76, 1) + (furry ? 0.07 * (1 - step(t, 0.3, 0.6)) : 0)
     return -0.27 - 0.1 * sin(t * 2.42) - 0.032 * t + 0.024 * Math.cos(t * 3 * PI)
   }
   const gain = 1 + 1.25 * (knob(d, 'muzzle') / 100 - 1) + (long ? -0.35 : pad ? 0.95 : smile ? 0.4 : 0.6) * (1 - t),
@@ -160,14 +160,14 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false, shark
   // A pad drawn down to a point, like a cat's.
   const button = (e: V) => {
     const v = e[1] + 0.13 + low
-    return hypot((draw(e[0]) - tip - 0.02) / 0.125, v / 0.105, e[2] / (blunt ? max(0.05, 0.135 + 0.75 * min(0.05, v)) : 0.15)) / snout
+    return hypot((draw(e[0]) - tip - 0.02) / 0.125, v / 0.105, e[2] / (blunt ? max(0.05, 0.135 + 0.75 * min(0.05, v)) : 0.15)) / snout / (furry && blunt ? 1 + 0.08 * t : 1)
   }
   const leather = (e: V) => (pad ? 1 - step(button(e), 1.02, 1.18) : 0)
   const nostril = (e: V) => {
     if (bill) return 9
     const x = draw(e[0]),
       z = abs(e[2])
-    return pad ? hypot((x - tip) * 0.4, e[1] + 0.145 + low, z - (blunt ? 0.066 : 0.078)) / (blunt ? 0.036 : 0.03) : hypot((x - tip * 0.95) * 0.6, (e[1] + (broad ? 0.235 : smile ? 0.17 : 0.075) + 0.05 * (1 - t)) * 1.25, z - (broad ? 0.31 : smile ? 0.23 : 0.31) * (1 - 0.1 * (1 - t))) / (smile ? 0.045 : 0.056)
+    return pad ? hypot((x - tip) * 0.4, e[1] + (furry && blunt ? 0.125 : 0.145) + low, z - (blunt ? (furry ? 0.082 : 0.066) : 0.078)) / (blunt ? (furry ? 0.047 : 0.036) : 0.03) : hypot((x - tip * 0.95) * 0.6, (e[1] + (broad ? 0.235 : smile ? 0.17 : 0.075) + 0.05 * (1 - t)) * 1.25, z - (broad ? 0.31 : smile ? 0.23 : 0.31) * (1 - 0.1 * (1 - t))) / (smile ? 0.045 : 0.056)
   }
   const lash = 0.07 * lens / 0.295
   const brow: number[][] = [[-0.7, 0.44, 0.3, 0], [-0.7, 0.46, 0.42, 0], [-0.64, 0.42 + lash, 0.53, 0.02], [-0.5, 0.4 + lash, 0.65, 0.04], [-0.31, 0.32 + lash, 0.75, 0.05], [-0.1, 0.16, 0.86, 0.05]].map(([x, y, z, r], i) => [x + ex * (1 - i / 5), y, z + ez * (1 - i / 5), r])
@@ -249,8 +249,8 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
   const { at: eye } = cubEye(d.face, t, broad)
   const socket = (e: V) => hypot(e[0] - eye.x + 0.02, e[1] - eye.y, abs(e[2]) - eye.z) / eyeR
   // Still soft and grey-brown on a pup.
-  const pup = plan.pelt && d.face !== 1 && d.mutation !== 'Albino' ? 0.12 * step(t, 0.5, 1) : 0
-  const nose = (n: V) => mixC(mixC(black, dim(mixC(P.skin, hex('4a3a34'), 0.6), 0.62), pup), hex('55504f'), 0.4 * step(n[1], 0.3, 1))
+  const pup = plan.pelt && d.face !== 1 && d.mutation !== 'Albino' ? 0.72 * step(t, 0.5, 1) : 0
+  const nose = (n: V) => mixC(mixC(black, dim(mixC(P.skin, hex('4a3a34'), 0.6), 0.86), pup), hex('55504f'), 0.4 * step(n[1], 0.3, 1))
   return {
     toEye,
     leather: (p: V) => leather(toEye(p)),
@@ -267,10 +267,14 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
       const lit = 0.72 + 0.28 * step(open, 0.35, 0.9)
       let top = mixC(P.skin, P.tip, downy ? (plan.pelt ? 0.5 : 0.34) : (plan.fins ? 0.12 : 0.3) * step(y, 0.1, 0.95))
       if (plan.pelt) {
-        top = dim(mixC(top, P.belly, 0.2 * t), 1.34 - 0.62 * t)
+        top = dim(mixC(top, P.belly, 0.2 * t), 1.34 - 0.75 * t)
+        // Ashen rather than sandy.
+        const grey = 0.3 * top[0] + 0.55 * top[1] + 0.15 * top[2]
+        top = mixC(top, [grey * 1.01, grey * 0.99, grey * 1.02], 0.72 * t)
+        top = dim(top, 1 - t * (0.1 + 0.24 * step(x, -0.45, 0.6)))
         // An ear stands clear of the skull. Its skin is bare and brown inside.
         const ear = t === 1 ? step(skull.at(x, y, z), 0.05, 0.12) : 0
-        if (ear) return dim(mixC(mixC(top, P.deep, 0.35), hex('8d5f48'), 0.8 * step(-0.55 * n[0] - 0.2 * n[1] + 0.8 * n[2] * Math.sign(z), 0.25, 0.7)), lit)
+        if (ear) return dim(mixC(mixC(top, P.deep, 0.35 + 0.45 * step(hypot(x, y, z), 1.25, 1.6)), hex('5c4036'), 0.8 * step(-0.55 * n[0] - 0.2 * n[1] + 0.8 * n[2] * Math.sign(z), 0.25, 0.7)), lit)
       }
       // Swimmers hatch bright and darken later.
       if (plan.fins) {
@@ -281,10 +285,12 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
       // Pale from the lip down over the cheeks and throat.
       const edge = x < corner ? lip(x) : lip(corner) - 0.35 * (x - corner) * (smile ? 0.35 : 1)
       const pale = smile ? 1 - step(y - edge, -0.02, 0.27) : 1 - step(y - edge, -0.12, 0.08)
-      top = mixC(top, P.belly, (plan.pelt ? 0.6 - 0.3 * t : downy ? 0.6 : 0.92) * clamp(pale) * (smile ? 1 - t + t * step(socket([x, y, z]), 1.15, 1.75) : 1) * (1 - (smile ? step(x, 0.12, 0.5) : step(x, 0.35, 0.85))))
+      top = mixC(top, P.belly, (plan.pelt ? 0.6 - 0.45 * t : downy ? 0.6 : 0.92) * clamp(pale) * (smile ? 1 - t + t * step(socket([x, y, z]), 1.15, 1.75) : 1) * (1 - (smile ? step(x, 0.12, 0.5) : step(x, 0.35, 0.85))))
       // A wolf pup has a pale muzzle.
-      if (plan.pelt && d.face !== 1) top = mixC(top, P.belly, (0.34 - 0.16 * t) * step(-x, 0.72, 1.02))
+      if (plan.pelt && d.face !== 1) top = mixC(top, P.belly, (0.34 - 0.24 * t) * step(-x, 0.72, 1.02))
       if (d.face === 1) top = mixC(top, P.belly, 0.5 * step(-y, 0.2, 0.55) * step(-x, 0.13, 0.77))
+      // Further back it takes on the tone of the ruff.
+      if (plan.pelt && t < 1) top = mixC(top, dim(mixC(P.skin, P.tip, 0.12), 0.7), 0.95 * step(hypot(x, y, z), 0.95, 1.25) * step(x, 0, 0.4))
       return dim(top, lit * (0.93 + 0.1 * n[1]) * (1 - 0.06 * abs(z)))
     },
     // Whatever lies over them.
@@ -296,11 +302,11 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
       if (plan.cub?.plumes && d.face === 1) return mixC(mixC(top, dusk, 0.8 * exp(-((max(0, r - 1) / 0.09) ** 2))), mixC(line, P.deep, 0.2), 0.95 * smirk(e))
       const upper = step(y, -0.16, 0.17)
       const near = d.face === 1 ? 1 : 1 - 0.85 * step(-x, 0.8, 1.02)
-      top = mixC(top, dusk, near * (broad ? 0.12 : plan.fins ? 0.26 : plan.pelt ? 1 - 0.12 * t : 1) * (0.62 + 0.3 * upper) * t ** 0.5 * exp(-(max(0, r - 0.85) ** 2) / (plan.pelt ? 0.045 + 0.24 * t : 0.07 + 0.06 * upper)))
+      top = mixC(top, dusk, near * (broad ? 0.12 : plan.fins ? 0.26 : plan.pelt ? 1 - 0.12 * t : 1) * (0.62 + 0.3 * upper) * t ** 0.5 * exp(-(max(0, r - 0.85) ** 2) / (plan.pelt ? 0.045 + 0.06 * t : 0.07 + 0.06 * upper)))
       if (d.face !== 1) {
         const seam = (broad ? 0.35 * step(-x, -corner - 0.04, -corner + 0.12) + 0.65 * step(-x, -corner + 0.1, -corner + 0.5) : step(-x, -corner - 0.04, -corner + 0.12)) * exp(-(((y - lip(x)) / (broad ? 0.022 + 0.01 * (1 - t) : plan.fins ? 0.04 : smile ? 0.026 : 0.02 - 0.004 * t)) ** 2))
         // In fur the fold is only a shade.
-        top = mixC(top, plan.pelt ? mixC(line, P.deep, 0.35 * t) : line, (plan.pelt ? 0.93 - 0.2 * t : 0.93) * seam)
+        top = mixC(top, plan.pelt ? mixC(line, P.deep, 0.35 * t) : line, (plan.pelt ? 0.93 - 0.32 * t : 0.93) * seam)
       }
       const inside = mouth(e)
       if (inside > 0.004) top = mixC(top, mixC(hex(broad ? '9c3c33' : 'c0604e'), hex(broad ? '4a1614' : '7a2c28'), step(inside, 0.05, 0.16)), step(inside, 0.008, 0.03))
@@ -311,14 +317,23 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
       }
       return mixC(top, nose(n), leather(e))
     },
+    // Too close to the nose or the lips for velvet.
+    bare(p: V) {
+      const e = toEye(p)
+      return leather(e) > 0.02 || nostril(e) < 1.15 || (d.face !== 1 && e[0] < corner + 0.05 && e[1] - lip(e[0]) < 0.08 && e[1] - lip(e[0]) > -0.1)
+    },
     // Length of the down: none around the eyes, short on the muzzle, longer behind.
     down(p: V) {
       const e = toEye(p)
       if (leather(e) > 0.02 || nostril(e) < 1.1) return 0
       const r = socket(e)
       if (r < 1.24) return 0
+      // The throat below the chin wears the coat of the breast.
+      if (plan.pelt && t === 1 && -e[1] + 0.42 * step(e[0], 0, 0.7) > skull.chin - 0.12) return 0.066
       // Fur is velvet on a small face, and too short to draw. The ears are bare.
       if (plan.cub?.plumes && d.face === 1) return 0 // it has a velvet of its own
+      // The longer head of the next level has room behind the face for a shaggy coat.
+      if (plan.pelt && t < 1) return hypot(e[0] - 0.42, e[1] - 0.52, abs(e[2]) - 1.1) < 0.3 ? 0 : 0.066 * max(step(e[0], -0.1, 0.35), step(-e[1], 0.62, 0.8))
       if ((plan.cub?.plumes || (plan.pelt && t === 1)) && (e[0] < 0.2 || r < 1.6 || skull.at(...e) > 0.05)) return 0
       return 0.012 + 0.009 * step(e[0], -0.95, -0.6) + 0.03 * step(e[0], -0.75, 0.1) * step(r, 1.3, 2.4)
     },
@@ -337,6 +352,8 @@ export function cubHide(kit: Kit, p: V, n: V, part: number, open: number, under:
   top = mixC(top, P.deep, 0.22 * step(-n[1], 0.1, 0.9) * (part === PART.limb || part === PART.paw ? 1 : 0.4))
   if (part === PART.paw) top = mixC(top, P.tip, 0.18)
   if (kit.plan.fins) top = mixC(dim(top, 1.24), P.deep, 0.1 * (1 + sin(4.1 * p[0] + 2 * sin(3.3 * p[1])) * sin(3.9 * p[1] + 1.7 * sin(3 * p[2]))) + 0.12 * step(n[0] * 0.8 + n[1] * 0.4, 0.2, 0.9))
+  // Under its down a pup is dark, and hardly paler below.
+  if (kit.plan.pelt) return dim(mixC(mixC(top, P.deep, 0.3 * kit.cub), P.belly, (0.92 - 0.66 * kit.cub) * under), lit * (1 - 0.16 * kit.cub))
   // Between pale feathers it has the tone of their roots.
   return dim(mixC(top, kit.plan.cub?.plumes ? mixC(P.belly, P.warm, 0.55 * min(1, 2 * kit.cub)) : P.belly, 0.92 * under), lit)
 }
@@ -390,15 +407,50 @@ export function shifted(out: Hide, [dx, dy, dz]: V): Hide {
   return moved
 }
 
-// The coat of a pup's head: short and dense on brow and cheeks, long and tousled over
-// the crown and the back.
-function tousle(out: Hide, f: Field, kit: Kit) {
+// What the coat of a pup's head needs to know about the skin below it.
+export interface Scalp {
+  tint: (p: V, n: V) => Rgb // its color, with any markings
+  bare: (p: V) => boolean // nose, nostrils and lips
+}
+
+// The coat of a pup's head: velvet from the rims of the eyes and the nose, longer and
+// longer over brow and cheeks, tousled over the crown and the back.
+function tousle(out: Hide, f: Field, kit: Kit, { tint, bare }: Scalp) {
   const { cub, hs, face, palette: P, preview, rng } = kit
-  const count = Math.round(8200 * (preview ? 0.3 : 1)),
+  const count = preview ? 2600 : cub < 1 ? 7000 : 9600,
     lens = cubLens(kit.d),
     { at: eye } = cubEye(kit.d.face, cub),
     o0 = face(0, 0)
-  const root = dim(mixC(P.deep, P.skin, 0.3), 0.8)
+  // How far back on the head a root lies. Below zero grows velvet, and from one on the
+  // longest locks.
+  const zone = (e: V) => e[0] + 0.62 * step(e[1], 0.15, 1) + 0.3 * step(-e[1], -0.05, 0.5) * step(e[2], 0.45, 0.8) + 0.5
+  // Which way they are combed: back from the nose, up over the brow, down the cheeks.
+  const comb = (ray: V, n: V, away: V, clear: number, s: number): V => {
+    const lie: V = add([0.85, 0.1 + 0.75 * ray[1], 0.3 * ray[2]], [away[0], away[1], away[2] * s], 0.7 / clear)
+    return unit(add(lie, n, -(lie[0] * n[0] + lie[1] * n[1] + lie[2] * n[2])))
+  }
+  // The longer locks gather in tufts that are drawn to a point. Each has a middle and an end.
+  const tufts: { o: V; end: V; L: number }[] = []
+  const many = preview ? 170 : 290
+  for (let i = 0; i < many; i++) {
+    const y = 1 - (2 * (i + 0.5)) / many,
+      a = i * 2.399963 + 0.4 * rng(),
+      r = sqrt(1 - y * y),
+      size = rng(),
+      turn = rng() - 0.5
+    const ray: V = [r * Math.cos(a), y, r * sin(a)]
+    const o = f.cast(o0, ray),
+      e: V = [(o[0] - o0[0]) / hs, (o[1] - o0[1]) / hs, abs(o[2]) / hs]
+    const long = step(zone(e), 0.02, 0.95)
+    if (!long || hypot(...e) > 1.35 + 1.4 * (1 - cub)) continue
+    const n = f.normal(...o),
+      away: V = [e[0] - eye.x, e[1] - eye.y, e[2] - eye.z]
+    const lie = comb(ray, n, away, hypot(...away) / lens, Math.sign(o[2])),
+      crown = step(ray[1], 0.3, 0.85) * (1 - 0.5 * step(abs(ray[2]), 0.35, 0.7))
+    const dir = unit(add(add(lie, n, 0.3 + 0.35 * long + 0.45 * crown * size), cross(n, lie), turn * 0.5))
+    const L = (0.13 + 0.2 * long + 0.12 * size + 0.72 * crown * long * size * size) * hs * (0.45 + 0.55 * cub)
+    tufts.push({ o, L, end: add(add(o, dir, L), [0.16 * L * crown, -0.1 * L, 0]) })
+  }
   for (let i = 0; i < count; i++) {
     const y = 1 - (2 * (i + 0.5)) / count,
       a = i * 2.399963,
@@ -407,50 +459,66 @@ function tousle(out: Hide, f: Field, kit: Kit) {
     const tone = rng(),
       turn = rng() - 0.5,
       size = rng()
-    if (y < -0.8) continue
+    if (y < -0.86) continue
     const o = f.cast(o0, ray)
     // Straight back a ray runs on through the body.
-    if (hypot(...add(o, o0, -1)) > 1.35 * hs || f.sample(...o).part !== PART.head) continue
+    if (hypot(...add(o, o0, -1)) > (ray[0] < -0.3 ? 1.6 : 1.35 + 1.4 * (1 - cub)) * hs || f.sample(...o).part !== PART.head) continue
     const e: V = [(o[0] - o0[0]) / hs, (o[1] - o0[1]) / hs, abs(o[2]) / hs]
     const away: V = [e[0] - eye.x, e[1] - eye.y, e[2] - eye.z],
       clear = hypot(...away) / lens
-    // The face itself is velvet: around the eyes and over the muzzle.
-    const brow = step(e[1], 0.15, 1)
-    const start = clear < 1.24 ? -1 : e[0] + 0.62 * brow + 0.36 * step(-e[1], -0.05, 0.5) * step(e[2], 0.5, 0.8) + 0.62 + 0.3 * turn
-    // Brow and bridge are only napped, and so is the edge of the longer fur.
-    const napped = clear > 1.24 && (e[1] > -0.34 || e[0] > -0.8) && e[0] > -1.1 && hypot(...e) < 1.3
-    if (hypot(...e) > 1.07 && e[0] > 0.05 && e[2] > 0.6) continue // the ears
-    if ((start < -0.24 && !napped) || (start < 0.1 && preview)) continue
-    const fuzz = step(start, -0.24, 0.16)
-    if (i % 2 && (fuzz > 0.5 || !napped)) continue
+    if (clear < 1.2 || bare(o)) continue
+    if (cub < 1 ? hypot(e[0] - 0.22, e[1] - 0.56, e[2] - 0.98) < 0.2 : hypot(...e) > 1.07 && e[0] > 0.05 && e[2] > 0.6) continue // the ears
+    const start = zone(e) + 0.22 * turn
+    const fuzz = step(start, -0.35, 0.3),
+      long = step(start, 0.05, 1)
+    // The longer they are, the fewer it takes.
+    if (i % 2 && cub === 1 && fuzz > 0.35 + 0.65 * tone) continue
     const n = f.normal(...o)
-    const long = step(start, 0.1, 1.05),
-      crown = step(ray[1], 0.35, 0.8)
-    // Combed back from the nose, up over the brow and down the cheeks.
-    let lie: V = add([0.85, 0.1 + 0.75 * ray[1], 0.3 * ray[2]], [away[0], away[1], away[2] * Math.sign(o[2])], 0.5 / clear)
-    lie = unit(add(lie, n, -(lie[0] * n[0] + lie[1] * n[1] + lie[2] * n[2])))
-    const dir = unit(add(add(lie, n, 0.17 - 0.03 * fuzz + 0.42 * long + 0.45 * crown * long * long), cross(n, lie), turn * (0.5 + 0.7 * long)))
-    const snub = 1 - 0.55 * step(-e[0], 0.7, 1) // shorter toward the nose
-    const L = (0.1 * snub - 0.013 * fuzz + 0.3 * long + 0.24 * crown * long * size) * hs * (0.75 + 0.5 * size) * (0.35 + 0.65 * cub)
-    const tip = dim(mixC(mixC(P.skin, P.tip, 0.2 + 0.5 * tone * (0.25 + 0.75 * long)), P.belly, 0.14), 1.12 - 0.14 * long)
-    const base = mixC(dim(mixC(P.skin, P.tip, 0.5), 1.12 + 0.12 * turn), root, long)
-    vane(out, add(o, n, -0.004), dir, add(cross(n, dir), n, turn * 0.8), L, L * (0.17 - 0.04 * long + 0.13 * (1 - fuzz)) * (preview ? 1.7 : 1), (t) => mixC(base, tip, step(t, 0.12, 1)), {
-      kind: 2,
+    const crown = step(ray[1], 0.3, 0.8)
+    const lie = comb(ray, n, away, clear, Math.sign(o[2]))
+    let dir = unit(add(add(lie, n, 0.22 + 0.04 * fuzz + 0.26 * long + 0.5 * crown * long * (0.5 + size)), cross(n, lie), turn * (0.5 + 0.5 * long))),
+      L = (0.075 + 0.045 * fuzz + 0.2 * long + 0.2 * crown * long * size * size) * hs * (0.8 + 0.4 * size) * (0.45 + 0.55 * cub) * (1 - 0.35 * step(-e[0], 0.85, 1.1)),
+      deep = 0
+    if (long > 0.04) {
+      let best = 9,
+        at = tufts[0]
+      for (const c of tufts) {
+        const d = hypot(c.o[0] - o[0], c.o[1] - o[1], c.o[2] - o[2])
+        if (d < best) [best, at] = [d, c]
+      }
+      // Locks at the edge of a tuft are shorter and lie in its shade.
+      const off = best / at.L,
+        much = step(long, 0.04, 0.3) * (1 - step(off, 0.7, 1.1)),
+        to = add(at.end, o, -1)
+      dir = unit(add(dir, unit(to), 2 * much))
+      L += (hypot(...to) * (1 - 0.35 * off) * (0.8 + 0.2 * size) - L) * much
+      deep = much * step(off, 0.12, 0.55)
+    }
+    const own = tint(o, n)
+    const tip = dim(mixC(own, P.tip, 0.1 + 0.3 * long * (0.4 + 0.6 * tone)), 1.04 + 0.26 * (tone - 0.5) * (1 - 0.4 * long)),
+      base = dim(mixC(own, P.deep, 0.06 + (cub === 1 ? 0.6 : 0.25) * long), 0.96 - (cub === 1 ? 0.56 : 0.18) * long),
+      dusk = 1 - 0.5 * deep
+    vane(out, add(o, n, -0.004), dir, add(cross(n, dir), n, turn * 0.5 * long), L, L * (0.4 - 0.23 * step(start, -0.1, 0.7)) * (preview ? 1.5 : 1) * (cub === 1 ? 1 : 1 + 0.35 * step(long, 0, 0.3)), (t) => dim(mixC(base, tip, step(t, 0.05, 0.85)), dusk), {
+      kind: 3,
+      skin: n,
       seed: Math.floor(rng() * 16),
-      rows: fuzz < 0.5 ? 2 : preview ? 4 : 5,
-      point: 0.85,
-      camber: 0.35,
-      curl: [0.06, 0.1 * crown - 0.14, 0],
+      rows: long < 0.3 ? 2 : preview ? 3 : 4,
+      point: 0.35 + 0.5 * long,
+      camber: 0.3,
+      curl: [0.05 * fuzz + 0.12 * crown, -0.12 * fuzz + 0.02 * crown, 0],
       anchor: o,
+      // Toward level three the back of the head flares out into the neck, and locks
+      // follow it there.
+      hug: cub < 1 && long > 0.05 ? (p) => { const d = f.at(...p), up = 0.012 + 0.16 * hypot(...sub(p, o)); return d < up && dot(sub(p, o), dir) > 0.2 * L ? add(p, n, up - d) : p } : undefined,
     })
   }
 }
 
 // Down stands up in soft spikes over the back of a furry or feathered cub's head.
-export function ruffle(out: Hide, f: Field, kit: Kit) {
+export function ruffle(out: Hide, f: Field, kit: Kit, scalp: Scalp) {
   const { cub, hs, face, palette: P, plan, preview, rng } = kit
   const fur = !!plan.pelt
-  if (fur) return tousle(out, f, kit)
+  if (fur) return tousle(out, f, kit, scalp)
   const count = Math.round((plan.cub?.plumes ? 2800 + 1200 * step(cub, 0.5, 1) : 1700) * (preview ? 0.4 : 1)),
     lens = cubLens(kit.d),
     { at: eye } = cubEye(kit.d.face, cub)

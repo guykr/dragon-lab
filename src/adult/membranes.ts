@@ -12,14 +12,14 @@ export function membranes(
   finish: Finish,
   preview: boolean,
 ) {
-  const { fingers, inner, web, thickness = 7, claws = 20, knuckles = [], whole = 0, soft = 0 } = shape
+  const { fingers, inner, web, thickness = 7, claws = 20, knuckles = [], whole = 0, soft = 0, slim = 0 } = shape
   if (!fingers || !inner || !web) return
   // Keep the bones straight between knuckles instead of arcing through them.
   const bones = (row: V[]) =>
     row.flatMap((p, i) =>
       i && i < row.length - 1 ? [mixV(row[i - 1], p, 0.84), p, mixV(p, row[i + 1], 0.16)] : [p],
     )
-  const lines = [...fingers, inner].map((row) => curve((soft > 0.5 ? row : bones(row)).map((p) => w(...p))))
+  const lines = [...fingers, inner].map((row) => curve((Math.max(soft, slim) > 0.5 ? row : bones(row)).map((p) => w(...p))))
   const tip = 0.9
   fingers.forEach((_, f) => {
     const line = lines[f]
@@ -36,7 +36,7 @@ export function membranes(
         dir = line.getTangentAt(t).toArray() as V
       // Knuckles
       const joint = [0.02, ...knuckles].reduce((s, q) => s + Math.exp(-(((t - q) / 0.022) ** 2)), 0)
-      const r = thick * (1 - 0.66 * t) * (1 + 0.6 * joint * (1 - 0.8 * whole) * (1 - soft))
+      const r = thick * (1 - (0.66 + 0.16 * slim) * t) * (1 + 0.6 * joint * (1 - 0.8 * whole) * (1 - soft) * (1 - 0.7 * slim))
       const b = unit(cross(dir, a))
       a = cross(b, dir)
       for (let j = 0; j < sides; j++) {
@@ -57,8 +57,8 @@ export function membranes(
     const L = claws * k
     thorn(
       out,
-      [p0, add(p0, dir, L * 0.5), add(add(p0, dir, L), [-0.24, -0.05, -0.12], L)],
-      soft > 0.5 ? [thick * 0.4, thick * 0.26, 0] : [thick * 0.5, thick * 0.46, 0],
+      [p0, add(p0, dir, L * 0.5), add(add(p0, dir, L), [-0.24, -0.05, -0.12], L * (1 - 0.8 * slim))],
+      soft > 0.5 ? [thick * 0.4, thick * 0.26, 0] : [thick * (0.5 - 0.26 * slim), thick * (0.46 - 0.26 * slim), 0],
       (t) => mixC(mixC(palette.claw, palette.tip, t * 0.5), mixC(palette.skin, palette.deep, 0.35 + 0.3 * t), soft),
       { steps: 6 },
     )
@@ -79,7 +79,7 @@ export function membranes(
       // Scallops with a few ragged tears.
       const tear =
         0.05 * Math.max(0, Math.sin(u * 23 + seed)) ** 6 + 0.035 * Math.max(0, Math.sin(u * 41 + seed * 2)) ** 4
-      const depth = 1 - ((last ? 0.16 : 0.185) + (last ? 0.05 : 0.12) * soft) * arch ** 0.7 - tear * arch * (1 - whole)
+      const depth = 1 - ((last ? 0.16 : 0.185) * (1 + 0.5 * slim) + (last ? 0.05 : 0.12) * soft) * arch ** 0.7 - tear * arch * (1 - whole)
       for (let j = 0; j <= N; j++) {
         const v = (j / N) * depth
         const a = A.getPointAt(Math.min(1, v * tip)).toArray() as V,

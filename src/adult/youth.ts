@@ -227,7 +227,7 @@ export function nursery(own: Palette & { eye: Rgb }, c: Style, plan: Plan, youth
     first.deep = ashen(first.deep!, 0.72)
     first.warm = ashen(first.warm!, 0.9)
     first.tip = ashen(first.tip!, 1)
-    first.bone = mixC(first.bone!, first.skin!, 0.6 * cub)
+    first.bone = mixC(first.bone!, first.skin!, 0.3 * cub)
   }
   // Young horn is golden.
   else if (!plan.fins) first.horn = mixC(own.horn, rgb(new Color('#d9a24c')), 0.6)

@@ -335,7 +335,7 @@ export function water() {
 
 // Feathers, leaves and tufts of fur. uv.x runs across the vane from -1 to 1
 // plus four times a seed, uv.y along it plus twice the kind: 0 feather, 1 leaf,
-// 2 fur.
+// 2 fur, 3 the down of a pup, where one strip carries a whole lock of fine hairs.
 export function plume(still = false) {
   const look = { vertexColors: true, side: T.DoubleSide, roughness: 0.92 }
   const mat = still
@@ -381,6 +381,20 @@ export function plume(still = false) {
           diffuseColor.rgb*=.94-.12*vein*(1.-ax)+.1*n3(restP*40.)-.08*net;
           diffuseColor.rgb=mix(diffuseColor.rgb,sqrt(diffuseColor.rgb)*.7,mid*.55+.16*vein*(1.-ax));
           slope=(fract(rib)-.5)*.5;
+        }else if(kind>2.5){
+          // As many hairs as there is room to draw. From afar a lock is one soft wisp.
+          float room=1./max(fwidth(vane.x)${still ? '*.4' : ''},1.e-4);
+          float n=room>21.?13.:room>11.?9.:room>5.5?5.:room>2.7?3.:1.;
+          float u=(x*.5+.5)*n+(n>1.?.7*(n3(vec3(x*2.+seed*3.,y*2.2,seed+n))-.5):0.);
+          float id=clamp(floor(u),0.,n-1.),off=abs(u-id-.5);
+          float own=h31(vec3(id+1.,seed+3.,n));
+          // The ones in the middle are longest, so the lock ends in a soft point.
+          float tall=(n>1.?.5+.5*own:1.)*(1.-.42*pow(abs((id+.5)/n*2.-1.),1.5));
+          float thin=.56*(1.-pow(clamp((y-.22*tall)/(tall*.78),0.,1.),n<4.?1.05:1.6));
+          // Roots thin out as well, or each lock would start with an edge.
+          if(y>tall||off>thin*smoothstep(-.05,.3,y+.12*own-.04))discard;
+          float round1=1.-off/max(thin,.05);
+          diffuseColor.rgb*=(.8+.34*own)*(.8+.27*round1);
         }else{
           float strand=n3(vec3(x*9.+seed*5.,y*2.4,seed));
           diffuseColor.rgb*=.66+.68*strand;
@@ -401,6 +415,8 @@ export function plume(still = false) {
           '#include <normal_fragment_maps>',
           `
         #include <normal_fragment_maps>
+        // Down is lit like the round body it covers, whichever side of a strip shows.
+        if(kind>2.5)normal*=faceDirection;
         vec3 across=normalize(cross(normal,normalize(dFdx(-vViewPosition)*dFdy(vane.x)-dFdy(-vViewPosition)*dFdx(vane.x)+1.e-7)));
         normal=normalize(normal+across*slope*.5);
         vec3 eyeward=normalize(vViewPosition);
@@ -412,8 +428,32 @@ export function plume(still = false) {
         #endif
         float rim=pow(1.-clamp(dot(normal,eyeward),0.,1.),3.);
         totalEmissiveRadiance+=heat+diffuseColor.rgb*through*(kind<1.5&&kind>.5?.3:.13)+sqrt(diffuseColor.rgb)*rim*.05;
+        // Fine tips glow where the light comes through them.
+        if(kind>2.5)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.86,.72)*y*y*(.1+.75*rim);
+        #if NUM_DIR_LIGHTS > 0
+        if(kind>2.5){
+          // Hair shines in a band across its length, after Kajiya and Kay.
+          vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
+          vec3 strand=px*dFdy(vane.x)-py*dFdx(vane.x);
+          strand/=max(length(strand),1.e-7);
+          for(int i=0;i<NUM_DIR_LIGHTS;i++){
+            vec3 l=directionalLights[i].direction;
+            float th=dot(strand,normalize(l+eyeward));
+            float facing=smoothstep(-.1,.5,dot(normal,l));
+            totalEmissiveRadiance+=directionalLights[i].color*sqrt(diffuseColor.rgb)*facing*pow(max(0.,1.-th*th),24.)*.022*smoothstep(.15,.8,y);
+          }
+        }
+        #endif
       `,
         )
+    // Shadows between the locks of down are wide and faint, or they would look like dirt.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_fragment_begin>',
+      T.ShaderChunk.lights_fragment_begin.replace(
+        /(directionalLightShadow\.shadowIntensity)(, directionalLightShadow\.shadowBias, )(directionalLightShadow\.shadowRadius)/,
+        '$1*(kind>2.5?.32:1.)$2$3*(kind>2.5?2.5:1.)',
+      ),
+    )
     if (still)
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <lights_physical_fragment>',

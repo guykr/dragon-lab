@@ -146,9 +146,9 @@ export function gazers(
         const y = kit.youth
         // Down streaks the lids, smooth skin does not. Past the corners the rim is gone.
         const past = (broad ? Math.min(1, 2 * kit.cub) : kit.cub) * step(Math.abs((i / C) * 2 - 1) * 1.45, 1.02, 1.2)
-        const lash = 1 + (broad ? 0 : kit.plan.fins ? 0.22 * (1 - kit.cub) : 0.22 - 0.16 * chick) * soft * Math.sin(i * 12.9898 + j * 2.4 + q) * Math.sin(i * 4.1)
+        const lash = 1 + (broad ? 0 : kit.plan.fins ? 0.22 * (1 - kit.cub) : kit.plan.pelt ? 0.22 - 0.2 * Math.min(1, 2 * kit.cub) : 0.22 - 0.16 * chick) * soft * Math.sin(i * 12.9898 + j * 2.4 + q) * Math.sin(i * 4.1)
         const rim = soft
-          ? dim(fold, (kit.plan.pelt ? 1 - 0.42 * kit.cub : 1 - (kit.plan.soft || kit.plan.down ? 0.18 : 0) * kit.cub) * ((broad && wet) || lead > 0.5 ? [0.07, 0.09, 0.22, 0.7, 0.9, 0.96, 0.98, 0.98, 0.97, 0.96] : wet ? [0.16, 0.18, 0.46, 0.82, 0.92, 0.96, 0.97, 0.96, 0.94, 0.92] : [0.05, 0.07, 0.16, 0.62, 0.76, 0.8, 0.8, 0.8, 0.78, 0.74])[j] * (j > 2 ? lash * (1 + 0.3 * chick) : 1))
+          ? dim(fold, (kit.plan.pelt ? 1 + (j > 2 ? 0.12 : -0.3) * kit.cub : 1 - (kit.plan.soft || kit.plan.down ? 0.18 : 0) * kit.cub) * ((broad && wet) || lead > 0.5 ? [0.07, 0.09, 0.22, 0.7, 0.9, 0.96, 0.98, 0.98, 0.97, 0.96] : wet ? [0.16, 0.18, 0.46, 0.82, 0.92, 0.96, 0.97, 0.96, 0.94, 0.92] : [0.05, 0.07, 0.16, 0.62, 0.76, 0.8, 0.8, 0.8, 0.78, 0.74])[j] * (j > 2 ? lash * (1 + 0.3 * chick) : 1))
           : dim(fold, [0.12 - 0.07 * y, 0.3 - 0.18 * y, 0.55 - 0.2 * y, 0.68, 0.8, 0.88, 0.9][j])
         const tone = past && j < 5 ? mixC(rim, dim(fold, 0.76), past) : rim
         lc.push(...(seam && j > 6 ? mixC(tone, seam[Math.min(2, j - 7)], kit.cub * [0.5, 0.85, 1][Math.min(2, j - 7)]) : tone))
@@ -215,7 +215,7 @@ export function gazers(
           if (soft) {
             // The dark rim keeps its width, and the lids meet in a low curve.
             // Joy pushes them up into an arch, which sleep never does.
-            const low = (-0.24 + 0.12 * a * a) * (1 - joy) + (0.1 - 0.34 * a * a) * joy + (upper ? -0.03 : 0.03)
+            const low = (-0.24 + 0.12 * a * a - (kit.plan.pelt ? kit.cub * (0.2 - 0.12 * a * a) : 0)) * (1 - joy) + (0.1 - 0.34 * a * a) * joy + (upper ? -0.03 : 0.03)
             // They also meet at the corners.
             const from = low + (edge + slant - low) * (1 - closed) * (1 - kit.cub * (1 - Math.sqrt(Math.max(0, 1 - (Math.abs(a) / 1.3) ** 4))))
             const rim = (upper ? 1 : -1) * (0.16 - (broad ? 0.065 : 0.095) * kit.cub)

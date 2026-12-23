@@ -61,15 +61,16 @@ function bat(kit: Kit): WingShape {
     ],
     claws: 40 - 8 * cub,
     thickness: 9.5 + 2.5 * cub,
-    whole: 0.7 * cub,
+    whole: Math.min(1, 1.8 * cub),
+    slim: Math.min(1, 1.8 * cub),
     knuckles: [0.38, 0.65],
     web,
     k: 0.01,
     ornaments(out, w, f) {
-      if (cub === 1 && f) {
+      if (cub && f) {
         // Down on the upper arm, thinning out toward the wrist.
         const { deep, skin, tip } = kit.palette
-        mane(out, f, kit, { path: [w(752, 580, 38), w(772, 512, 66), w(790, 448, 88), w(774, 395, 95)], kind: 'fur', count: 210, spread: Math.PI, young: 1, length: (t) => 0.27 - 0.13 * t, width: 0.16, lift: 0.3, color: lock(dim(mixC(deep, skin, 0.3), 0.75), mixC(skin, tip, 0.3)) })
+        mane(out, f, kit, { path: [w(752, 580, 38), w(772, 512, 66), w(790, 448, 88), w(774, 395, 95)], kind: 'down', count: 300, rows: 3, spread: Math.PI, young: 1, length: (t) => 0.21 - 0.11 * t, width: 0.24, lift: 0.24, color: lock(dim(mixC(deep, skin, 0.3), 0.75), dim(mixC(skin, tip, 0.2), 0.86)) })
       }
       const q = w(...mix([712, 344, 114], [708, 248, 111]))
       thorn(
