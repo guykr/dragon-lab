@@ -196,6 +196,7 @@ export interface Coat {
   shape?: (p: V, s: Sample) => 'plate' | 'feather' | 'fur' | 'down'
   length?: number | ((p: V, s: Sample) => number)
   nap?: (p: V, s: Sample) => number // one where fur lies fine and flat
+  rows?: number // how finely a strand of fur bends
 }
 
 // Pack scales over the skin, relax them, then cut each one to its Voronoi cell.
@@ -360,7 +361,7 @@ export function plates(out: Hide, finish: Finish, field: Field, skin: number[], 
         kind: down ? 3 : fur ? 2 : 0,
         skin: down ? c.n : undefined,
         seed: Math.floor(rng() * 16),
-        rows: down ? 3 : fur ? 4 : 5,
+        rows: down ? 3 : fur ? (coat.rows ?? 4) : 5,
         curl: add([0, 0, 0], c.n, fur ? -0.12 * (1 - nap) : -0.13),
         camber: 0.24 * (1 - 0.7 * nap),
         point: down ? 0.6 : fur ? 0.8 : 0.45,

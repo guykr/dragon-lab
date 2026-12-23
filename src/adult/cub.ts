@@ -65,7 +65,7 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false, shark
   if (smile) oval(-0.14, -0.42, 0.44, 0.62, 0.52, 0.52, 0.2)
   else if (blunt) oval(-0.2, -0.32, 0.46, 0.56, 0.46, 0.46, 0.18)
   else oval(-0.253, -0.215, 0.606, 0.449, 0.345, 0.316, 0.16)
-  const eye = cubEye(d.face, t, broad),
+  const eye = cubEye(d.face, t, broad, d.body === 12),
     ex = 0.6 * (eye.at.x - eyeSpace.x),
     ez = 0.8 * (eye.at.z - eyeSpace.z)
   oval(-0.456 + ex, 0.036, 0.43 + ez, 0.317, 0.368, 0.344, 0.09)
@@ -80,8 +80,8 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false, shark
     oval(-0.76, -0.24, 0, 0.42, 0.22, 0.32, 0.16)
     // A gryphon's face runs out to the bill in one gentle wedge, under a high forehead.
     if (d.body === 12) {
-      oval(-0.5, 0.3, 0, 0.66, 0.5, 0.58, 0.2)
-      oval(-0.8, -0.1, 0, 0.5, 0.33, 0.36, 0.2)
+      oval(-0.46, 0.32, 0, 0.6, 0.5, 0.58, 0.2)
+      oval(-0.8, -0.2, 0, 0.48, 0.28, 0.32, 0.2)
       oval(-0.7, -0.42, 0, 0.5, 0.22, 0.4, 0.16)
     }
   }
@@ -246,7 +246,7 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
     line = smile ? mixC(ink, hex('421c16'), 0.5) : ink,
     dusk = plan.fins ? mixC(ink, P.deep, 0.75) : ink
   const black: Rgb = d.mutation === 'Albino' ? hex('dca3a3') : hex('121012')
-  const { at: eye } = cubEye(d.face, t, broad)
+  const { at: eye } = cubEye(d.face, t, broad, !!plan.cub?.plumes)
   const socket = (e: V) => hypot(e[0] - eye.x + 0.02, e[1] - eye.y, abs(e[2]) - eye.z) / eyeR
   // Still soft and grey-brown on a pup.
   const pup = plan.pelt && d.face !== 1 && d.mutation !== 'Albino' ? 0.72 * step(t, 0.5, 1) : 0
@@ -419,7 +419,7 @@ function tousle(out: Hide, f: Field, kit: Kit, { tint, bare }: Scalp) {
   const { cub, hs, face, palette: P, preview, rng } = kit
   const count = preview ? 2600 : cub < 1 ? 7000 : 9600,
     lens = cubLens(kit.d),
-    { at: eye } = cubEye(kit.d.face, cub),
+    { at: eye } = cubEye(kit.d.face, cub, false, !!kit.plan.cub?.plumes),
     o0 = face(0, 0)
   // How far back on the head a root lies. Below zero grows velvet, and from one on the
   // longest locks.
@@ -521,7 +521,7 @@ export function ruffle(out: Hide, f: Field, kit: Kit, scalp: Scalp) {
   if (fur) return tousle(out, f, kit, scalp)
   const count = Math.round((plan.cub?.plumes ? 2800 + 1200 * step(cub, 0.5, 1) : 1700) * (preview ? 0.4 : 1)),
     lens = cubLens(kit.d),
-    { at: eye } = cubEye(kit.d.face, cub)
+    { at: eye } = cubEye(kit.d.face, cub, false, !!kit.plan.cub?.plumes)
   const many = plumes(kit)
   const root = fur ? mixC(P.deep, P.skin, 0.55) : mixC(P.deep, P.skin, 0.75)
   for (let i = 0; i < count; i++) {

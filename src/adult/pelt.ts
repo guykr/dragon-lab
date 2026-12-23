@@ -29,6 +29,9 @@ export function coverage(kit: Kit) {
   }
 }
 
+// Level three wears the most fur of all, so each strand bends in fewer places there.
+export const bridging = ({ plan, youth, cub }: Kit) => !!plan.pelt && !cub && step(youth, 0.53, 0.65) > 0
+
 // Two-tone locks, dark at the root.
 export const lock =
   (root: Rgb, tip: Rgb) =>

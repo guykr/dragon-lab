@@ -27,6 +27,8 @@ test('native dragons stay finite and on budget from hatchling to elder', () => {
       [0, true],
       [1, true],
       [11, true],
+      // The third level of a wolf wears the most fur.
+      ...(d.body === 10 ? [[2, false]] : []),
     ]) {
       const element = generation === 7 ? d.element : (d.element + generation + i) % 5
       const { root } = dragon({ ...grown(d, generation), element }, materials, preview)

@@ -13,10 +13,12 @@ export const eyeSpace = new T.Vector3(-0.63, 0.07, 0.67)
 // A cub's eyes sit closer together and look further ahead, so both show from the side.
 // Those of a chick stay almost where a bird has them. `t` is how much of a hatchling is left.
 // A broad snout leaves less room below them, so they sit higher and further out.
-export function cubEye(face: number, t: number, broad = false) {
-  const much = t * [1.2, 0.45, 1, 0.7][face]
+// Those of a gryphon chick look past its forehead on both sides.
+export function cubEye(face: number, t: number, broad = false, chick = false) {
+  const near = chick && face === 1
+  const much = near ? t : t * [1.2, 0.45, 1, 0.7][face]
   return {
-    at: eyeSpace.clone().lerp(broad ? new T.Vector3(-0.81, 0.11, 0.605) : new T.Vector3(-0.745, 0.07, 0.56), much),
+    at: eyeSpace.clone().lerp(near ? new T.Vector3(-0.81, 0.07, 0.585) : broad ? new T.Vector3(-0.81, 0.11, 0.605) : new T.Vector3(-0.745, 0.07, 0.56), much),
     axis: unit(gazeAxis.map((v, i) => v + ([-0.845, 0.03, 0.534][i] - v) * much) as V),
   }
 }
@@ -48,7 +50,7 @@ export function gazers(
   const O: V = [(center[0] - seat.x) / hs, (center[1] - seat.y) / hs, center[2] / hs]
   const broad = kit.d.face === 0 && !!kit.plan.cub?.perched && kit.cub > 0
   const lead = kit.d.face === 0 ? lingering(kit) : 0
-  const { at: moved, axis: N } = cubEye(kit.d.face, kit.cub, broad)
+  const { at: moved, axis: N } = cubEye(kit.d.face, kit.cub, broad, !!kit.plan.cub?.plumes)
   // A cub's round skull stands further out around them.
   for (let i = 0; i < 3; i++) O[i] += moved.getComponent(i) - eyeSpace.getComponent(i) - (broad ? 0 : 0.04) * kit.cub * N[i]
   const pigment = new T.Color(...kit.eye).multiplyScalar(eye.glow + (1 - eye.glow) * kit.youth)
@@ -58,9 +60,9 @@ export function gazers(
     // Chicks look keen, everyone else wide-eyed.
     // The feathered chick is the gentlest of them.
     chick = kit.plan.cub?.plumes ? kit.cub : 0,
-    tilt = eye.tilt * kit.age + (kit.d.face === 1 && kit.plan.soft ? 0.16 - 0.2 * chick : kit.plan.fins ? -0.24 + 0.14 * kit.cub : -0.24) * kit.youth - 0.14 * lead,
+    tilt = eye.tilt * kit.age + (kit.d.face === 1 && kit.plan.soft ? 0.16 - 0.34 * chick : kit.plan.fins ? -0.24 + 0.14 * kit.cub : -0.24) * kit.youth - 0.14 * lead,
     // and a hatchling's upper lids hang a little, softest under down.
-    drowsy = kit.plan.down || kit.plan.soft ? 0.74 + 0.05 * chick : broad ? 0.77 : kit.plan.fins ? 0.86 : 0.76,
+    drowsy = kit.plan.down || kit.plan.soft ? 0.74 + 0.1 * chick : broad ? 0.77 : kit.plan.fins ? 0.86 : 0.76,
     open = eye.open.map((x, i) => x + ([0.94 + (drowsy - 0.94) * kit.cub, 0.95 - 0.07 * kit.cub][i] - x) * kit.youth)
   // The eyes of a small swimmer are only lined with a deeper blue, and show some white.
   const wet = kit.plan.fins && kit.cub === 1 && kit.d.face === 0

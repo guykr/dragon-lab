@@ -17,7 +17,7 @@ import { flourish } from './adult/flourish.ts'
 import { eyeSpace, gazers, lensSize } from './adult/gaze.ts'
 import { heads, plans } from './adult/index.ts'
 import { membranes } from './adult/membranes.ts'
-import { coverage, furry } from './adult/pelt.ts'
+import { bridging, coverage, furry } from './adult/pelt.ts'
 import { halo } from './adult/mutations.ts'
 import { tailField, tailTip, type TailEnd } from './adult/tails.ts'
 import { dye } from './adult/tones.ts'
@@ -205,9 +205,9 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const follows = limbs.length ? weigher(limbs, masses, cub) : () => undefined
   const bind = (p: V, part = field.sample(...p).part): number[] =>
     part === PART.head ? hold(p, part) : mingle(hold(p, part), follows(p), trunkBones.length)
-  // The breast of a furry pup stands out ahead of its neck. It stays with the shoulders,
+  // The breast of a furry pup or a chick stands out ahead of its neck. It stays with the shoulders,
   // or it would shear off them whenever the head turns.
-  const shy = (p: V) => (pelt && cub ? 1 - step(cub, 0.1, 0.45) * (1 - step((p[1] - seat.y) / hs, -1.2, -0.88)) : 1)
+  const shy = (p: V) => ((pelt || plan.cub?.plumes) && cub ? 1 - step(cub, 0.1, 0.45) * (1 - step((p[1] - seat.y) / hs, pelt ? -1.2 : -1, pelt ? -0.88 : -0.76)) : 1)
   const hold = (p: V, part: number): number[] => {
     if (part === PART.head) return [2, 0, 0, 0, 1, 0, 0, 0]
     if (part === PART.tail) {
@@ -329,6 +329,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         downy && !plate.shape
           ? (p, s) => (s.part === PART.head || (pelt ? kit.wool(p, s) > 0 : unscaled(p, up, youth)) ? (pelt && cub ? 'down' : 'fur') : 'plate')
           : plate.shape,
+      rows: bridging(kit) ? 3 : undefined,
       length: pelt && !plate.length ? (p, s) => (s.part === PART.head ? 2 : 2.7 * furry(kit.wool(p, s))) : plate.length,
       nap: baby ? (p, s) => (s.part === PART.head ? baby.flat(p) : 0) : skull.nap ? (p, s) => (s.part === PART.head ? skull.nap!(kit.unhead(p)) : 0) : downy && youth ? (p, s) => (s.part === PART.head ? sleek(kit.unhead(p)) : 0) : undefined,
       paint: (p, n, s, open) => coat.paint(p, n, s, kit.unhead(p), open),

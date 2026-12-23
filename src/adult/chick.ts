@@ -173,7 +173,7 @@ export function velvet(out: Hide, f: Field, kit: Kit, skin: (p: V, n: V) => Rgb)
   const { cub, hs, face, preview, rng } = kit
   const { pick, root, dusk } = tints(kit)
   const lens = cubLens(kit.d),
-    { at: eye } = cubEye(kit.d.face, cub),
+    { at: eye } = cubEye(kit.d.face, cub, false, true),
     middle = face(0, 0)
   const count = round((7000 + 4600 * step(cub, 0.2, 1)) * (preview ? 0.3 : 1))
   for (let i = 0; i < count; i++) {
@@ -291,13 +291,13 @@ export function tresses(out: Hide, f: Field, kit: Kit) {
 export const gape = (x: number) => -0.4 - 0.07 * sin(clamp((-x - 0.55) / 0.7) * PI) + 0.12 * step(x, -0.85, -0.5)
 export function blush(kit: Kit, [x, y, z]: V, n: V, eyeR: number, t: number): Rgb {
   const { palette: P } = kit
-  const { at: eye } = cubEye(1, t)
+  const { at: eye } = cubEye(1, t, false, true)
   const Z = abs(z)
   const cinnamon = mixC(P.skin, hex('9a5a22'), kit.d.element === 1 ? 0.4 : 0)
   let top = mixC(cinnamon, P.warm, 0.22 + 0.12 * sin(5 * x + 3 * y))
   // Paler over the bridge and forehead, where light falls.
   top = mixC(top, P.tip, 0.2 * step(n[1], 0.2, 0.9) + 0.14 * step(-x, 0.85, 1.2) * step(y, -0.35, 0))
-  top = mixC(top, P.deep, 0.42 * exp(-(((Z - 0.3 - 0.25 * (x + 1)) / 0.1) ** 2)) * step(y, 0.2, 0.45))
+  top = mixC(top, P.deep, 0.2 * exp(-(((Z - 0.3 - 0.25 * (x + 1)) / 0.1) ** 2)) * step(y, 0.2, 0.45))
   // A pale crescent under the eye, then the light throat.
   const under = exp(-(((y - eye.y + 1.75 * eyeR) / 0.11) ** 2)) * (1 - step(abs(x - eye.x + 0.05), 0.2, 0.5))
   top = mixC(top, mixC(P.warm, P.belly, 0.6), 0.5 * under)
@@ -310,7 +310,7 @@ export function blush(kit: Kit, [x, y, z]: V, n: V, eyeR: number, t: number): Rg
     dz = Z - eye.z
   const r = hypot(dx, dy, dz) / eyeR,
     behind = step(dx, -0.1, 0.35)
-  top = mixC(top, mixC(P.deep, hex('6e3512'), 0.45), (0.62 - 0.22 * step(-dy, 0, 0.3)) * exp(-(max(0, r - 1) ** 2) / (0.07 + 0.4 * behind + 0.1 * step(dy, 0, 0.3))))
+  top = mixC(top, mixC(P.deep, hex('6e3512'), 0.45), (0.62 - 0.22 * step(-dy, 0, 0.3)) * exp(-(max(0, r - 1) ** 2) / (0.07 + 0.4 * behind + 0.02 * step(dy, 0, 0.3))))
   return dim(top, 0.94 + 0.12 * n[1])
 }
 // A thin line where the bill parts the cheek.

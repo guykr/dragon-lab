@@ -1,6 +1,7 @@
 import type { Field } from '../field.ts'
 import type { V } from '../mesh.ts'
 import { add, cross, dim, mixC, ridge, step, unit, vane, type Hide, type Rgb } from '../plating.ts'
+import { bridging } from './pelt.ts'
 import { PART, type Kit } from './types.ts'
 
 export interface Growth {
@@ -84,7 +85,7 @@ export function mane(out: Hide, f: Field, kit: Kit, g: Growth) {
       kind: { feather: 0, leaf: 1, fur: 2, down: 3 }[kind],
       skin: kind === 'down' ? n : undefined,
       seed: Math.floor(rng() * 16),
-      rows: preview ? (kind === 'down' ? 3 : 5) : (g.rows ?? (kind === 'fur' ? 7 : 8)),
+      rows: preview ? (kind === 'down' ? 3 : 5) : (g.rows ?? (kind === 'fur' ? (bridging(kit) ? 6 : 7) : 8)),
       point: kind === 'fur' ? 0.85 : kind === 'down' ? 0.9 : 0.6,
       camber: 0.28,
       curl,
