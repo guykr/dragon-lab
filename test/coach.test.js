@@ -28,7 +28,7 @@ test('the hints lead from an empty picture to a card', () => {
 })
 test('a card that comes closer gets time to be read', () => {
   const advise = coach(0)
-  run(advise, 0, 6000, sight({ ring: four.map((p) => ({ x: p.x / 2, y: p.y / 2 })) }))
+  run(advise, 0, 6000, sight({ ring: four.map((p) => ({ x: p.x / 4, y: p.y / 4 })) }))
   assert.equal(run(advise, 6100, 1500, sight({ ring: four })).last.tip, 'Got it! Hold still…')
 })
 test('the hints name what is in the way', () => {
@@ -36,7 +36,9 @@ test('the hints name what is in the way', () => {
   assert.match(tip({ light: 10 }), /too dark/)
   assert.match(tip({ marks: [mark(300, 300, 9)] }), /Move it back/)
   assert.match(tip({ marks: four }), /Hold it still/)
-  assert.match(tip({ ring: four.map((p) => ({ x: p.x / 2, y: p.y / 2 })) }), /closer/)
+  assert.match(tip({ marks: four.map((m) => ({ ...m, unit: 1.6 })) }), /closer/)
+  assert.match(tip({ ring: four.map((p) => ({ x: p.x / 4, y: p.y / 4 })) }), /closer/)
+  assert.match(tip({ ring: four, soft: true }), /back until it looks sharp/)
   assert.equal(tip({ ring: four, trouble: 'Too old' }), 'Too old')
   // A pattern full of round marks is no card.
   assert.equal(run(coach(0), 0, 1500, sight({ marks: [...four, ...four] })).last.step, 0)

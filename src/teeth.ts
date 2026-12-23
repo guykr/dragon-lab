@@ -56,13 +56,20 @@ export function carve(message: number[]): number[] {
     return [v >> 4, v & 15]
   })
 }
-// Try every grade, and let `check` judge what comes out.
-export function uncarve<Result>(teeth: number[], check: (message: number[]) => Result | undefined): Result | undefined {
+// Try every grade, and let `check` judge what comes out. `trust` says how sure
+// the reader is of each tooth. The least certain are given up a few at a time,
+// always keeping two spare bytes to tell a repaired row from a made up one.
+const shares = [0, 0.3, 0.6, 1]
+export function uncarve<Result>(teeth: number[], check: (message: number[]) => Result | undefined, trust?: ArrayLike<number>): Result | undefined {
   const bytes = Array.from({ length: total }, (_, i) => ((teeth[2 * i] << 4) | teeth[2 * i + 1]) ^ veil[i])
+  const order = trust && bytes.map((_, i) => i).sort((a, b) => Math.min(trust[2 * a], trust[2 * a + 1]) - Math.min(trust[2 * b], trust[2 * b + 1]))
   for (const size of grades) {
-    const row = bytes.slice()
-    if (!mend(row, total - size)) continue
-    const result = check(row.slice(0, size))
-    if (result !== undefined) return result
+    const parity = total - size
+    for (const share of order ? shares : [0]) {
+      const row = bytes.slice()
+      if (!mend(row, parity, order?.slice(0, Math.floor(share * (parity - 2))))) continue
+      const result = check(row.slice(0, size))
+      if (result !== undefined) return result
+    }
   }
 }

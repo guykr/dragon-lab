@@ -21,18 +21,26 @@ export function parityOf(data: number[], n: number) {
   }
   return rest.slice(data.length)
 }
-// Repair a row in place. Answers false when more than half as many bytes as
-// there are spare ones are wrong.
-export function mend(row: number[], parity: number) {
+// Repair a row in place. `lost` lists places known to be unreliable: each costs
+// one spare byte, while a mistake nobody pointed out costs two. Answers false
+// when that is more than there are.
+export function mend(row: number[], parity: number, lost: number[] = []) {
   const signs = Array.from({ length: parity }, (_, i) => evaluate(row, exp[i]))
   if (signs.every((s) => !s)) return true
-  // Berlekamp and Massey: the shortest recurrence that explains the errors.
-  let locator = [1],
-    last = [1],
-    count = 0,
+  if (lost.length > parity) return false
+  // Berlekamp and Massey: the shortest recurrence that explains the errors,
+  // starting from the ones already known.
+  const known = lost.length
+  let locator = [1]
+  for (const i of lost) {
+    const x = exp[row.length - 1 - i]
+    locator = [...locator, 0].map((c, j) => c ^ mul(locator[j - 1] ?? 0, x))
+  }
+  let last = locator,
+    count = known,
     gap = 1,
     scale = 1
-  for (let n = 0; n < parity; n++) {
+  for (let n = known; n < parity; n++) {
     let delta = signs[n]
     for (let i = 1; i <= count; i++) delta ^= mul(locator[i] ?? 0, signs[n - i])
     if (!delta) {
@@ -43,14 +51,14 @@ export function mend(row: number[], parity: number) {
       before = locator
     const shifted = [...Array<number>(gap).fill(0), ...last.map((c) => mul(c, factor))]
     locator = Array.from({ length: Math.max(before.length, shifted.length) }, (_, i) => (before[i] ?? 0) ^ (shifted[i] ?? 0))
-    if (2 * count <= n) {
-      count = n + 1 - count
+    if (2 * count <= n + known) {
+      count = n + 1 - count + known
       last = before
       scale = delta
       gap = 1
     } else gap++
   }
-  if (2 * count > parity) return false
+  if (2 * count - known > parity) return false
   const value = Array.from({ length: parity }, (_, i) => {
     let c = 0
     for (let j = 0; j <= Math.min(i, count); j++) c ^= mul(locator[j] ?? 0, signs[i - j])

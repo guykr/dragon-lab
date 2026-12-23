@@ -308,8 +308,9 @@ async function guidance(options, shot) {
       ctx.fillRect(0, 0, canvas.width, canvas.height)
       ctx.translate(canvas.width / 2, canvas.height / 2)
       ctx.rotate(-0.05)
-      if (scene === 'half') ctx.translate(0, tall ? 700 : 420)
-      if (scene === 'far') ctx.scale(0.42, 0.42)
+      if (scene === 'half') ctx.translate(0, 400)
+      const size = scene === 'far' ? 0.3 : 0.65
+      ctx.scale(size, size)
       if (!['desk', 'night'].includes(scene)) ctx.drawImage(image, -310, -434, 620, 868)
       // Scratched beyond repair, but plainly a card.
       if (scene === 'scratched' || scene === 'far') {
