@@ -1,41 +1,5 @@
 import * as T from 'three'
 
-// Each loose guide in the coat batch has two roots, a tip, and (for
-// fur) a pair of control vertices. Feather down uses a straight guide.
-// The guide colors already include local occlusion and coat markings.
-export function strandGeometry(source: T.BufferGeometry, down = false) {
-  const tip = down ? 2 : 4
-  const { uv, position, normal, color, skinIndex, skinWeight } = source.attributes
-  const bones: number[] | undefined = skinIndex && [],
-    weights: number[] | undefined = skinIndex && []
-  const starts: number[] = [],
-    bends: number[] = [],
-    tips: number[] = [],
-    normals: number[] = [],
-    pigment: number[] = []
-  const v = new T.Vector3(),
-    a = new T.Vector3()
-  const midpoint = (i: number) =>
-    v.fromBufferAttribute(position, i).lerp(a.fromBufferAttribute(position, i + 1), 0.5)
-  for (let i = 0; i + tip < uv.count; i++) {
-    if (uv.getX(i) !== 2) continue
-    const start = midpoint(i)
-    starts.push(...start.toArray())
-    const end = a.fromBufferAttribute(position, i + tip)
-    tips.push(...end.toArray())
-    const middle = down ? start.lerp(end, 0.5) : midpoint(i + 2)
-    bends.push(...middle.toArray())
-    normals.push(...v.fromBufferAttribute(normal, i + 2).toArray())
-    pigment.push(...v.fromBufferAttribute(color, i + 2).toArray())
-    for (let k = 0; k < 4; k++) {
-      bones?.push(skinIndex.getComponent(i, k))
-      weights?.push(skinWeight.getComponent(i, k))
-    }
-    i += tip
-  }
-  return instances({ starts, bends, tips, normals, pigment, bones, weights })
-}
-
 type Guides = Record<'starts' | 'bends' | 'tips' | 'normals' | 'pigment', number[]> & {
   bones?: number[]
   weights?: number[]
@@ -73,7 +37,7 @@ function instances({ starts, bends, tips, normals, pigment, bones, weights }: Gu
   return geo
 }
 
-// Sculpted adults draw each feather and lock of fur as one strip, three
+// Dragons draw each feather and lock of fur as one strip, three
 // vertices to a row. Fray feathers into barbs along both edges and comb locks
 // into hairs. Leaves stay whole. The colors already include occlusion.
 export function vaneStrands(source: T.BufferGeometry) {

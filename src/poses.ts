@@ -1,5 +1,5 @@
 import { gaitOf, rises, walk } from './gait.ts'
-import { level, maturity, type DNA } from './dna.ts'
+import { maturity, weaned, type DNA } from './dna.ts'
 import { stillness, type Channel, type Motion } from './gestures.ts'
 
 // Poses a dragon holds for a picture, written in the channels of a gesture.
@@ -9,7 +9,7 @@ import { stillness, type Channel, type Motion } from './gestures.ts'
 type Pose = {
   title: string
   motion: (age: number, d: DNA) => Partial<Motion>
-  // Hatchlings have no jaw to open, so some poses are for grown dragons and some for them.
+  // The first two levels have no jaw to open, so some poses are theirs and some for grown dragons.
   only?: 'young' | 'grown'
   fits?: (d: DNA) => boolean
   // Held on its feet, even by a dragon that rests sitting.
@@ -155,7 +155,7 @@ export const standsFor = (name: PoseName, d: DNA) => rises(d) && !!(poses[name] 
 export const posesOf = (d: DNA) =>
   poseNames.filter((name) => {
     const { only, fits } = poses[name] as Pose
-    return (!only || (only === 'young') === (level(d) === 1)) && (fits?.(d) ?? true)
+    return (!only || (only === 'young') === !weaned(d)) && (fits?.(d) ?? true)
   })
 export function hold(name: PoseName, d: DNA): Motion {
   const m = { ...stillness(), ...(poses[name] as Pose).motion(maturity(d), d) }

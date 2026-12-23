@@ -1,9 +1,8 @@
-import type { BufferGeometry, Color, Group, Mesh } from 'three'
+import type { Color } from 'three'
 import { knob, type DNA, type Knob } from './dna.ts'
-import type { V } from './mesh.ts'
 
-// The adjustable proportions of a dragon. A grown one bends the landmarks it is
-// sculpted from (`src/adult/youth.ts`), a hatchling its finished geometry.
+// The adjustable proportions of a dragon. They bend the landmarks it is sculpted
+// from (`src/adult/youth.ts`).
 
 const clamp = (t: number) => Math.min(1, Math.max(0, t))
 const step = (t: number, a: number, b: number) => {
@@ -53,8 +52,7 @@ export function physique(d: DNA) {
 // Which knobs a body can show. Serpents have no legs, wyverns no arms, and the
 // deep-sea body only flippers. A part that was left off has nothing to adjust.
 export function adjusts(d: DNA, k: Knob | 'span' | 'horns') {
-  const young = !d.generation
-  if (k === 'arms') return d.body !== 1 && d.body !== 2 && !(young && d.body === 4)
+  if (k === 'arms') return d.body !== 1 && d.body !== 2
   if (k === 'legs') return d.body !== 2 && d.body !== 4 && d.body !== 7
   if (k === 'horns') return d.crown !== 6
   if (k === 'span' || k === 'sweep') return d.wings !== 5
@@ -89,80 +87,6 @@ export function stance(d: DNA, ground: number, legs: number) {
       height = a + (b - a) * t
     return (front * a * (1 - t) + hind * b * t) * clamp((ground - y - FOOT) / (height - FOOT))
   }
-}
-
-// The same for a hatchling, in model space.
-export function youngStance(d: DNA, h: number) {
-  const insect = d.body === 5
-  if (d.body === 2 || d.body === 4 || d.body === 7) return
-  // Cubs share one trunk, so their build shows in how they stand.
-  const build = d.body >= 10 ? 0.8 * physique(d).legs : 0
-  const lift = (k: 'arms' | 'legs') => {
-    const n = knob(d, k) / 100 - 1
-    return (insect ? 1.1 : n > 0 ? 1.15 : 0.62) * n + build
-  }
-  const hind = lift('legs'),
-    front = d.body === 1 || d.body === 11 ? hind : lift('arms')
-  if (!front && !hind) return
-  const foot = insect ? 0.1 : 0.19,
-    top = insect ? 1.2 : 0.47 * h
-  return (x: number, y: number) => {
-    const t = step(x, -0.6, 0.6)
-    return (front + (hind - front) * t) * clamp((y - foot) / (top - foot))
-  }
-}
-export function raise(root: Group, rise: (x: number, y: number) => number) {
-  for (const child of root.children) {
-    if (child.position.lengthSq()) child.position.y += rise(child.position.x, child.position.y)
-    else
-      child.traverse((o) => {
-        if ((o as Mesh).isMesh) warp((o as Mesh).geometry, ([x, y, z]) => [x, y + rise(x, y), z])
-      })
-  }
-}
-// Fins of the deep-sea hatchling widen away from its flanks.
-export function flipper(geometry: BufferGeometry, k: number) {
-  warp(geometry, ([x, y, z]) => [x, y, z * (1 + (k - 1) * step(Math.abs(z), 0.5, 1.1))])
-}
-
-// Draw the muzzle of a hatchling out or in, sparing the sockets and the brow.
-export function muzzle(geometry: BufferGeometry, k: number, wide: number) {
-  if (k === 1) return
-  const gain = (k - 1) * (k > 1 ? 1.5 : 1.1)
-  // The weight never varies along the muzzle, so shortening cannot fold it.
-  const inner = 0.63 - 0.19 * wide,
-    under = 0.07 - 0.28 * wide
-  warp(geometry, ([x, y, z]) => {
-    const ahead = -x - 0.7
-    if (ahead <= 0) return [x, y, z]
-    const eye = step(Math.abs(z), inner - 0.36, inner) * step(y, under - 0.36, under)
-    return [x - gain * ahead * (1 - eye) * (1 - step(y, 0.3, 0.7)), y, z]
-  })
-}
-
-// Move every vertex and tilt its normal with the surface around it.
-function warp(geometry: BufferGeometry, move: (p: V) => V) {
-  const { position, normal } = geometry.attributes
-  const E = 0.004
-  for (let i = 0; i < position.count; i++) {
-    const p: V = [position.getX(i), position.getY(i), position.getZ(i)]
-    const q = move(p)
-    if (q[0] === p[0] && q[1] === p[1] && q[2] === p[2]) continue
-    position.setXYZ(i, ...q)
-    if (!normal) continue
-    // Carry two tangents along instead of inverting the Jacobian.
-    const n: V = [normal.getX(i), normal.getY(i), normal.getZ(i)]
-    const a: V = Math.abs(n[1]) < 0.8 ? [-n[2], 0, n[0]] : [0, n[2], -n[1]]
-    const b: V = [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]]
-    const [u, v] = [a, b].map((t) => {
-      const r = move([p[0] + t[0] * E, p[1] + t[1] * E, p[2] + t[2] * E])
-      return [r[0] - q[0], r[1] - q[1], r[2] - q[2]]
-    })
-    const m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-    const size = Math.hypot(...m)
-    if (size > 1e-12) normal.setXYZ(i, m[0] / size, m[1] / size, m[2] / size)
-  }
-  position.needsUpdate = true
 }
 
 // Turn a pigment around the color wheel. Grays take on one shared tint as they

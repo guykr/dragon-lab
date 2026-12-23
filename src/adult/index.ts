@@ -1,4 +1,4 @@
-import { level, type DNA } from '../dna.ts'
+
 import { caldera } from './bodies/caldera.ts'
 import { drake } from './bodies/drake.ts'
 import { elderwood } from './bodies/elderwood.ts'
@@ -35,6 +35,3 @@ export const plans: Plan[] = [
   gryphon,
 ]
 export const heads: HeadPlan[] = [classic, griffin, lynx, eastern]
-
-// Hatchlings keep the modular model in dragon.ts. Everyone older is sculpted.
-export const sculpted = (d: DNA) => level(d) > 1

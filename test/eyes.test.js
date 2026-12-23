@@ -12,7 +12,7 @@ test('young eyes rest in the face instead of standing out as balls', () => {
   for (const body of bodies)
     for (const face of heads.keys()) {
         // Every pairing once, with the levels spread over both.
-        const generation = [1, 3, 5][(body.body + face) % 3]
+        const generation = [0, 1, 3, 5][(body.body + face) % 4]
         const { root, head } = dragon({ ...grown(body, generation), face }, materials, true)
         const lens = meshes(head).find((m) => m.material === materials.cornea).geometry.attributes.position
         const axis = new T.Vector3(...gazeAxis),

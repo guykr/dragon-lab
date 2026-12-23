@@ -68,7 +68,6 @@ import {
   valid,
   type DNA,
 } from './dna.ts'
-import { sculpted } from './adult.ts'
 import { style } from './dragon.ts'
 import { comparison } from './comparison.ts'
 import { adjusts } from './shape.ts'
@@ -553,8 +552,8 @@ for (const k of ranges) {
     const n = Number(get(k).value)
     if (optional(k) && n === knobs[k].rest && original[k] === undefined) delete d[k]
     else d[k] = n
-    // Sculpted adults take longer to build, so wait for the drag to pause.
-    update(false, sculpted(project(ages.valueAsNumber)))
+    // A dragon takes a while to build, so wait for the drag to pause.
+    update(false, true)
   }
   get(k).onchange = () => {
     if (pendingAge) update(false)

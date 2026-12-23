@@ -231,6 +231,7 @@ function build(kit: Kit): Head {
     }
   }
   function jawOrnaments(out: Hide, f: Field) {
+    if (kit.cub) return
     for (const s of [1, -1]) {
       teeth(out, s, true)
       for (let i = 0; i < 5; i++) {

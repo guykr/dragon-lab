@@ -1,7 +1,6 @@
 import * as T from 'three'
 import type { Motion } from './gestures.ts'
 import type { V } from './mesh.ts'
-import { worked } from './tape.ts'
 
 // Jointed arms and legs for every body, young and grown. The sculpted skin is
 // bound to the bones where it stands, so at rest it is exactly what was sculpted.
@@ -114,48 +113,6 @@ export function mingle(trunk: number[], limb: ReturnType<ReturnType<typeof weigh
   for (const x of last) x[1] *= 1 + lost / sum
   while (four.length < 4) four.push([0, 0])
   return [...four.map(([b]) => b), ...four.map(([, w]) => w)]
-}
-
-// Bind finished meshes to a skeleton. `bind` gives four bones and four weights for
-// a vertex, or nothing if it stays with the ground bone. Whatever no bone moves
-// stays an ordinary mesh.
-export function fasten(group: T.Object3D, skeleton: T.Skeleton, bind: (p: V, mesh: number, vertex: number) => number[] | undefined) {
-  for (const [k, mesh] of [...group.children].entries()) {
-    if (!(mesh instanceof T.Mesh)) continue
-    const { position } = mesh.geometry.attributes,
-      n = position.count
-    const skin = worked(() => {
-      // Four bones and four weights to a vertex.
-      const out = new Float32Array(8 * n)
-      let moved = false
-      for (let i = 0; i < n; i++) {
-        const p: V = [position.getX(i), position.getY(i), position.getZ(i)]
-        const pull = bind(p, k, i)
-        moved ||= !!pull
-        out.set(pull ?? [0, 0, 0, 0, 1, 0, 0, 0], 8 * i)
-      }
-      return moved ? out : undefined
-    })
-    if (!skin) continue
-    const index = new Uint16Array(4 * n),
-      weight = new Float32Array(4 * n)
-    for (let i = 0; i < n; i++)
-      for (let k = 0; k < 4; k++) {
-        index[4 * i + k] = skin[8 * i + k]
-        weight[4 * i + k] = skin[8 * i + 4 + k]
-      }
-    mesh.geometry.setAttribute('skinIndex', new T.BufferAttribute(index, 4))
-    mesh.geometry.setAttribute('skinWeight', new T.BufferAttribute(weight, 4))
-    const skinned = new T.SkinnedMesh(mesh.geometry, mesh.material)
-    skinned.castShadow = mesh.castShadow
-    skinned.receiveShadow = mesh.receiveShadow
-    skinned.frustumCulled = false
-    skinned.bind(skeleton, new T.Matrix4())
-    // Keep the order, which decides what sparks settle on.
-    group.children[group.children.indexOf(mesh)] = skinned
-    mesh.parent = null
-    skinned.parent = group
-  }
 }
 
 export const sides = { 1: 'L', [-1]: 'R' } as Record<number, 'L' | 'R'>

@@ -1,13 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sculpted } from '../src/adult.ts'
 import { heads, plans } from '../src/adult/index.ts'
 import { hatchlings, traits, valid } from '../src/dna.ts'
 import { dragon } from '../src/dragon.ts'
 import { finishes, dispose } from '../src/mesh.ts'
 import { bodies, grown, sound } from './adults.js'
 
-test('every body grows into a sculpted adult and hatchlings keep their own model', () => {
+test('every body and face has its sculpted plan', () => {
   assert.deepEqual(
     bodies.map((d) => d.body),
     traits.body.map((_, i) => i),
@@ -16,16 +15,16 @@ test('every body grows into a sculpted adult and hatchlings keep their own model
   assert.equal(heads.length, traits.face.length)
   for (const d of [...bodies, ...hatchlings]) {
     assert.ok(valid(d))
-    assert.ok(!sculpted(grown(d, 0)))
-    for (let generation = 1; generation < 12; generation++) assert.ok(sculpted(grown(d, generation)))
   }
 })
 
-test('native adults stay finite and on budget from cub to elder', () => {
+test('native dragons stay finite and on budget from hatchling to elder', () => {
   const materials = finishes()
   for (const [i, d] of bodies.entries())
     for (const [generation, preview] of [
       [7, false],
+      [0, false],
+      [0, true],
       [1, true],
       [11, true],
     ]) {

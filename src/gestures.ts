@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { maturity, random, type DNA } from './dna.ts'
+import { maturity, random, weaned, type DNA } from './dna.ts'
 import type { expression } from './eyes.ts'
 import type { Stand } from './legs.ts'
 
@@ -248,7 +248,7 @@ function actor(d: DNA) {
     young = !age
   const habit = habits[d.face]
   const odds = (list: Odds): Odds => {
-    const o = { ...(young ? infancy : list) }
+    const o = { ...(weaned(d) ? list : infancy) }
     if (d.wings === 5) {
       if (o.stretch) o.stretch *= 0.5
       if (o.flutter) o.flutter *= 0.3

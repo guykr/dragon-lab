@@ -14,6 +14,22 @@ export interface Style3 {
   cut?: boolean // carve instead of adding
 }
 
+// A second shape that a run of masses gives way to. It joins the body in their
+// place, and in between the two are averaged, so one grows into the other.
+export interface Morph {
+  from: number // the masses it replaces
+  to: number
+  // How much of the other shape shows at a point. Zero keeps the masses.
+  share: (x: number, y: number, z: number) => number
+  at: (x: number, y: number, z: number) => number
+  center: V
+  radius: number
+  blend: number
+  part: number
+  scale: number
+  flow: V
+}
+
 const STRIDE = 18
 // First corner of each edge of a cell, four edges along each axis in turn.
 const EDGES = [0, 2, 4, 6, 0, 4, 1, 5, 0, 1, 2, 3]
@@ -31,6 +47,7 @@ const smin = (a: number, b: number, k: number) => {
 export class Field {
   rows: number[] = []
   count = 0
+  morph?: Morph
   private data = new Float64Array(0)
   private blocks = new Map<number, Uint16Array>()
   private everything = new Uint16Array(0)
@@ -66,6 +83,24 @@ export class Field {
       r[o + 3] -= fade * (r[o + 3] + depth)
       r[o + 7] -= fade * (r[o + 7] + depth)
       r[o + 8] = blend
+    }
+  }
+  // Take over the solid masses of another field, turned around the z axis.
+  absorb(other: Field, [ox, oy]: [number, number], angle: number, blend: number) {
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle)
+    for (let i = 0; i < other.count; i++) {
+      const row = other.rows.slice(i * STRIDE, (i + 1) * STRIDE)
+      if (row[17] < 0) continue
+      for (const [k, x0, y0] of [[0, ox, oy], [4, ox, oy], [9, 0, 0], [13, 0, 0]]) {
+        const x = row[k] - x0,
+          y = row[k + 1] - y0
+        row[k] = x0 + x * cos - y * sin
+        row[k + 1] = y0 + x * sin + y * cos
+      }
+      row[8] += blend
+      this.rows.push(...row)
+      this.count++
     }
   }
   // The capsules themselves, for whatever has to know where the flesh is.
@@ -125,16 +160,33 @@ export class Field {
     const r = D[o + 3] + t * (D[o + 7] - D[o + 3])
     return (Math.sqrt(qx * qx + qy * qy + qz * qz) - r) * (f < 1 ? f : 1)
   }
-  private fold(list: Uint16Array, x: number, y: number, z: number) {
-    let d = 1e3
+  private run(list: Uint16Array, i: number, to: number, d: number, x: number, y: number, z: number) {
     const D = this.data
-    for (let i = 0; i < list.length; i++) {
+    for (; i < to; i++) {
       const o = list[i] * STRIDE
       const v = this.prim(o, x, y, z)
       const k = D[o + 8]
       d = D[o + 16] < 0 ? -smin(-d, v, k) : smin(d, v, k)
     }
     return d
+  }
+  private fold(list: Uint16Array, x: number, y: number, z: number) {
+    const m = this.morph
+    if (!m) return this.run(list, 0, list.length, 1e3, x, y, z)
+    let i = 0
+    while (i < list.length && list[i] < m.from) i++
+    let j = i
+    while (j < list.length && list[j] < m.to) j++
+    const body = this.run(list, 0, i, 1e3, x, y, z)
+    let d = smin(body, this.other(m, x, y, z), m.blend)
+    const t = m.share(x, y, z)
+    if (t < 1) d = t * d + (1 - t) * this.run(list, i, j, body, x, y, z)
+    return this.run(list, j, list.length, d, x, y, z)
+  }
+  private other(m: Morph, x: number, y: number, z: number) {
+    // Far away any distance will do.
+    const far = Math.hypot(x - m.center[0], y - m.center[1], z - m.center[2]) - m.radius
+    return far > 0.4 ? far : m.at(x, y, z)
   }
   private key(x: number, y: number, z: number) {
     const i = Math.floor((x - this.origin[0]) / this.size),
@@ -212,14 +264,22 @@ export class Field {
     let best = 1e3,
       part = 0
     const ds: number[] = []
+    // Masses that another shape has fully replaced have no say.
+    const m = this.morph,
+      gone = m && m.share(x, y, z) > 0.9 ? m : undefined
     for (let i = 0; i < list.length; i++) {
       const o = list[i] * STRIDE
-      const d = D[o + 16] < 0 ? 1e3 : this.prim(o, x, y, z)
+      const d = D[o + 16] < 0 || (gone && list[i] >= gone.from && list[i] < gone.to) ? 1e3 : this.prim(o, x, y, z)
       ds.push(d)
       if (d < best) {
         best = d
         part = D[o + 16]
       }
+    }
+    const own = m ? this.other(m, x, y, z) : 1e3
+    if (own < best) {
+      best = own
+      part = m!.part
     }
     let fx = 0,
       fy = 0,
@@ -234,6 +294,14 @@ export class Field {
       fy += w * D[o + 14]
       fz += w * D[o + 15]
       scale += w * this.scales[list[i]]
+      sum += w
+    }
+    const w = m ? Math.exp((best - own) * 26) : 0
+    if (w > 0.01) {
+      fx += w * m!.flow[0]
+      fy += w * m!.flow[1]
+      fz += w * m!.flow[2]
+      scale += w * m!.scale
       sum += w
     }
     const l = Math.hypot(fx, fy, fz) || 1
@@ -262,6 +330,8 @@ export class Field {
     const grid = new Float64Array(N * N * N)
     const half = size / 2,
       R = half * Math.sqrt(3)
+    // Averaged shapes may change faster than the distance does.
+    const steep = this.morph ? 2 : 1.25
     const id = (i: number, j: number, k: number) => i + nx * (j + ny * k)
     for (let bk = 0; bk < dims[2]; bk++)
       for (let bj = 0; bj < dims[1]; bj++)
@@ -271,7 +341,7 @@ export class Field {
           const x0 = origin[0] + bi * size,
             y0 = origin[1] + bj * size,
             z0 = origin[2] + bk * size
-          if (Math.abs(this.fold(list, x0 + half, y0 + half, z0 + half)) > R * 1.25) continue
+          if (Math.abs(this.fold(list, x0 + half, y0 + half, z0 + half)) > R * steep) continue
           for (let k = 0, q = 0; k < N; k++)
             for (let j = 0; j < N; j++)
               for (let i = 0; i < N; i++, q++)
@@ -368,6 +438,12 @@ export class Field {
           hi[k] = Math.max(hi[k], this.data[o + e + k] + r)
         }
     }
+    const m = this.morph
+    if (m)
+      for (let k = 0; k < 3; k++) {
+        lo[k] = Math.min(lo[k], m.center[k] - m.radius)
+        hi[k] = Math.max(hi[k], m.center[k] + m.radius)
+      }
     if (box)
       for (let k = 0; k < 3; k++) {
         lo[k] = Math.max(lo[k], box[0][k])
@@ -380,6 +456,11 @@ export class Field {
     this.blocks.clear()
     const R = (size / 2) * Math.sqrt(3)
     const ds = new Float64Array(this.count)
+    // A mass matters as far out as its neighbors blend, not only itself. Under a cub's
+    // round skull that leaves pinholes where one block sees a mass and the next does not.
+    // The grown skull it is averaged with also counts away from its own surface.
+    let around = 0
+    if (m) for (let n = 0; n < this.count; n++) around = Math.max(around, this.data[n * STRIDE + 8] + 0.12)
     for (let k = 0; k < this.dims[2]; k++)
       for (let j = 0; j < this.dims[1]; j++)
         for (let i = 0; i < this.dims[0]; i++) {
@@ -391,11 +472,13 @@ export class Field {
             ds[n] = this.prim(n * STRIDE, x, y, z)
             if (this.data[n * STRIDE + 16] >= 0 && ds[n] < best) best = ds[n]
           }
-          if (best > R * 1.5 + 0.06) continue
+          const other = m ? this.other(m, x, y, z) : 1e3
+          if (Math.min(best, other) > R * 1.5 + 0.06) continue
+          const widest = other < 0.5 ? around : 0
           const list: number[] = []
           for (let n = 0; n < this.count; n++) {
             const cut = this.data[n * STRIDE + 16] < 0
-            const reach = this.data[n * STRIDE + 8] + 2 * R + 0.02
+            const reach = Math.max(widest, this.data[n * STRIDE + 8]) + 2 * R + 0.02
             if (ds[n] < (cut ? reach : best + reach)) list.push(n)
           }
           this.blocks.set(i + this.dims[0] * (j + this.dims[1] * k), Uint16Array.from(list))

@@ -186,6 +186,7 @@ function build(kit: Kit): Head {
       const z = (rng() * 2 - 1) * 9
       hair(out, f, h(521 + 20 * rng(), 454, z), [0.35, -1, 0.03 * z], 30 + 24 * rng() - Math.abs(z), 3.6, [0.3, 0.05, 0])
     }
+    if (kit.cub) return
     thorn(
       out,
       [h(612, 418), h(582, 427), h(548, 436), h(520, 438)],

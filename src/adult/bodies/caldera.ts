@@ -32,7 +32,7 @@ const hind: Hindleg = {
 }
 const mouth: V = [806, 506, 0] // the crater
 function build(kit: Kit): Body {
-  const { at, j, d, age, rng, preview, palette: P, spikes, k } = kit
+  const { at, j, d, age, cub, rng, preview, palette: P, spikes, k } = kit
   const fire = d.element === 1
   const melt: Rgb = fire ? [1.25, 0.34, 0.03] : mixC(P.glow, [1.2, 1.2, 1.2], 0.2)
   const tail: [number, number, number, number][] = [
@@ -48,7 +48,8 @@ function build(kit: Kit): Body {
     f.chain([j(704, 636, 0, 66), j(790, 640, 0, 72), j(876, 644, 0, 62)], { ...trunk, squash: [[0, 0, 1], 1.24], flow: [1, 0, 0] })
     // The cone and its crater.
     f.cone(j(800, 600, 0, 82), j(806, 532, 0, 46), { ...trunk, blend: 0.22, flow: [0, -1, 0] })
-    f.cone(j(806, 500, 0, 30), j(806, 540, 0, 20), { part: PART.body, blend: 0.05, cut: true })
+    // A shallow bowl at first.
+    f.cone(j(806, 500 - 18 * cub, 0, 30), j(806, 540 - 26 * cub, 0, 20), { part: PART.body, blend: 0.05, cut: true })
     tailMass(f, kit, tail, [0.16, 0.15, 0.13, 0.11])
     for (const s of [1, -1]) {
       foreleg(f, kit, s, fore)
@@ -134,7 +135,7 @@ function build(kit: Kit): Body {
           column(out, f, add(p, lean, -0.1), lean, (h * (0.8 + 0.5 * rng()) * k + 0.1) * spikes, r * k)
         }
       // Lava lake, spatter and flame.
-      const pool = at(806, 528)
+      const pool = at(806, 528 - 16 * cub)
       thorn(out, [add(pool, [0, 1, 0], -0.1), pool, add(pool, [0, 1, 0], 0.07)], [30 * k, 29 * k, 0], (t) => mixC(melt, fire ? [1.7, 1.0, 0.25] : [1.4, 1.4, 1.4], step(t, 0.4, 1)), {
         finish: 'light',
         sides: 18,
@@ -154,7 +155,7 @@ function build(kit: Kit): Body {
       for (let i = 0; i < (preview ? 3 : 6); i++) {
         const a = [2.6, -2.5, 0.5, -0.4, 1.7, -1.6][i]
         const path = Array.from({ length: 6 }, (_, q) => {
-          const r = 32 + q * 15,
+          const r = 32 + q * (15 - 7 * cub),
             w = a + 0.22 * Math.sin(q * 1.9 + i)
           const o = at(806 + r * Math.cos(w), 640, r * Math.sin(w) * 0.95)
           const p = f.cast(o, unit([0.25 * Math.cos(w), 1, 0.4 * Math.sin(w)]))

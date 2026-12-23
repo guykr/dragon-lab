@@ -26,8 +26,8 @@ export function accents(
         (jaw
           ? m.material === mat.light
           : wing
-            ? [mat.web, mat.sail, mat.plume, mat.satin, mat.vane, mat.gauze].includes(m.material as never)
-            : m.material === mat.armor || m.material === mat.crust || m.material === mat.slick),
+            ? [mat.sail, mat.satin, mat.vane, mat.gauze].includes(m.material as never)
+            : m.material === mat.crust || m.material === mat.slick),
     )
     if (!surface) return
     const { position, normal } = surface.geometry.attributes

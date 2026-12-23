@@ -108,17 +108,19 @@ function build(kit: Kit): Head {
     for (const s of [1, -1]) {
       const H = (x: number, y: number, z: number) =>
         h(646 + (x - 646) * horns, 316 + (y - 316) * horns + 14 * kit.youth, s * (30 + (z - 30) * horns))
-      const hr = hk * (0.55 + 0.45 * horns)
+      // Swimmers hatch with soft, ear-like fins that turn to horn.
+      const fin = kit.plan.fins ? kit.cub : 0
+      const hr = hk * (0.55 + 0.45 * horns) * (1 + 0.45 * fin)
       thorn(
         out,
         [H(634, 326, 27), H(664, 299, 42), H(702, 274, 58), H(744, 248, 71), H(778, 224, 76), H(799, 208, 73)],
         [16, 16.5, 15, 11, 5.6, 0.3].map((r) => r * hr),
-        (t, a) => dim(silver(step(t, 0.15, 0.95)), 0.86 + 0.16 * Math.abs(Math.cos(a)) + 0.05 * Math.sin(a * 9 + t * 14)),
+        (t, a) => dim(mixC(silver(step(t, 0.15, 0.95)), mixC(P.skin, P.warm, 0.7 * t), 0.95 * fin), 0.86 + 0.16 * Math.abs(Math.cos(a)) + 0.05 * Math.sin(a * 9 + t * 14)),
         {
           sides: kit.preview ? 8 : 16,
           steps: kit.preview ? 16 : 56,
-          rings: 6,
-          ringDepth: 0.06,
+          rings: fin === 1 ? 0 : 6,
+          ringDepth: 0.06 * (1 - fin),
           keel: 0.24,
           flat: 0.82,
           anchor: h(640, 322, 26 * s),
@@ -163,8 +165,8 @@ function build(kit: Kit): Head {
           (u, v) => mixC(mixC(P.skin, P.warm, 0.5), mixC(P.web, hex('8f9ccf'), 0.55), 0.2 + 0.6 * step(v, 0.1, 0.8)),
           { scallop: 0.34, preview: kit.preview },
         )
-      // Spines below the frill and along the jaw muscle.
-      for (const [x, y, zz, len, r] of [
+      // Spines below the frill and along the jaw muscle, none of which a cub has.
+      if (!kit.cub) for (const [x, y, zz, len, r] of [
         [640, 384, 44, 26, 4.4],
         [630, 389, 43, 20, 3.8],
         [646, 372, 48, 15, 3.4],
@@ -174,7 +176,7 @@ function build(kit: Kit): Head {
       ])
         spike(out, f, h(x, y, zz * s), [0.84, -0.32, 0.45 * s], len * hk * spikes, r * hk, [0.2, 0.1, 0])
       // Ragged brow and a fringe of points under the eye.
-      for (let i = 0; i < 7; i++) {
+      for (let i = kit.cub ? 7 : 0; i < 7; i++) {
         const t = i / 6
         spike(
           out,
@@ -242,6 +244,7 @@ function build(kit: Kit): Head {
     }
   }
   function jawOrnaments(out: Hide, f: Field) {
+    if (kit.cub) return
     for (const s of [1, -1]) {
       teeth(out, s, true)
       for (let i = 0; i < 5; i++) {

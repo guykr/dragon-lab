@@ -1,6 +1,7 @@
 import type { Field } from '../field.ts'
 import type { V } from '../mesh.ts'
-import { add, cross, crystal, curve, dim, mixC, step, thorn, unit, vane, type Hide, type Rgb } from '../plating.ts'
+import { add, cross, crystal, curve, dim, mixC, mixV, step, sub, thorn, unit, vane, type Hide, type Rgb } from '../plating.ts'
+import { shifted } from './cub.ts'
 import { hex } from './tones.ts'
 import type { Head, Kit } from './types.ts'
 import { blossom, leaf, sheet } from './webs.ts'
@@ -19,6 +20,14 @@ export function crown(out: Hide, f: Field, kit: Kit, head: Head) {
     dim(mixC(dim(P.horn, 0.62), mixC(P.horn, P.tip, 0.4), t), 0.88 + 0.12 * Math.abs(Math.cos(a)))
 
   if (d.crown === 6) return
+  if (kit.cub) {
+    // The horns of a cub grow from its own round skull.
+    const ear = d.crown === 3 || d.crown === 5
+    const [x, y, z] = ear ? seat.ear : seat.horn
+    const from = h(x, y + (ear ? 0 : 8), z),
+      to = kit.face(ear ? 0.2 : 0.02, ear ? 0.34 : 0.54, ear ? 0.74 : 0.42)
+    out = shifted(out, mixV([0, 0, 0], sub(to, from), kit.cub))
+  }
   if (d.crown === 4) return head.scimitar(out, f)
   for (const s of [1, -1]) {
     const H = place(seat.horn, s)
@@ -145,6 +154,7 @@ export function crown(out: Hide, f: Field, kit: Kit, head: Head) {
 export function circlet(out: Hide, f: Field, kit: Kit, seat: Head['seat'], size: number) {
   const { h, hk, palette: P, preview } = kit
   const { brow, horn, u: per } = seat
+  if (kit.cub) return tiara(out, f, kit)
   const u = per * hk * size
   const gold = (t: number, a = 0): Rgb => mixC(hex('7c4d16'), hex('f0c266'), 0.35 + 0.45 * Math.abs(Math.cos(a + 0.5)) + 0.2 * t)
   const at = (z: number, lift = 0): V => {
@@ -177,4 +187,32 @@ export function circlet(out: Hide, f: Field, kit: Kit, seat: Head['seat'], size:
   })
   const stone = add(at(0), [-0.6 * u, 3.4 * u, 0])
   crystal(out, stone, [-0.55, -1, 0], 10 * u, 3.4 * u, (t) => mixC(dim(P.glow, 0.6), P.glow, t), anchor)
+}
+
+// A cub's crown is a small jewelled ring on top of its head.
+function tiara(out: Hide, f: Field, kit: Kit) {
+  const { hs, face, palette: P, preview } = kit
+  const gold = (t: number, a = 0): Rgb => mixC(hex('8a5518'), hex('ffcf6a'), 0.4 + 0.45 * Math.abs(Math.cos(a + 0.5)) + 0.15 * t)
+  const top = f.cast(face(-0.2, 0.1), [0, 1, 0])
+  const R = 0.28 * hs,
+    tilt = 0.2
+  const ring = (a: number, lift: number, wide = 1): V => {
+    const x = Math.cos(a) * R * wide,
+      z = Math.sin(a) * R * wide,
+      y = (lift - 0.05) * hs
+    return [top[0] + x * Math.cos(tilt) - y * Math.sin(tilt), top[1] + x * Math.sin(tilt) + y * Math.cos(tilt), z]
+  }
+  const n = 24
+  for (const [lift, r] of [[0, 0.036], [0.1, 0.026]])
+    thorn(out, Array.from({ length: n + 1 }, (_, i) => ring((i / n) * Math.PI * 2, lift)), [r * hs, r * hs], gold, { steps: preview ? 24 : 48, sides: 7, anchor: top })
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) / 8) * Math.PI * 2,
+      tall = i % 2 ? 0.27 : 0.36
+    thorn(out, [ring(a, 0.03), ring(a, 0.6 * tall, 1.06), ring(a, tall, 1.16)], [0.05 * hs, 0.03 * hs, 0.004 * hs], gold, { steps: 8, sides: 7, anchor: top })
+    const bead = ring(a, tall, 1.16)
+    thorn(out, [add(bead, [0, 1, 0], -0.03 * hs), bead, add(bead, [0, 1, 0], 0.03 * hs)], [0, 0.03 * hs, 0], gold, { steps: 6, sides: 7, anchor: top })
+    const o = ring(a, 0.05, 1.03)
+    const away = unit([o[0] - top[0], 0, o[2]])
+    crystal(out, o, away, 0.05 * hs, 0.036 * hs, () => (i % 2 ? hex('d9262e') : mixC(P.glow, [1, 1, 1], 0.2)), top)
+  }
 }

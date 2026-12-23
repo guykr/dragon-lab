@@ -1,7 +1,7 @@
 import type { Field } from '../../field.ts'
 import type { V } from '../../mesh.ts'
 import { knob } from '../../dna.ts'
-import { add, cross, dim, mixC, step, thorn, unit, vane, type Hide, type Rgb } from '../../plating.ts'
+import { add, cross, dim, mixC, mixV, step, thorn, unit, vane, type Hide, type Rgb } from '../../plating.ts'
 import { mandible } from '../beak.ts'
 import { circlet } from '../crowns.ts'
 import { hex } from '../tones.ts'
@@ -22,8 +22,9 @@ export function hooked(out: Hide, kit: Kit, face: Field, inner: V, unit: number,
     dark: flesh ? dim(flesh, 0.45) : mixC(dim(horn, 0.35), hex('24140f'), 0.5),
   }
   // Plant the root behind the skin, wherever this face ends.
-  const front = face.cast(inner, [-1, 0, 0])
-  const g = unit * (0.86 + 0.1 * youth),
+  // A chick's is a small one.
+  const front = face.cast(mixV(inner, kit.face(-0.3, -0.2), kit.cub), [-1, 0, 0])
+  const g = unit * (0.86 + 0.1 * youth) * (1 - kit.cub) + 0.0125 * kit.hs * kit.cub,
     long = (1 - 0.22 * youth) * (1 + 0.8 * (knob(kit.d, 'muzzle') / 100 - 1))
   const place = (x: number, y: number, z: number): V => [
     front[0] + (x + 7) * g * (x < 0 ? long : 1),
@@ -206,7 +207,8 @@ function build(kit: Kit): Head {
     }
   }
   function jawOrnaments(out: Hide, f: Field) {
-    for (const s of [1, -1])
+    // The beard of a chick is its down.
+    for (const s of kit.cub ? [] : [1, -1])
       for (let i = 0; i < 8; i++) {
         const t = i / 7
         const o = f.settle(h(566 + 52 * t, 494 - 12 * t, (11 + 17 * t) * s)),
@@ -231,7 +233,7 @@ function build(kit: Kit): Head {
     for (const s of [1, -1]) {
       const H = (x: number, y: number, z: number) =>
         h(602 + (x - 602) * horns, 415 + (y - 415) * horns + 14 * kit.youth, s * (28 + (z - 28) * horns))
-      const hr = hk * (0.55 + 0.45 * horns)
+      const hr = hk * (0.55 + 0.45 * horns) * (1 - 0.35 * kit.cub)
       thorn(
         out,
         [h(578, 434, 6 * s), H(600, 413, 27), H(624, 390, 46), H(662, 366, 67), H(694, 334, 82), H(708, 296, 85), H(700, 254, 72), H(676, 221, 50)],

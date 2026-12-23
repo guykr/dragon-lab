@@ -22,7 +22,7 @@ function horn(root, bone) {
 test('an inherited beak leads the face at every age, on every body', () => {
   const materials = finishes()
   for (const body of bodies)
-    for (const generation of [1, 3, 5, 7]) {
+    for (const generation of [0, 1, 3, 5, 7]) {
       const { root, head } = dragon({ ...grown(body, generation), face: 1 }, materials, true)
       root.userData.claw = materials.claw
       const label = 'body ' + body.body + ' level ' + (generation + 1)
@@ -34,7 +34,8 @@ test('an inherited beak leads the face at every age, on every body', () => {
       const size = (eye.max.z - eye.min.z) / 2
       // Both halves are there, the hooked upper one reaching past the lower.
       assert.ok(front(upper) < front(lower), label)
-      assert.ok(eye.min.x - front(upper) > size * 0.3, label + ' lost its beak')
+      // The eyes of a chick are nearly as big as its bill.
+      assert.ok(eye.min.x - front(upper) > size * (generation ? 0.3 : 0.1), label + ' lost its beak')
       dispose(root)
     }
 })

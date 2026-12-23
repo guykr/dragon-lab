@@ -1,6 +1,6 @@
-import type { Field } from '../../field.ts'
+import type { Field, Joint } from '../../field.ts'
 import type { V } from '../../mesh.ts'
-import { add, cross, dim, dot, mixC, step, thorn, unit, vane, type Hide, type Rgb } from '../../plating.ts'
+import { add, cross, dim, dot, mixC, mixV, step, sub, thorn, unit, vane, type Hide, type Rgb } from '../../plating.ts'
 import { lock } from '../pelt.ts'
 import { hex } from '../tones.ts'
 import { PART, type Coating, type Head, type HeadPlan, type Kit } from '../types.ts'
@@ -121,13 +121,19 @@ function build(kit: Kit, breed?: Breed): Head {
     f.cone(hj(488, 554, 0, 5), hj(548, 558, 0, 11), { ...face, blend: 0.014, cut: true, squash: [[0, 0, 1], 1.3] })
   }
   // Ears are carved after the cub's face is softened, so they stand at every age.
-  const small = (1 - 0.16 * youth) * pose.size
+  // A hatchling's are small and swept out to the sides.
+  const { cub } = kit
+  const small = (1 - 0.16 * youth) * pose.size * (1 - 0.3 * cub)
+  const slack = cub ? mixV([0, 0, 0], sub(kit.face(0.26, 0.5, 0.62), h(566, 503, 22)), cub) : undefined
+  const hang = (p: V, s: number): V => (slack ? [p[0] + slack[0], p[1] + slack[1], p[2] + s * slack[2]] : p)
   const ear = (s: number, x: number, y: number, z: number) => {
     const from: V = [566, 503, 22]
     const up = Math.max(0, from[1] - y)
-    x += pose.back * up
-    y += (0.3 * pose.back + 0.45 * pose.out) * up
-    z += pose.out * up
+    const back = pose.back + 0.45 * cub,
+      out = pose.out + 0.6 * cub
+    x += back * up
+    y += (0.3 * back + 0.45 * out) * up
+    z += out * up
     return [from[0] + (x - from[0]) * small, from[1] + (y - from[1]) * small, s * (from[2] + (z - from[2]) * small)] as V
   }
   const faces = (s: number) => unit([-0.8, 0.08, 0.6 * s])
@@ -135,7 +141,10 @@ function build(kit: Kit, breed?: Breed): Head {
     for (const s of [1, -1]) {
       const n = faces(s)
       const shell = { part: PART.head, scale: 0.03, flow: [0.25, 1, 0.15 * s] as V }
-      const J = (x: number, y: number, z: number, r: number) => hj(...ear(s, x, y, z), r * small)
+      const J = (x: number, y: number, z: number, r: number) => {
+        const [a, b, c, R] = hj(...ear(s, x, y, z), r * small)
+        return [...hang([a, b, c], s), R] as Joint
+      }
       f.cone(J(566, 501, 22, 15), J(574, 474, 29, 9.5), { ...shell, blend: 0.05, squash: [n, 0.42] })
       f.cone(J(574, 474, 29, 9.5), J(579, 449, 33, 1.4), { ...shell, blend: 0.03, squash: [n, 0.42] })
       const inner = (x: number, y: number, z: number, r: number) => J(x + n[0] * 5, y, z + n[2] * s * 5, r)
@@ -272,7 +281,7 @@ function build(kit: Kit, breed?: Breed): Head {
   }
   function jawOrnaments(out: Hide, f: Field) {
     dress.jawOrnaments?.(out, f)
-    if (billed) return
+    if (billed || kit.cub) return
     for (const s of [1, -1]) teeth(out, s, true)
     thorn(
       out,
@@ -310,7 +319,7 @@ function build(kit: Kit, breed?: Breed): Head {
         const t = i / 10,
           tone = rng()
         const n = faces(s)
-        const o = h(...add(ear(s, 563 + 5 * t, 499 - 9 * t, 14 + 17 * t), [n[0] * 3, 0, n[2] * 3]))
+        const o = hang(h(...add(ear(s, 563 + 5 * t, 499 - 9 * t, 14 + 17 * t), [n[0] * 3, 0, n[2] * 3])), s)
         const dir = unit([-0.15 + 0.3 * t, 1, (0.45 - 0.5 * t) * s])
         vane(out, o, dir, cross(n, dir), (15 + 6 * Math.sin(3 * t)) * hk * small, 1.8 * hk, (k, x) => lock(mid, pale)(k, x, tone), { kind: 2, seed: i, rows: 5, point: 0.9, wave: 0.2, anchor: o })
       }
