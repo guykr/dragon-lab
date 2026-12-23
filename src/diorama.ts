@@ -16,16 +16,58 @@ export type World = {
   under: string
   rim: string
   haze: string
+  // The air right behind the dragon: lit up behind a dark one, dusky behind a pale one.
+  glow: string
+  dusk: string
+  // How light a dragon has to be for the dusk.
+  pale: number
 }
 type P = [number, number, number]
 type Tone = (x: number, y: number, z: number, up: number) => T.Color
 type Kind = 'soft' | 'cut' | 'gem' | 'glow'
+
+// A dragon has the colors of its element, and so has the place it stands in. So
+// the air behind it is tinted along its outline, which every surface of the world
+// takes up with its distance. What stands in front of the feet stays as it is.
+export const veil = {
+  outline: { value: null as T.Texture | null },
+  veilTone: { value: new T.Color() },
+  // The distance where the tint begins, and where it is complete.
+  veilFrom: { value: 0 },
+  veilTo: { value: 1 },
+}
+function veiled(shader: T.WebGLProgramParametersWithUniforms) {
+  Object.assign(shader.uniforms, veil)
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec2 veilAt;')
+    .replace('#include <fog_vertex>', '#include <fog_vertex>\nveilAt=.5+.5*gl_Position.xy/gl_Position.w;')
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec2 veilAt;uniform sampler2D outline;uniform vec3 veilTone;uniform float veilFrom,veilTo;')
+    .replace(
+      '#include <fog_fragment>',
+      `#include <fog_fragment>
+      #ifdef USE_FOG
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,veilTone,texture2D(outline,veilAt).r*smoothstep(veilFrom,veilTo,vFogDepth));
+      #endif`,
+    )
+}
+// The sky is painted on the card later, so its share of the tint is a sheet of
+// its own behind everything else.
+const backing = () =>
+  new T.ShaderMaterial({
+    uniforms: veil,
+    vertexShader: 'varying vec2 veilAt;void main(){veilAt=uv;gl_Position=vec4(2.*uv-1.,.99999,1.);}',
+    fragmentShader: 'varying vec2 veilAt;uniform sampler2D outline;uniform vec3 veilTone;void main(){gl_FragColor=vec4(veilTone,texture2D(outline,veilAt).r);}',
+    transparent: true,
+    depthWrite: false,
+  })
 
 // Fine grain on every surface, so ground and rock hold up at the size of the
 // print. The grain is worked out per pixel and costs no triangles.
 function grained(flatShading: boolean) {
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, side: T.DoubleSide, flatShading })
   mat.onBeforeCompile = (shader) => {
+    veiled(shader)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 grainAt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ngrainAt=position;')
@@ -59,14 +101,20 @@ function grained(flatShading: boolean) {
 }
 // Ice and crystal are smooth and hold some light of their own.
 function lucid() {
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.05, side: T.DoubleSide, flatShading: true })
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.05, side: T.DoubleSide, flatShading: true })
   mat.onBeforeCompile = (shader) => {
+    veiled(shader)
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=.42*vColor.rgb*vColor.rgb;')
   }
   return mat
 }
-let materials: Record<Kind, T.Material> | undefined
-const finish = () => (materials ??= { soft: grained(false), cut: grained(true), gem: lucid(), glow: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }) })
+function molten() {
+  const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
+  mat.onBeforeCompile = veiled
+  return mat
+}
+let materials: Record<Kind | 'air', T.Material> | undefined
+const finish = () => (materials ??= { soft: grained(false), cut: grained(true), gem: lucid(), glow: molten(), air: backing() })
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
@@ -275,7 +323,7 @@ export function diorama(element: number, seed: number, young: number): World {
 
   let place: Omit<World, 'root'>
   if (element === 0) {
-    place = { above: '#e6f7ff', under: '#9fcf7a', rim: '#ffe9ae', haze: '#cfeccb' }
+    place = { above: '#e6f7ff', under: '#9fcf7a', rim: '#ffe9ae', haze: '#cfeccb', glow: '#f6ffd9', dusk: '#2c6a52', pale: 0.6 }
     range(-13, 3.3, 0.36, (x, y, z, up) => mix('#4c9b86', '#a5d9a4', 0.5 * up + 0.5 * fbm(2 * x, 2 * y)), -0.1)
     range(-10.5, 1.7, 0.4, (x, y, z, up) => mix('#2f7d58', '#86c878', 0.55 * up + 0.5 * fbm(4 * x, 3 * z)), 0, 0.2)
     const tree = (x: number, z: number, size: number) => {
@@ -337,7 +385,7 @@ export function diorama(element: number, seed: number, young: number): World {
       lump('soft', [x, y + 0.6 * s, z], [0.42 * s, 0.3 * s, 0.42 * s], 0, (px, py, pz) => (noise(22 * px / s, 22 * (py + pz) / s) > 0.72 ? color('#fff4e2') : mix('#a8283c', '#f2604f', (py - y) / s - 0.2)), 20)
     })
   } else if (element === 1) {
-    place = { above: '#ffc79a', under: '#ff7a35', rim: '#ff9a4d', haze: '#f0925c' }
+    place = { above: '#ffc79a', under: '#ff7a35', rim: '#ff9a4d', haze: '#f0925c', glow: '#ffc983', dusk: '#3a1420', pale: 0.42 }
     // Lava fills whatever sinks below it.
     sheet('glow', [-7.5, 7.5], [6.8, edge], 120, 110, () => -0.17, (x, _, z) => mix('#ff4a10', '#ffe27a', 1.7 * fbm(1.6 * x, 2.4 * z, 4) - 0.45))
     const cone = (cx: number, z: number, tall: number, wide: number) => {
@@ -384,7 +432,7 @@ export function diorama(element: number, seed: number, young: number): World {
       blade([x, land(x, z), z], 0.26 * far(z) * near * between(0.5, 1.2) * (0.3 + 0.7 * clear(x, z)), 0.013 * near, '#3a1a1a', '#ff8a3a')
     })
   } else if (element === 2) {
-    place = { above: '#e3f1ff', under: '#b5d3f5', rim: '#c8e6ff', haze: '#d6ebfb' }
+    place = { above: '#e3f1ff', under: '#b5d3f5', rim: '#c8e6ff', haze: '#d6ebfb', glow: '#bcdcff', dusk: '#254b8a', pale: 0.58 }
     const peak: Tone = (x, y, z, up) => mix('#4d78b8', '#9cc3ea', 0.6 * fbm(3 * x, 3 * y)).lerp(color('#ffffff'), smooth(0.42, 0.62, up + 0.3 * (fbm(5 * x, 5 * z) - 0.5)))
     range(-13, 4.2, 0.46, peak, -0.1)
     range(-9.6, 2.2, 0.55, peak, 0, 0.5)
@@ -419,7 +467,7 @@ export function diorama(element: number, seed: number, young: number): World {
     })
     anywhere(240, [5, -4], (x, z) => fbm(x, z, 2) > 0.55 && blade([x, land(x, z), z], 0.24 * far(z) * near * between(0.6, 1.2) * (0.25 + 0.75 * clear(x, z)), 0.011 * near, '#7a93b8', '#e8f6ff'))
   } else if (element === 3) {
-    place = { above: '#d9ccff', under: '#8a6fd6', rim: '#8feaff', haze: '#8b74cf' }
+    place = { above: '#d9ccff', under: '#8a6fd6', rim: '#8feaff', haze: '#8b74cf', glow: '#c9f0ff', dusk: '#241650', pale: 0.6 }
     range(-13, 3, 0.6, rock('#33256b', '#8b78cc'), 0)
     // A sea of cloud lies between the heights.
     for (let i = 0; i < 46; i++) {
@@ -453,7 +501,7 @@ export function diorama(element: number, seed: number, young: number): World {
     })
     anywhere(700, [5, -6], (x, z) => fbm(x + 4, z, 2) > 0.52 && blade([x, land(x, z), z], 0.24 * far(z) * near * between(0.5, 1.2) * (0.3 + 0.7 * clear(x, z)), 0.012 * near, '#3c2a78', '#8fe6f0'))
   } else {
-    place = { above: '#e4fbff', under: '#e6cf9e', rim: '#ffe2c0', haze: '#bfeee6' }
+    place = { above: '#e4fbff', under: '#e6cf9e', rim: '#ffe2c0', haze: '#bfeee6', glow: '#e6fff4', dusk: '#0f5f80', pale: 0.6 }
     const swell = (x: number, z: number) => {
       const s = far(z + 3)
       return -0.13 + smooth(-3, -5, z) * (0.05 + 0.3 * s * crest(0.32 * x, 1.25 * z / (0.5 + 0.5 * s) + 0.35 * Math.sin(0.8 * x), 3) ** 3)
@@ -524,5 +572,8 @@ export function diorama(element: number, seed: number, young: number): World {
     mesh.castShadow = mesh.receiveShadow = kind !== 'glow'
     root.add(mesh)
   }
+  const behind = new T.Mesh(new T.PlaneGeometry(), finish().air)
+  behind.frustumCulled = false
+  root.add(behind)
   return { root, ...place }
 }
