@@ -1,6 +1,7 @@
 import type { Field } from '../field.ts'
 import type { V } from '../mesh.ts'
 import { add, cross, dim, mixC, ridge, step, unit, vane, type Hide, type Rgb } from '../plating.ts'
+import { dressing } from '../tape.ts'
 import { bridging } from './pelt.ts'
 import { PART, type Kit } from './types.ts'
 
@@ -31,7 +32,8 @@ export interface Growth {
 }
 
 // Feathers or locks of hair growing out of the skin along a ridge.
-export function mane(out: Hide, f: Field, kit: Kit, g: Growth) {
+export const mane = (out: Hide, f: Field, kit: Kit, g: Growth) => dressing(kit, (kit) => grow(out, f, kit, g))
+function grow(out: Hide, f: Field, kit: Kit, g: Growth) {
   const { rng, palette: P, preview } = kit
   const frame = ridge(g.path, g.up)
   const { from = 0, to = 1, lift = 0.35, width = 0.16, kind = 'feather', curl = [0, -0.1, 0], young = 0.45, drape = 0 } = g
