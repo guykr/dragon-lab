@@ -26,14 +26,29 @@ const unit = (a: V): V => {
 }
 const smooth = (x: number, a: number, b: number) => T.MathUtils.smoothstep(x, a, b)
 
-function far(p: V, { a, b, ra, rb }: Mass) {
-  const ab = sub(b, a),
-    ap = sub(p, a),
-    len = dot(ab, ab)
-  const t = len > 1e-9 ? Math.min(1, Math.max(0, dot(ap, ab) / len)) : 0
-  return Math.hypot(ap[0] - t * ab[0], ap[1] - t * ab[1], ap[2] - t * ab[2]) - ra - t * (rb - ra)
+// How far a point is from the flesh. Anything clearly beyond `most` comes out as infinite,
+// which spares the root.
+function far(p: V, { a, b, ra, rb }: Mass, most = Infinity) {
+  const bx = b[0] - a[0],
+    by = b[1] - a[1],
+    bz = b[2] - a[2],
+    px = p[0] - a[0],
+    py = p[1] - a[1],
+    pz = p[2] - a[2],
+    len = bx * bx + by * by + bz * bz
+  const t = len > 1e-9 ? Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / len)) : 0
+  const x = px - t * bx,
+    y = py - t * by,
+    z = pz - t * bz,
+    room = most + ra + t * (rb - ra) + 1e-6
+  if (room < 0 || x * x + y * y + z * z > room * room) return Infinity
+  return Math.hypot(x, y, z) - ra - t * (rb - ra)
 }
-const nearest = (p: V, list: Mass[]) => list.reduce((d, m) => Math.min(d, far(p, m)), 1e3)
+function nearest(p: V, list: Mass[]) {
+  let d = 1e3
+  for (const m of list) d = Math.min(d, far(p, m, d))
+  return d
+}
 
 // Give each mass of a leg to the limb it grows on.
 export const owner = (limbs: Limb[], a: V, b: V) => {
