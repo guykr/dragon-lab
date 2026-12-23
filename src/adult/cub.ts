@@ -3,7 +3,7 @@ import type { V } from '../mesh.ts'
 import { plumes } from './pelt.ts'
 import { add, clamp, cross, dim, mixC, step, thorn, unit, vane, type Hide, type Rgb } from '../plating.ts'
 import { knob, type DNA } from '../dna.ts'
-import { cubLens, eyeSpace, gazeAxis } from './gaze.ts'
+import { cubEye, cubLens, eyeSpace } from './gaze.ts'
 import { hex } from './tones.ts'
 import { PART, type Kit } from './types.ts'
 
@@ -53,16 +53,21 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false): Skul
     list.push([x, y, z, a, b, c, blend])
     if (z) list.push([x, y, -z, a, b, c, blend])
   }
-  if (smile) oval(0.03, 0.08, 0, 0.95, 0.93, 0.94, 0.13)
+  if (smile) oval(0.1, 0.05, 0, 0.9, 0.89, 0.97, 0.13)
   else oval(0, 0, 0, 0.914, 0.834, 0.919, 0.13)
   // Full cheeks, and a cushion of cheekbone and brow around each eye. A grin sits in
   // rounder ones that run on into a deep jaw.
+  // One broad, smooth forehead between the brows.
+  if (smile) oval(-0.4, 0.36, 0, 0.46, 0.34, 0.6, 0.3)
   if (smile) oval(-0.14, -0.42, 0.44, 0.62, 0.52, 0.52, 0.2)
   else if (blunt) oval(-0.2, -0.32, 0.46, 0.56, 0.46, 0.46, 0.18)
   else oval(-0.253, -0.215, 0.606, 0.449, 0.345, 0.316, 0.16)
-  oval(-0.456, 0.036, 0.43, 0.317, 0.368, 0.344, 0.09)
-  oval(-0.455, 0.293, 0.445, 0.303, 0.172, 0.301, 0.1)
-  oval(-0.471, -0.207, 0.569, bill ? 0.25 : 0.367, 0.247, 0.271, 0.121)
+  const eye = cubEye(d.face, t),
+    ex = 0.6 * (eye.at.x - eyeSpace.x),
+    ez = 0.8 * (eye.at.z - eyeSpace.z)
+  oval(-0.456 + ex, 0.036, 0.43 + ez, 0.317, 0.368, 0.344, 0.09)
+  oval(-0.455 + ex, 0.293, 0.445 + ez, 0.303, 0.172, 0.301, 0.1)
+  oval(-0.471 + 0.5 * ex, -0.207, 0.569 + 0.5 * ez, bill ? 0.25 : 0.367, 0.247, 0.271, 0.121)
   oval(-0.372, 0.304, 0.569, 0.32, 0.194, 0.233, 0.12)
   // Behind a bill the cheeks run on under the eyes and meet.
   if (bill) {
@@ -75,8 +80,8 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false): Skul
     // A short, broad muzzle over a round chin.
     oval(-0.62, -0.6, 0, 0.64, 0.4, 0.64, 0.2)
     oval(-0.92, -0.66, 0, 0.36, 0.27, 0.48, 0.14)
-    oval(-0.76, -0.2, 0, 0.6, 0.34, 0.6, 0.17)
-    oval(-0.66, 0.14, 0, 0.55, 0.36, 0.44, 0.24)
+    oval(-0.76, -0.24, 0, 0.6, 0.31, 0.62, 0.17)
+    oval(-0.62, 0.06, 0, 0.46, 0.32, 0.36, 0.24)
     oval(-1.11, -0.27, 0, 0.3, 0.27, 0.5, 0.13)
   } else if (blunt) {
     // A kitten's: short and soft, with the nose low above a small closed smile.
@@ -101,8 +106,8 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false): Skul
     wide = 1.6 * lens,
     flat = 0.5
   const depth = flat * sqrt(wide ** 2 - (1.12 * lens) ** 2) + 0.06 * lens
-  const [nx, ny, nz] = gazeAxis
-  const bed: V = [eyeSpace.x - nx * depth, eyeSpace.y - ny * depth, eyeSpace.z - nz * depth]
+  const [nx, ny, nz] = eye.axis
+  const bed: V = [eye.at.x - nx * depth, eye.at.y - ny * depth, eye.at.z - nz * depth]
   // The mouth, from its corner to the nose. Swimmers and dragons grin.
   // Its crease runs on below the eye and curls up into the cheek.
   const corner = smile ? -0.2 - 0.3 * (1 - t) : pad ? -0.74 : -0.5 - 0.16 * (1 - t)
@@ -147,7 +152,7 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false): Skul
     return pad ? hypot((x - tip) * 0.4, e[1] + 0.145 + low, z - (blunt ? 0.066 : 0.078)) / (blunt ? 0.036 : 0.03) : hypot((x - tip * 0.95) * 0.6, (e[1] + (smile ? 0.17 : 0.075) + 0.05 * (1 - t)) * 1.25, z - (smile ? 0.23 : 0.31) * (1 - 0.1 * (1 - t))) / (smile ? 0.045 : 0.056)
   }
   const lash = 0.07 * lens / 0.295
-  const brow: number[][] = [[-0.92, 0.12, 0.36, 0.04], [-0.84, 0.28, 0.44, 0.08], [-0.73, 0.35 + lash, 0.56, 0.1], [-0.56, 0.38 + lash, 0.69, 0.11], [-0.34, 0.33 + lash, 0.79, 0.1], [-0.1, 0.22, 0.85, 0.05]]
+  const brow: number[][] = [[-0.7, 0.44, 0.3, 0], [-0.7, 0.46, 0.42, 0], [-0.64, 0.42 + lash, 0.53, 0.02], [-0.5, 0.4 + lash, 0.65, 0.04], [-0.31, 0.32 + lash, 0.75, 0.05], [-0.1, 0.16, 0.86, 0.05]].map(([x, y, z, r], i) => [x + ex * (1 - i / 5), y, z + ez * (1 - i / 5), r])
   const ridge = (x: number, y: number, z: number) => {
     let best = 9
     for (let i = 1; i < brow.length; i++) {
@@ -176,9 +181,10 @@ export function cubSkull(d: DNA, furry: boolean, t: number, swims = false): Skul
     const bedding = (sqrt(off + (along / flat) ** 2) - wide) * flat
     v = smin(v, bedding, 0.1)
     // Brow and cheek give way right around the lens.
-    if (along > -0.1) v += (bedding - v) * (1 - step(sqrt(off), 1.05 * lens, 1.42 * lens))
+    if (smile) v += (bedding - v) * step(along, -0.34, -0.04) * (1 - step(sqrt(off), 1.02 * lens, 1.5 * lens))
+    else if (along > -0.1) v += (bedding - v) * (1 - step(sqrt(off), 1.05 * lens, 1.42 * lens))
     // A soft brow leans over the eye and runs back to the temple.
-    if (smile) v = smin(v, ridge(X, y, abs(z)), 0.17)
+    if (smile) v = smin(v, ridge(X, y, abs(z)), 0.25)
     if (pad) {
       // Nose leather, with a cleft running down into the lip.
       v = smin(v, (button([X, y, z]) - 1) * 0.105, 0.03)
@@ -218,9 +224,11 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
   const { lip, corner, smile, leather, nostril, mouth } = skull
   const downy = !!plan.down || !!plan.soft
   const ink = mixC(dim(P.deep, 0.3), hex('120c12'), 0.5),
-    line = smile ? mixC(ink, hex('421c16'), 0.5) : ink
+    line = smile ? mixC(ink, hex('421c16'), 0.5) : ink,
+    dusk = plan.fins ? mixC(ink, P.deep, 0.75) : ink
   const black: Rgb = d.mutation === 'Albino' ? hex('dca3a3') : hex('121012')
-  const socket = (e: V) => hypot(e[0] - eyeSpace.x + 0.02, e[1] - eyeSpace.y, abs(e[2]) - eyeSpace.z) / eyeR
+  const { at: eye } = cubEye(d.face, t)
+  const socket = (e: V) => hypot(e[0] - eye.x + 0.02, e[1] - eye.y, abs(e[2]) - eye.z) / eyeR
   // Still soft and grey-brown on a pup.
   const pup = plan.pelt && d.face !== 1 && d.mutation !== 'Albino' ? 0.12 * step(t, 0.5, 1) : 0
   const nose = (n: V) => mixC(mixC(black, dim(mixC(P.skin, hex('4a3a34'), 0.6), 0.62), pup), hex('55504f'), 0.4 * step(n[1], 0.3, 1))
@@ -230,7 +238,7 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
     // What stays bare of markings and down, painted flat.
     base: (p: V, n: V): Rgb | undefined => {
       const e = toEye(p)
-      if (nostril(e) < (smile ? 0.95 : 0.8)) return dim(ink, smile ? 0.25 : 0.5)
+      if (nostril(e) < (smile ? 0.6 : 0.8)) return dim(ink, smile ? 0.25 : 0.5)
       if (leather(e) > 0.9) return nose(n)
     },
     // The coat under any markings.
@@ -247,13 +255,13 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
       // Swimmers hatch bright and darken later.
       if (plan.fins) {
         const cloud = sin(4.3 * x + 1.9 * sin(3.1 * y)) * sin(3.7 * abs(z) + 2.1 * sin(2.9 * x) + 1)
-        top = mixC(dim(top, 1 + 0.36 * t), P.deep, (0.13 + 0.13 * cloud) * (0.4 + 0.6 * step(y, -0.1, 0.8)))
+        top = mixC(dim(top, 1 + 0.42 * min(1, 1.8 * t)), P.deep, (0.1 + 0.12 * cloud) * (1 - 0.5 * t) * (0.4 + 0.6 * step(y, -0.1, 0.8)))
       }
       top = mixC(top, P.tip, 0.24 * step(-x, 0.83, 1.3))
       // Pale from the lip down over the cheeks and throat.
       const edge = x < corner ? lip(x) : lip(corner) - 0.35 * (x - corner) * (smile ? 0.35 : 1)
-      const pale = smile ? 1 - step(y - edge, 0.02, 0.2) : 1 - step(y - edge, -0.12, 0.08)
-      top = mixC(top, P.belly, (plan.pelt ? 0.6 - 0.3 * t : downy ? 0.6 : 0.92) * clamp(pale) * (smile ? 1 - t + t * step(socket([x, y, z]), 1.3, 1.62) : 1) * (1 - (smile ? step(x, 0.12, 0.5) : step(x, 0.35, 0.85))))
+      const pale = smile ? 1 - step(y - edge, -0.02, 0.27) : 1 - step(y - edge, -0.12, 0.08)
+      top = mixC(top, P.belly, (plan.pelt ? 0.6 - 0.3 * t : downy ? 0.6 : 0.92) * clamp(pale) * (smile ? 1 - t + t * step(socket([x, y, z]), 1.15, 1.75) : 1) * (1 - (smile ? step(x, 0.12, 0.5) : step(x, 0.35, 0.85))))
       // A wolf pup has a pale muzzle.
       if (plan.pelt && d.face !== 1) top = mixC(top, P.belly, (0.34 - 0.16 * t) * step(-x, 0.72, 1.02))
       if (d.face === 1) top = mixC(top, P.belly, 0.5 * step(-y, 0.2, 0.55) * step(-x, 0.13, 0.77))
@@ -266,7 +274,7 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
       const r = socket(e)
       const upper = step(y, -0.16, 0.17)
       const near = d.face === 1 ? 1 : 1 - 0.85 * step(-x, 0.8, 1.02)
-      top = mixC(top, ink, near * (plan.fins ? 0.4 : plan.pelt ? 1 - 0.12 * t : 1) * (0.62 + 0.3 * upper) * t ** 0.5 * exp(-(max(0, r - 0.85) ** 2) / (plan.pelt ? 0.045 + 0.24 * t : 0.07 + 0.06 * upper)))
+      top = mixC(top, dusk, near * (plan.fins ? 0.26 : plan.pelt ? 1 - 0.12 * t : 1) * (0.62 + 0.3 * upper) * t ** 0.5 * exp(-(max(0, r - 0.85) ** 2) / (plan.pelt ? 0.045 + 0.24 * t : 0.07 + 0.06 * upper)))
       if (d.face !== 1) {
         const seam = step(-x, -corner - 0.04, -corner + 0.12) * exp(-(((y - lip(x)) / (plan.fins ? 0.04 : smile ? 0.026 : 0.02 - 0.004 * t)) ** 2))
         // In fur the fold is only a shade.
@@ -274,6 +282,11 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
       }
       const inside = mouth(e)
       if (inside > 0.004) top = mixC(top, mixC(hex('c0604e'), hex('7a2c28'), step(inside, 0.05, 0.16)), step(inside, 0.008, 0.03))
+      if (smile) {
+        // Nostrils with a soft, slightly paler edge.
+        const hole = nostril(e)
+        top = mixC(mixC(top, P.belly, 0.22 * step(hole, 0.9, 1.2) * (1 - step(hole, 1.2, 1.7))), dim(ink, 0.25), 1 - step(hole, 0.6, 1.1))
+      }
       return mixC(top, nose(n), leather(e))
     },
     // Length of the down: none around the eyes, short on the muzzle, longer behind.
@@ -294,7 +307,9 @@ export function cubFace(kit: Kit, skull: Skull, toEye: (p: V) => V, t: number, e
 // back and pale below. `under` is one along the belly.
 export function cubHide(kit: Kit, p: V, n: V, part: number, open: number, under: number): Rgb {
   const { palette: P } = kit
-  const lit = 0.74 + 0.26 * step(open, 0.35, 0.9)
+  // Arms lift off a swimmer's round tummy, so it carries little of their shadow.
+  const clear = kit.plan.fins ? 0.75 : 0
+  const lit = 0.74 + 0.26 * (clear + (1 - clear) * step(open, 0.35, 0.9))
   let top = mixC(P.skin, P.tip, 0.16 * step(n[1], -0.2, 0.7))
   top = mixC(top, P.deep, 0.22 * step(-n[1], 0.1, 0.9) * (part === PART.limb || part === PART.paw ? 1 : 0.4))
   if (part === PART.paw) top = mixC(top, P.tip, 0.18)
@@ -357,6 +372,7 @@ function tousle(out: Hide, f: Field, kit: Kit) {
   const { cub, hs, face, palette: P, preview, rng } = kit
   const count = Math.round(8200 * (preview ? 0.3 : 1)),
     lens = cubLens(kit.d),
+    { at: eye } = cubEye(kit.d.face, cub),
     o0 = face(0, 0)
   const root = dim(mixC(P.deep, P.skin, 0.3), 0.8)
   for (let i = 0; i < count; i++) {
@@ -372,7 +388,7 @@ function tousle(out: Hide, f: Field, kit: Kit) {
     // Straight back a ray runs on through the body.
     if (hypot(...add(o, o0, -1)) > 1.35 * hs || f.sample(...o).part !== PART.head) continue
     const e: V = [(o[0] - o0[0]) / hs, (o[1] - o0[1]) / hs, abs(o[2]) / hs]
-    const away: V = [e[0] - eyeSpace.x, e[1] - eyeSpace.y, e[2] - eyeSpace.z],
+    const away: V = [e[0] - eye.x, e[1] - eye.y, e[2] - eye.z],
       clear = hypot(...away) / lens
     // The face itself is velvet: around the eyes and over the muzzle.
     const brow = step(e[1], 0.15, 1)
@@ -412,7 +428,8 @@ export function ruffle(out: Hide, f: Field, kit: Kit) {
   const fur = !!plan.pelt
   if (fur) return tousle(out, f, kit)
   const count = Math.round((plan.cub?.plumes ? 1400 + 2600 * step(cub, 0.5, 1) : 1700) * (preview ? 0.4 : 1)),
-    lens = cubLens(kit.d)
+    lens = cubLens(kit.d),
+    { at: eye } = cubEye(kit.d.face, cub)
   const many = plumes(kit)
   const root = fur ? mixC(P.deep, P.skin, 0.55) : mixC(P.deep, P.skin, 0.75)
   for (let i = 0; i < count; i++) {
@@ -432,7 +449,7 @@ export function ruffle(out: Hide, f: Field, kit: Kit) {
       n = f.normal(...o)
     // Short ones cover brow and cheeks. They part around the eyes and stop short
     // of the muzzle.
-    const from: V = [(o[0] - face(0, 0)[0]) / hs - eyeSpace.x, (o[1] - face(0, 0)[1]) / hs - eyeSpace.y, abs(o[2]) / hs - eyeSpace.z]
+    const from: V = [(o[0] - face(0, 0)[0]) / hs - eye.x, (o[1] - face(0, 0)[1]) / hs - eye.y, abs(o[2]) / hs - eye.z]
     const clear = hypot(...from) / lens
     // Straight back a ray runs on through the body.
     if (hypot(...add(o, face(0, 0), -1)) > 1.3 * hs || f.sample(...o).part !== PART.head) continue

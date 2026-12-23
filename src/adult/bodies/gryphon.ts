@@ -145,7 +145,12 @@ function build(kit: Kit): Body {
           { path: [at(700, 590, 24 * s), at(676, 700, 58 * s), at(670, 850, 72 * s)], count: 260 },
           { path: [at(900, 650, 34 * s), at(876, 750, 62 * s), at(886, 850, 74 * s)], count: 190 },
         ])
-          mane(out, f, kit, { skip, path, count: count * chick, spread: 2.5, up: [0.5, 0, s], young: 1, length: (t) => 0.33 - 0.12 * t, width: 0.27, lift: 0.3, curl: [0.03, -0.12, 0], color: (t, x, tone) => dim(mixC(mixC(P.deep, P.skin, 0.4), many(0.85 * tone), step(t, 0.1, 1)), 0.94 + 0.12 * x) })
+          mane(out, f, kit, { skip, path, count: count * chick, rows: 6, spread: 2.5, up: [0.5, 0, s], young: 1, length: (t) => 0.33 - 0.12 * t, width: 0.27, lift: 0.3, curl: [0.03, -0.12, 0], color: (t, x, tone) => dim(mixC(mixC(P.deep, P.skin, 0.4), many(0.85 * tone), step(t, 0.1, 1)), 0.94 + 0.12 * x) })
+    // Down runs on over the feet to the claws.
+    if (chick)
+      for (const s of [1, -1])
+        for (const [x, z] of [[652, 74], [866, 76]])
+          mane(out, f, kit, { path: [at(x + 34, 852, (z - 2) * s), at(x + 14, 878, z * s), at(x - 26, 898, (z + 3) * s)], paws: true, count: 110 * chick, rows: 4, spread: 1.7, reach: 0.4, up: [0.3, 1, 0], young: 1, length: (t) => 0.17 - 0.06 * t, width: 0.34, lift: 0.22, curl: [0, -0.1, 0], color: (t, x, tone) => dim(mixC(mixC(P.deep, P.skin, 0.5), many(0.8 * tone), step(t, 0.1, 1)), 0.94 + 0.12 * x) })
     // A loose mane behind the neck, then barbed plumes down the back and tail.
     mane(out, f, kit, {
       path: [near(20, 0), at(664, 500), at(668, 550), at(690, 604)],

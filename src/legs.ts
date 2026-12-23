@@ -54,7 +54,9 @@ export const owner = (limbs: Limb[], a: V, b: V) => {
 
 // How much of a point follows each of the four bones of the limb it is on. The
 // trunk keeps the rest. Every weight changes gradually, so no fold tears.
-export function weigher(limbs: Limb[], masses: Mass[]) {
+// `round` is how much of a hatchling's tummy is there. A forearm beside it must not
+// take its skin along, so past the elbow only what is clearly arm follows the arm.
+export function weigher(limbs: Limb[], masses: Mass[], round = 0) {
   const trunk = masses.filter((m) => m.limb === undefined)
   const all = limbs.map(({ joints }, i) => {
     const own = masses.filter((m) => m.limb === i)
@@ -81,7 +83,8 @@ export function weigher(limbs: Limb[], masses: Mass[]) {
     })
     if (limb < 0) return
     const { folds, soft } = all[limb]
-    const share = smooth(nearest(p, trunk) - best, -soft, soft)
+    const own = limbs[limb].slot === 'arm' && round ? 1 - 0.8 * round * smooth(dot(sub(p, folds[0].at), folds[0].n), -2.5 * folds[0].wide, 0) : 1
+    const share = smooth(nearest(p, trunk) - best, -soft * own, soft * own)
     if (share < 0.004) return
     const w: number[] = []
     let left = share

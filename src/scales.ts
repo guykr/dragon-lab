@@ -125,6 +125,14 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
           diffuseColor.rgb*=mix(1.,(.62+.42*g)*(.88+.24*mix(is,il,pick)),hide);
           bump=hide*(ss*near*mix(.3,.08,pick)+sl*mid*.36*pick);
         }
+        ${wet ? `if(silk-velvet>.01){
+          // A wet young skin is finely pebbled, but not on the pale belly.
+          float pid;vec3 ps;
+          float bead=grain(restP*82.+(broad-.5)*1.5,.0,.45,pid,ps);
+          float seen=silk*(1.-smoothstep(.005,.017,width))*smoothstep(.0,.16,diffuseColor.b-diffuseColor.r);
+          diffuseColor.rgb*=1.+seen*((bead-.7)*.13+(pid-.5)*.09);
+          bump+=ps*seen*.12;
+        }` : ''}
         ${still ? (claw ? stillHorn : stillSkin) : ''}
       `,
         )
@@ -141,7 +149,7 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
         // Keep bumps on the horizon from flipping away and catching stray light.
         vec3 eyeward=normalize(vViewPosition);
         normal=normalize(normal+eyeward*max(0.,.12-dot(normal,eyeward)));
-        if(${still ? 'dot(bump,bump)>1.e-8' : 'hide>.01'}){
+        if(${still ? 'dot(bump,bump)>1.e-8' : wet ? 'dot(bump,bump)>1.e-9' : 'hide>.01'}){
           vec3 tilt=normalMatrix*bump;
           tilt*=length(bump)/max(length(tilt),1.e-5);
           tilt-=normal*dot(normal,tilt);
@@ -149,7 +157,7 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
         }
         float tone=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
         // Creases stay matte, or warm key light would muddy them.
-        roughnessFactor=clamp(roughnessFactor+.45*(1.-smoothstep(.0,.16,tone))+((broad-.5)*.3+(pore-.5)*.22)*rough+silk*${wet ? '.13' : '.12'}+velvet*.2,.42,1.);
+        roughnessFactor=clamp(roughnessFactor+.45*(1.-smoothstep(.0,.16,tone))+((broad-.5)*.3+(pore-.5)*.22)*rough+silk*${wet ? '.03' : '.12'}+velvet*.2,.42,1.);
         float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);
         totalEmissiveRadiance+=heat+sqrt(diffuseColor.rgb)*rim*${wet ? 'vec3(.05,.085,.11)' : 'vec3(.06,.04,.03)'};
         // Light soaks into young skin and softens the edge of every shadow.

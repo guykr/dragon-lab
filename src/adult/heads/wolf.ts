@@ -337,7 +337,7 @@ function build(kit: Kit, breed?: Breed): Head {
   // Horns rise behind the ears and sweep back along the neck.
   function scimitar(out: Hide) {
     // They never shrink on the way from a pup's to a wolf's.
-    const grow = kit.crown * (1 + 0.3 * step(youth, 0.4, 0.66)),
+    const grow = kit.crown * (1 + 0.5 * step(youth, 0.4, 0.66)),
       pup = Math.min(1, 1.8 * cub)
     for (const s of [1, -1]) {
       const from: V = [586, 500, 15]
@@ -345,7 +345,7 @@ function build(kit: Kit, breed?: Breed): Head {
         h(from[0] + (x - from[0]) * grow, from[1] + (y - from[1]) * grow + 8 * youth, s * (from[2] + (z - from[2]) * grow))
       const hr = hk * (0.55 + 0.45 * grow)
       // A pup's sit high on the crown and sweep up at the tip.
-      const big = 0.35 + (0.65 * d.horns) / kit.plan.horns
+      const big = (0.35 + (0.65 * d.horns) / kit.plan.horns) * (1 + 0.3 * (1 - cub))
       const young = [[0.02, 0.5, 0.34], [0.26, 0.84, 0.66], [0.66, 0.98, 0.92], [1.02, 1.1, 1.08], [1.26, 1.32, 1.14], [1.33, 1.6, 1.08]].map(([x, y, z]) =>
         kit.face(0.02 + (x - 0.02) * big, 0.5 + (y - 0.5) * big, s * (0.34 + (z - 0.34) * big)))
       const thick = [0.24, 0.235, 0.195, 0.14, 0.075, 0.004]

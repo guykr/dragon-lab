@@ -41,7 +41,7 @@ export function membranes(
       a = cross(b, dir)
       for (let j = 0; j < sides; j++) {
         const phi = (j / sides) * Math.PI * 2
-        const grain = 1 + 0.06 * Math.sin(t * 90 + j * 2.4)
+        const grain = 1 + 0.06 * (1 - whole) * Math.sin(t * 90 + j * 2.4)
         pos.push(...add(add(o, a, Math.cos(phi) * r * grain), b, Math.sin(phi) * r * grain))
         col.push(dim(mixC(palette.bone, palette.skin, 0.35 * joint), 0.86 + 0.24 * Math.sin(phi) + 0.2 * joint))
         const q = i * sides + j,

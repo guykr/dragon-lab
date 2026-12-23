@@ -9,6 +9,16 @@ import type { Head, Kit, Skin } from './types.ts'
 export const gazeAxis: V = unit([-0.729, 0.03, 0.684])
 export const eyeSpace = new T.Vector3(-0.63, 0.07, 0.67)
 
+// A cub's eyes sit closer together and look further ahead, so both show from the side.
+// Those of a chick stay almost where a bird has them. `t` is how much of a hatchling is left.
+export function cubEye(face: number, t: number) {
+  const much = t * [1.2, 0.45, 1, 0.7][face]
+  return {
+    at: eyeSpace.clone().lerp(new T.Vector3(-0.745, 0.07, 0.56), much),
+    axis: unit(gazeAxis.map((v, i) => v + ([-0.845, 0.03, 0.534][i] - v) * much) as V),
+  }
+}
+
 export const cubLens = (d: DNA) => 0.295 * eyeWidth(d)
 // Radius of the lens in the units of the head. Hatchlings have eyes of one size,
 // whichever face they wear.
@@ -34,17 +44,20 @@ export function gazers(
   const center = kit.h(...eye.at)
   const R = lensSize(kit, eye, hs)
   const O: V = [(center[0] - seat.x) / hs, (center[1] - seat.y) / hs, center[2] / hs]
+  const { at: moved, axis: N } = cubEye(kit.d.face, kit.cub)
   // A cub's round skull stands further out around them.
-  for (let i = 0; i < 3; i++) O[i] -= 0.04 * kit.cub * gazeAxis[i]
+  for (let i = 0; i < 3; i++) O[i] += moved.getComponent(i) - eyeSpace.getComponent(i) - 0.04 * kit.cub * N[i]
   const pigment = new T.Color(...kit.eye).multiplyScalar(eye.glow + (1 - eye.glow) * kit.youth)
   // Cubs look out of round, wide-open eyes with large pupils.
   const ripe = (eye.age ?? 1) * kit.age,
     // The outer corners droop a little until the brow hardens.
     // Chicks look keen, everyone else wide-eyed.
-    tilt = eye.tilt * kit.age + (kit.d.face === 1 && kit.plan.soft ? 0.16 : -0.24) * kit.youth,
+    tilt = eye.tilt * kit.age + (kit.d.face === 1 && kit.plan.soft ? 0.16 : kit.plan.fins ? -0.24 + 0.14 * kit.cub : -0.24) * kit.youth,
     // and a hatchling's upper lids hang a little, softest under down.
-    drowsy = kit.plan.down || kit.plan.soft ? 0.74 : 0.76,
+    drowsy = kit.plan.down || kit.plan.soft ? 0.74 : kit.plan.fins ? 0.86 : 0.76,
     open = eye.open.map((x, i) => x + ([0.94 + (drowsy - 0.94) * kit.cub, 0.95 - 0.07 * kit.cub][i] - x) * kit.youth)
+  // The eyes of a small swimmer are only lined with a deeper blue, and show some white.
+  const wet = kit.plan.fins && kit.cub === 1 && kit.d.face === 0
   const cols = 14,
     rows = 12
   const pos: number[] = [],
@@ -52,8 +65,7 @@ export function gazers(
     look: number[] = [],
     col: number[] = [],
     idx: number[] = []
-  const N = gazeAxis,
-    H: V = unit([0.684, 0, 0.729]),
+  const H: V = kit.cub ? unit([N[2], 0, -N[0]]) : unit([0.684, 0, 0.729]),
     U = cross(H, N).map((x) => -x) as V
   const up: V = U[1] < 0 ? (U.map((x) => -x) as V) : U
   // A ball half out of its socket looks startled. Big eyes show a shallow dome
@@ -72,7 +84,7 @@ export function gazers(
         const at = pos.length / 3
         pos.push(...surface(s, a, b, R))
         uv.push(Math.sin(a) * 1.02, Math.cos(a) * Math.sin(b) * 1.02)
-        look.push(0, 0, ripe)
+        look.push(0, 0, wet ? -1 : ripe)
         col.push(pigment.r, pigment.g, pigment.b)
         if (i && j) idx.push(at - rows - 2, at - rows - 1, at, at - rows - 2, at, at - 1)
       }
@@ -89,8 +101,6 @@ export function gazers(
   const soft = step(kit.youth, 0, 0.3)
   const C = soft ? 44 : 16,
     B = soft ? 9 : 6
-  // The eyes of a small swimmer are only lined with a deeper blue.
-  const wet = kit.plan.fins && kit.cub === 1
   const lids = new T.BufferGeometry()
   const lp = new T.Float32BufferAttribute(new Float32Array(4 * (C + 1) * (B + 1) * 3), 3)
   const lc: number[] = [],
@@ -121,10 +131,10 @@ export function gazers(
       for (let j = 0; j <= B; j++) {
         const y = kit.youth
         // Down streaks the lids, smooth skin does not. Past the corners the rim is gone.
-        const past = kit.cub * step(Math.abs((i / C) * 2 - 1) * 1.45, 1.16, 1.34)
+        const past = kit.cub * step(Math.abs((i / C) * 2 - 1) * 1.45, 1.02, 1.2)
         const lash = 1 + (kit.plan.fins ? 0.22 * (1 - kit.cub) : 0.22) * soft * Math.sin(i * 12.9898 + j * 2.4 + q) * Math.sin(i * 4.1)
         const rim = soft
-          ? dim(fold, (kit.plan.pelt ? 1 - 0.42 * kit.cub : 1 - (kit.plan.soft || kit.plan.down ? 0.18 : 0) * kit.cub) * (wet ? [0.2, 0.17, 0.34, 0.66, 0.8, 0.86, 0.88, 0.88, 0.86, 0.84] : [0.05, 0.07, 0.16, 0.62, 0.76, 0.8, 0.8, 0.8, 0.78, 0.74])[j] * (j > 2 ? lash : 1))
+          ? dim(fold, (kit.plan.pelt ? 1 - 0.42 * kit.cub : 1 - (kit.plan.soft || kit.plan.down ? 0.18 : 0) * kit.cub) * (wet ? [0.16, 0.18, 0.46, 0.82, 0.92, 0.96, 0.97, 0.96, 0.94, 0.92] : [0.05, 0.07, 0.16, 0.62, 0.76, 0.8, 0.8, 0.8, 0.78, 0.74])[j] * (j > 2 ? lash : 1))
           : dim(fold, [0.12 - 0.07 * y, 0.3 - 0.18 * y, 0.55 - 0.2 * y, 0.68, 0.8, 0.88, 0.9][j])
         const tone = past && j < 5 ? mixC(rim, dim(fold, 0.76), past) : rim
         lc.push(...(seam && j > 6 ? mixC(tone, seam[Math.min(2, j - 7)], kit.cub * [0.5, 0.85, 1][Math.min(2, j - 7)]) : tone))

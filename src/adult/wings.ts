@@ -135,7 +135,7 @@ function ray(kit: Kit): WingShape {
       mix([794, 584, 58], [752, 580, 52]),
       mix([796, 640, 36], [742, 650, 42]),
     ],
-    claws: 40 - 12 * cub,
+    claws: 40 - 24 * cub,
     thickness: 8.6 + 1.5 * cub,
     whole: cub,
     knuckles: [0.33, 0.62],
@@ -181,7 +181,7 @@ function feather(kit: Kit): WingShape {
   if (chick)
     for (const p of tips.points) {
       const [x, y] = [p.x - 740, p.y - 540],
-        a = -0.32 * chick
+        a = -0.3 * chick
       p.set(740 + x * Math.cos(a) - y * Math.sin(a), 540 + x * Math.sin(a) + y * Math.cos(a), p.z)
     }
   return {
@@ -201,8 +201,8 @@ function feather(kit: Kit): WingShape {
     ornaments(out, w) {
       const rows = [
         // share of the full length, count, start, spread across the wing, tone
-        { long: 1, n: preview ? 12 : Math.round(19 - 8 * chick), from: 0.04, lift: 0, w: 21 + 15 * chick, tone: 0 },
-        { long: 0.6, n: preview ? 11 : Math.round(20 - 5 * chick), from: 0.02, lift: 5, w: 16 + 7 * chick, tone: 0.16 },
+        { long: 1 + 0.3 * chick, n: preview ? 12 : Math.round(19 - 9 * chick), from: 0.04, lift: 0, w: 21 + 21 * chick, tone: 0 },
+        { long: 0.6 + 0.08 * chick, n: preview ? 11 : Math.round(20 - 7 * chick), from: 0.02, lift: 5, w: 16 + 7 * chick, tone: 0.16 },
         { long: 0.6, n: preview ? 8 : Math.round(18 - 5 * chick), from: 0.02, lift: -6, w: 16 + 7 * chick, tone: 0.1 },
         { long: 0.37, n: preview ? 11 : 22, from: 0, lift: 11, w: 10.5, tone: 0.12 },
         { long: 0.36, n: preview ? 0 : 18, from: 0, lift: -12, w: 10.5, tone: 0.08 },
@@ -239,7 +239,7 @@ function feather(kit: Kit): WingShape {
             {
               seed: Math.floor(rng() * 16),
               rows: preview ? 6 : 11,
-              point: 0.36 + 0.25 * hand,
+              point: 0.36 - 0.12 * chick + 0.25 * hand * (1 - 0.7 * chick),
               curl: [0.05 - 0.17 * hand, -0.05 + 0.15 * hand, 0.03],
               camber: 0.16,
               lean: -0.22,

@@ -235,9 +235,9 @@ export function nursery(own: Palette & { eye: Rgb }, c: Style, plan: Plan, youth
   // A chick is browner under its gold.
   if (plan.cub?.plumes) {
     const cub = infancy(youth),
-      dip = (c: Rgb, h: number, l: number): Rgb => rgb(new Color(...c).offsetHSL(h * cub, -0.02 * cub, l * cub))
-    first.skin = dip(first.skin!, 0.014, -0.03)
-    first.deep = dip(first.deep!, 0.012, -0.05)
+      dip = (c: Rgb, h: number, l: number): Rgb => rgb(new Color(...c).offsetHSL(h * cub, 0.03 * cub, l * cub))
+    first.skin = dip(first.skin!, 0.01, -0.045)
+    first.deep = dip(first.deep!, 0.008, -0.06)
     first.warm = dip(first.warm!, 0.025, -0.02)
     first.tip = dip(first.tip!, 0.02, 0.02)
     first.web = dip(first.web!, 0.018, -0.02)
@@ -245,9 +245,10 @@ export function nursery(own: Palette & { eye: Rgb }, c: Style, plan: Plan, youth
   // A swimmer hatches bluer than it grows up to be, over a belly like cream.
   if (plan.fins) {
     const cub = Math.max(infancy(youth), 0.6 * step(youth, 0.4, 0.66)),
-      cream = rgb(new Color('#f4f0ea')),
-      dip = (c: Rgb): Rgb => rgb(new Color(...c).offsetHSL(0.012 * cub, 0, -0.012 * cub))
-    first.belly = mixC(first.belly!, cream, 0.85 * cub)
+      pale = Math.max(Math.min(1, 1.8 * infancy(youth)), cub),
+      cream = rgb(new Color('#f1f2f1')),
+      dip = (c: Rgb): Rgb => rgb(new Color(...c).offsetHSL(0.018 * cub, 0.03 * cub, 0.004 * cub))
+    first.belly = mixC(first.belly!, cream, 0.92 * pale)
     first.shade = mixC(first.shade!, cream, 0.5 * cub)
     for (const key of ['skin', 'deep', 'warm', 'tip', 'web'] as const) first[key] = dip(first[key]!)
     first.bone = mixC(first.bone!, first.skin!, 0.8 * cub)

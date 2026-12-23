@@ -88,7 +88,7 @@ export interface Plan {
   wing: { at: V; size: number; yaw?: number; pitch?: number; roll?: number }
   // How a hatchling carries its head: its size, and the point of it, seen from the
   // middle of the skull, that rests on the nape.
-  cub?: { head?: number; seat?: [number, number]; ruff?: number; wing?: V; plumes?: boolean } // `ruff` is how long the down stands around its face, `wing` where its wings sit, `plumes` gives its feathers several tones
+  cub?: { head?: number; seat?: [number, number]; ruff?: number; wing?: V; plumes?: boolean; perched?: boolean } // `ruff` is how long the down stands around its face, `wing` where its wings sit, `plumes` gives its feathers several tones, `perched` lets the head turn on the neck without a skin between them
   build: (kit: Kit) => Body
 }
 // The coat of a furry lineage once grown.

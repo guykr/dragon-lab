@@ -134,7 +134,7 @@ function build(kit: Kit): Body {
   function fur(out: Hide, f: Field) {
     // Cubs are a ball of fluff.
     if (cub)
-      mane(out, f, kit, { path: [Q([640, 610, 0], [684, 540, 0]), Q([720, 625, 0], [712, 606, 0]), Q([800, 640, 0], [790, 624, 0]), Q([890, 662, 0], [905, 632, 0])], kind: 'fur', count: 620 + 1330 * raised, spread: 2.1 + 1 * raised, young: 1, length: () => 0.46 - 0.25 * raised, width: 0.17 - 0.01 * raised, lift: 0.42, curl: [0.05, -0.2, 0], color: lock(dim(mixC(P.deep, P.skin, 0.25), 1 - 0.3 * raised), mixC(P.skin, pale, 0.35)) })
+      mane(out, f, kit, { path: [Q([640, 610, 0], [684, 540, 0]), Q([720, 625, 0], [712, 606, 0]), Q([800, 640, 0], [790, 624, 0]), Q([890, 662, 0], [905, 632, 0])], kind: 'fur', count: 620 + 2080 * raised, rows: raised ? 5 : 7, spread: 2.1 + 1 * raised, young: 1, length: () => 0.46 - 0.25 * raised, width: 0.17 - 0.045 * raised, lift: 0.42, curl: [0.05, -0.2, 0], color: lock(dim(mixC(P.deep, P.skin, 0.25), 1 - 0.3 * raised), mixC(P.skin, pale, 0.35)) })
     const ruff = {
       path: [cub ? mixV(near(12, 2), at(676, 460), cub) : near(12, 2), Q([632, 540, 0], [684, 500, 0]), Q([672, 578, 0], [698, 556, 0]), Q([716, 616, 0], [722, 612, 0])],
       up: [0.4, 1, 0] as V,
@@ -146,7 +146,7 @@ function build(kit: Kit): Body {
     // Down over the haunches, to the hock.
     if (raised)
       for (const s of [1, -1])
-        mane(out, f, kit, { path: [at(884, 604, 26 * s), at(880, 654, 42 * s), at(872, 700, 50 * s), at(884, 738, 58 * s)], kind: 'fur', count: 250 * raised, spread: 2.6, young: 1, length: () => 0.23, width: 0.18, lift: 0.36, curl: [0.05, -0.2, 0], color: lock(dim(mixC(P.deep, P.skin, 0.25), 0.7), mixC(P.skin, pale, 0.35)) })
+        mane(out, f, kit, { path: [at(884, 604, 26 * s), at(880, 654, 42 * s), at(872, 700, 50 * s), at(884, 738, 58 * s)], kind: 'fur', count: 380 * raised, rows: 5, spread: 2.6, young: 1, length: () => 0.23, width: 0.14, lift: 0.36, curl: [0.05, -0.2, 0], color: lock(dim(mixC(P.deep, P.skin, 0.25), 0.7), mixC(P.skin, pale, 0.35)) })
     mane(out, f, kit, { ...ruff, from: 0.42, to: 1, count: 190, spread: 2.9, length: () => 0.62 - 0.26 * raised, lift: 0.34, curl: [0.08, -0.2, 0], color: lock(dark, mixC(P.skin, pale, 0.55)) })
     mane(out, f, kit, { ...ruff, from: 0.08, to: 0.55, count: 230, spread: 3.1, length: () => 0.6, lift: 0.7, curl: [0.12, -0.18, 0], color: lock(dark, pale) })
     // Hackles.

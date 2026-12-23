@@ -70,18 +70,18 @@ export const wet = (kit: Kit): Rgb => mixC(kit.palette.skin, kit.palette.tip, 0.
 export function earFin(out: Hide, kit: Kit, s: number, cub: number, horn: { path: V[]; r: number[]; color: (t: number) => Rgb }) {
   const { face, hs, palette: P, preview } = kit
   // The tip follows the inherited size of the horns.
-  const big = 1 + 0.8 * (clamp(kit.d.horns / kit.plan.horns, 0.4, 1.8) - 1),
+  const big = 1 - 0.16 * cub + 0.8 * (clamp(kit.d.horns / kit.plan.horns, 0.4, 1.8) - 1),
     root: V = [0.15, 0.56, 0.52]
   const at = (list: V[]) => list.map((p, i) => face(...mixV(root, p, 1 + ((big - 1) * i) / 4).map((c, k) => (k === 2 ? c * s : c)) as V))
   const lead = at([[-0.36, 0.72, 0.4], [0.12, 1.02, 0.58], [0.62, 1.25, 0.8], [1.08, 1.4, 1.0], [1.5, 1.46, 1.12]])
-  const trail = at([[0.6, 0.18, 0.7], [0.74, 0.44, 0.82], [0.9, 0.78, 0.94], [1.17, 1.16, 1.05], [1.5, 1.46, 1.12]])
+  const trail = at([[0.62, 0.1, 0.74], [0.86, 0.4, 0.88], [1.04, 0.78, 0.99], [1.24, 1.16, 1.07], [1.5, 1.46, 1.12]])
   const skin = wet(kit),
     pale = pearl(kit)
   const axis = curve(horn.path)
   const own = (u: number, v: number, side: number): Rgb => {
     // Blue along the front, paling to thin skin behind and inside.
     const inner = side * s > 0 ? 1 : 0
-    const thin = (0.72 + 0.12 * inner) * step(v, 0.5 - 0.2 * inner, 0.9 - 0.2 * inner) * step(u, 0.02, 0.22) * (1 - 0.8 * step(u, 0.62, 0.95))
+    const thin = (0.6 + 0.08 * inner) * step(v, 0.5 - 0.14 * inner, 1 - 0.08 * inner) * step(u, 0.08, 0.45) * (1 - 0.8 * step(u, 0.62, 0.95))
     return dim(mixC(mixC(skin, P.deep, 0.24 * step(u, 0.3, 1)), pale, thin), 0.96 + 0.08 * (1 - v))
   }
   blade(out, lead, trail, 0.26 * hs, (u, v, side) => (cub === 1 ? own(u, v, side) : mixC(horn.color(step(u, 0.15, 0.95)), own(u, v, side), step(cub, 0, 0.6) * 0.8)), {
@@ -136,7 +136,7 @@ export function frill(out: Hide, f: Field, kit: Kit, s: number, grown: V[][], sa
   )
   fan(out, rays.map((r) => r.map((p, k) => add(p, unit(sub(r[3], r[0])), k ? 0 : 0.1 * hs))), sag, (u, v) => {
     const arch = sin(PI * u)
-    return mixC(mixC(skin, P.deep, 0.1), pale, (0.15 + 0.6 * step(v, 0.15, 0.7)) * (0.35 + 0.65 * arch ** 0.6) * (1 - 0.35 * step(v, 0.8, 1)))
+    return mixC(mixC(skin, P.deep, 0.1), pale, (0.06 + 0.58 * step(v, 0.15, 0.8)) * (0.35 + 0.65 * arch ** 0.6) * (1 - 0.35 * step(v, 0.8, 1)))
   }, { scallop: 0.27, preview })
   // A short ray of its own over the temple, and one below the frill.
   for (const [a, b, c, r] of [
