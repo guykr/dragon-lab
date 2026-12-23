@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 // Dragon cards: exporting one, and getting the same dragon back from its picture.
 const url = process.env.LAB_URL || 'http://127.0.0.1:5188/'
+// Before a commit only the way out and back matters, see test/run.js.
+const brief = !!process.env.EVERYDAY
 const flags = ['--enable-unsafe-swiftshader']
 const browser = await chromium.launch({ channel: 'chrome', args: flags })
 const errors = []
@@ -95,6 +97,7 @@ async function roundTrip() {
     sideways: { width: 1000, quality: 0.8, turn: Math.PI / 2 + 0.05, room: 1.5, shade: 0.3 },
   }
   for (const [name, look] of Object.entries(looks)) {
+    if (brief && !['original', 'photo'].includes(name)) continue
     const bytes = look ? await worn(guest, card.bytes, look) : card.bytes
     if (look) await writeFile(`previews/card-${name}.jpg`, bytes)
     if (!(await guest.locator('dialog').isVisible())) await guest.click('#card')
@@ -222,7 +225,8 @@ async function reveal() {
   assert.ok(seen.length && seen.every((width) => width === 1500), 'never an empty card: ' + [...new Set(seen)])
   // Closing in the middle leaves the next visit face down.
   await guest.keyboard.press('Escape')
-  await closed(guest)
+  // The card is cleared away a moment after the window has closed.
+  await guest.waitForFunction(() => document.querySelector('#card-room').hidden)
   assert.deepEqual(await facing('#card'), ['A card, face down', 0])
   console.log('PASS reveal')
 }
@@ -283,7 +287,7 @@ async function camera() {
   assert.ok(await guest.locator('#card-leaf .front').isVisible())
   console.log('PASS camera')
 }
-await Promise.all([reveal(), roundTrip(), refusals(), poses(), phone(390, 780), phone(320, 568), camera()])
+await Promise.all([reveal(), roundTrip(), ...(brief ? [] : [refusals(), poses(), phone(390, 780), phone(320, 568), camera()])])
 assert.deepEqual(errors, [])
 await browser.close()
 console.log('PASS cards')

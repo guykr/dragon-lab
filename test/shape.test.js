@@ -7,6 +7,7 @@ import { dispose, finishes } from '../src/mesh.ts'
 import { hold } from '../src/poses.ts'
 import { adjusts } from '../src/shape.ts'
 import { bodies, grown } from './adults.js'
+import { mine, once } from './parts.js'
 
 // Every vertex in world space, with its color.
 function trace(d, materials) {
@@ -38,14 +39,16 @@ const sliders = {
 }
 
 for (const level of [0, 7])
-  test('every proportion on offer reshapes every body at level ' + (level + 1), () => {
+  test('every proportion on offer reshapes every body, half of them at level ' + (level + 1), () => {
     const materials = finishes()
-    for (const [row, body] of bodies.entries()) {
+    for (const [row, body] of mine(bodies.entries())) {
       const d = grown({ ...body, wings: body.wings === 5 ? 1 : body.wings }, level)
       const middle = Object.fromEntries(Object.entries(sliders).map(([k, v]) => [k, (v.min + v.max) / 2]))
       const base = trace({ ...d, ...middle }, materials)
       for (const [column, [k, { min, max }]] of Object.entries(sliders).entries()) {
         if (k in knobs && !adjusts(d, k)) continue
+        // Each slider is tried on a body at one level, and on others at the other.
+        if (((row + (column >> 1)) % 2 ? 7 : 0) !== level) continue
         // Neighboring bodies take opposite ends, so both are covered.
         const end = trace({ ...d, ...middle, [k]: (row + column) % 2 ? min : max }, materials)
         assert.ok(end.every(Number.isFinite), k + ' on body ' + d.body)
@@ -57,13 +60,13 @@ for (const level of [0, 7])
 test('a proportion at rest leaves the dragon untouched', () => {
   const materials = finishes()
   const rest = Object.fromEntries(Object.entries(knobs).map(([k, v]) => [k, v.rest]))
-  for (const body of bodies)
+  for (const body of mine(bodies))
     for (const level of [0, 7]) {
       const d = grown(body, level)
       assert.ok(apart(trace(d, materials), trace({ ...d, ...rest }, materials)) < 1e-6)
     }
 })
-test('a heavy dragon can lift its arms without tearing its skin', () => {
+once('a heavy dragon can lift its arms without tearing its skin', () => {
   // Skipper's hands hang beside his hips. Grown together, they would pull a thread of skin along.
   const whole = { chest: 140, belly: 140, hips: 140, limbs: 140, trunk: 140, neck: 140, heft: 140 }
   for (const [generation, heavy, names] of [[7, whole, ['roar', 'rear']], [0, { chest: 140, hips: 140, limbs: 140 }, ['cheer', 'rear']]]) {

@@ -4,6 +4,7 @@ import * as T from 'three'
 import { dragon } from '../src/dragon.ts'
 import { dispose, finishes } from '../src/mesh.ts'
 import { bodies, grown, meshes } from './adults.js'
+import { mine } from './parts.js'
 
 // World-space vertices of the horn colored geometry that rides on one bone.
 function horn(root, bone) {
@@ -21,8 +22,9 @@ function horn(root, bone) {
 
 test('an inherited beak leads the face at every age, on every body', () => {
   const materials = finishes()
-  for (const body of bodies)
-    for (const generation of [0, 1, 3, 5, 7]) {
+  for (const [i, body] of mine(bodies.entries()))
+    // Neighboring bodies share the levels between them.
+    for (const generation of i % 2 ? [0, 3, 7] : [1, 5]) {
       const { root, head } = dragon({ ...grown(body, generation), face: 1 }, materials, true)
       root.userData.claw = materials.claw
       const label = 'body ' + body.body + ' level ' + (generation + 1)

@@ -81,7 +81,7 @@ npm run dev
 | --- | --- | --- |
 | `npm run quick -- cub shape` | While changing something | Types and the unit tests named |
 | `npm run browsers -- walk photo` | After changing what they cover | The browser suites named |
-| `npm run check` | Before a commit | Types, build, everyday unit tests and the browser suites `browse`, `card` and `hatchlings` |
+| `npm run check` | Before a commit | Types, build, everyday unit tests on a few dragons and the browser suites `browse`, `card` (short) and `hatchlings` |
 | `npm run check:all` | Before a merge | Every unit test and browser suite, once |
 
 `npm test` runs all unit tests alone. Browser suites start a server of their own unless `LAB_URL` is set, and leave their output in `previews/logs/`. Open [Studio](http://127.0.0.1:5188/) on the default server or open the built `dist/index.html` directly. `npm run test:offline` rebuilds that file and runs `browse` and `card` against it, independent of any running server or `LAB_URL`.

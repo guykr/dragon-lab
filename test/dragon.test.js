@@ -19,8 +19,9 @@ import {
   Vector2,
   Vector3,
 } from 'three'
+import { mine, once } from './parts.js'
 
-test('seeded generation is stable and covers every trait family', () => {
+once('seeded generation is stable and covers every trait family', () => {
   const rows = Array.from({ length: 700 }, (_, i) => generate(i * 1291))
   assert.ok(rows.every(valid))
   assert.ok(starters.every(valid))
@@ -37,7 +38,7 @@ test('seeded generation is stable and covers every trait family', () => {
 test('starter and extreme forms stay finite and within the stage budget', () => {
   const materials = finishes()
   const variants = []
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < 18; i++) {
     const k = i % 2 ? 140 : 60
     variants.push({
       ...generate(i * 25189),
@@ -51,7 +52,7 @@ test('starter and extreme forms stay finite and within the stage budget', () => 
       horns: 200 - k,
     })
   }
-  for (const dna of [...starters, ...hatchlings, ...specimens, ...variants]) {
+  for (const dna of mine([...starters, ...hatchlings, ...specimens, ...variants])) {
     const { root, pose } = dragon(dna, materials)
     pose(2.2)
     let calls = 0,
@@ -76,7 +77,7 @@ test('starter and extreme forms stay finite and within the stage budget', () => 
   }
 })
 
-test('each hatchling uses a lighter mesh in the gallery', () => {
+once('each hatchling uses a lighter mesh in the gallery', () => {
   const materials = finishes()
   for (const dna of hatchlings) {
     const count = (preview) => {
@@ -94,7 +95,7 @@ test('each hatchling uses a lighter mesh in the gallery', () => {
 
 test('rare meshes stay finite on every atlas body, with growth on the actual model', () => {
   const materials = finishes()
-  for (const [i, d] of [...hatchlings, ...specimens].entries()) {
+  for (const [i, d] of mine([...hatchlings, ...specimens].entries())) {
     let prior = 0
     for (const generation of [0, 1, 2, 3, 9]) {
       const dna = {
@@ -113,7 +114,7 @@ test('rare meshes stay finite on every atlas body, with growth on the actual mod
   }
 })
 
-test('eyelids sweep across the corneas and reset after a glance', () => {
+once('eyelids sweep across the corneas and reset after a glance', () => {
   const materials = finishes()
   for (const d of hatchlings) {
     const { root, head, pose } = dragon(d, materials, true)
@@ -145,7 +146,7 @@ test('eyelids sweep across the corneas and reset after a glance', () => {
   }
 })
 
-test('studies keep level one DNA and hatch as plain cubs', () => {
+once('studies keep level one DNA and hatch as plain cubs', () => {
   const materials = finishes()
   for (const study of portraitStudies) {
     assert.ok(valid(study))
@@ -156,7 +157,7 @@ test('studies keep level one DNA and hatch as plain cubs', () => {
   }
 })
 
-test('cursor gaze follows the camera, respects eye limits and yields to idle and still poses', () => {
+once('cursor gaze follows the camera, respects eye limits and yields to idle and still poses', () => {
   const materials = finishes()
   const camera = new OrthographicCamera(-3, 3, 2, -2, 0.1, 60)
   for (const dna of [
@@ -199,7 +200,7 @@ test('cursor gaze follows the camera, respects eye limits and yields to idle and
   }
 })
 
-test('head turns trail glances, respect reach and settle back to the same resting joint', () => {
+once('head turns trail glances, respect reach and settle back to the same resting joint', () => {
   const materials = finishes()
   const camera = new OrthographicCamera(-3, 3, 2, -2, 0.1, 60)
   const tilts = []

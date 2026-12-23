@@ -8,16 +8,17 @@ import { Field } from '../src/field.ts'
 import { dispose, finishes } from '../src/mesh.ts'
 import { posesOf } from '../src/poses.ts'
 import { bodies, grown, meshes } from './adults.js'
+import { mine, once } from './parts.js'
 
 const left = (generation) => infancy(1 - maturity({ generation }))
 
-test('the hatchling fades out over two levels', () => {
+once('the hatchling fades out over two levels', () => {
   assert.equal(left(0), 1)
   assert.ok(left(1) > 0.3 && left(1) < 0.6)
   for (const generation of [2, 3, 7, 11]) assert.equal(left(generation), 0)
 })
 
-test('the nose stays on the tip of the muzzle at any length and age', () => {
+once('the nose stays on the tip of the muzzle at any length and age', () => {
   for (const face of [0, 2, 3])
     for (const muzzle of [60, 100, 140])
       for (const t of [1, left(1)]) {
@@ -38,7 +39,7 @@ test('the nose stays on the tip of the muzzle at any length and age', () => {
 
 test('nothing hangs from the jaw of a young dragon until it forms', () => {
   const materials = finishes()
-  for (const body of [bodies[0], ...portraitStudies])
+  for (const body of mine([bodies[0], ...portraitStudies]))
     for (const generation of [0, 1, 2]) {
       const d = { ...grown(body, generation), face: 0 }
       const { root } = dragon(d, materials, true)
@@ -71,21 +72,18 @@ function skins(d, materials) {
   return { seen, early }
 }
 
-// Lips that ask for a jaw that is not there yet read it as far away, and the
-// closed mouth of a young dragon shows its red lining.
-test('no shape is measured before it is built', () => {
-  const materials = finishes()
-  for (const body of [bodies[0], ...portraitStudies])
-    for (const generation of [0, 1, 2]) assert.equal(skins(grown(body, generation), materials).early, 0, `body ${body.body} level ${generation + 1}`)
-})
-
 // The head has a finer skin than the trunk. Wherever one of them ends, the other
 // has to go on, or the dark inside shows through as specks.
-test('head and trunk of a young dragon leave no gaps between them', () => {
+test('young skin is measured only once it is built, and leaves no gaps between head and trunk', () => {
   const materials = finishes()
-  for (const body of [bodies[0], ...portraitStudies])
-    for (const generation of [0, 1]) {
-      const [head, trunk] = skins(grown(body, generation), materials).seen.filter((m) => m.cut)
+  for (const body of mine([bodies[0], ...portraitStudies]))
+    for (const generation of [0, 1, 2]) {
+      const { seen, early } = skins(grown(body, generation), materials)
+      // Lips that ask for a jaw that is not there yet read it as far away, and the
+      // closed mouth of a young dragon shows its red lining.
+      assert.equal(early, 0, `body ${body.body} level ${generation + 1}`)
+      if (generation > 1) continue
+      const [head, trunk] = seen.filter((m) => m.cut)
       const open = ({ idx }) => {
         const edges = new Map()
         for (let i = 0; i < idx.length; i += 3)

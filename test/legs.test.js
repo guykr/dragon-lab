@@ -7,11 +7,12 @@ import { gaitOf, pace, rises, walk } from '../src/gait.ts'
 import { stillness } from '../src/gestures.ts'
 import { dispose, finishes } from '../src/mesh.ts'
 import { closeOf, hold, posesOf, standsFor } from '../src/poses.ts'
+import { mine, once } from './parts.js'
 
 const mat = finishes()
 // Every body, as a hatchling, a cub and an adult. A walk is done on its feet.
 const each = (generations, check, afoot = false) => {
-  for (const base of bases)
+  for (const base of mine(bases))
     for (const generation of generations) {
       const d = { ...base, generation },
         model = dragon(d, mat, true, afoot && rises(d))
@@ -156,7 +157,7 @@ test('walking never tears the skin', () => {
   }, true)
 })
 
-test('a walk starts from rest, repeats and never breaks', () => {
+once('a walk starts from rest, repeats and never breaks', () => {
   for (const base of bases) {
     const d = { ...base, generation: 7 }
     assert.deepEqual(walk(d, 0.4, 0), stillness())

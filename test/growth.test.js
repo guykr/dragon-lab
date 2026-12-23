@@ -7,10 +7,11 @@ import { dragon } from '../src/dragon.ts'
 import { knobs } from '../src/dna.ts'
 import { dispose, finishes } from '../src/mesh.ts'
 import { bodies, grown, sound } from './adults.js'
+import { mine, once } from './parts.js'
 
 const near = (a, b, e) => a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < e, a + ' / ' + b))
 
-test('cub proportions fade out and head landmarks survive the round trip', () => {
+once('cub proportions fade out and head landmarks survive the round trip', () => {
   const least = Object.fromEntries(Object.entries(knobs).map(([k, v]) => [k, v.min]))
   const most = Object.fromEntries(Object.entries(knobs).map(([k, v]) => [k, v.max]))
   for (const [body, plan] of plans.entries())
@@ -43,7 +44,7 @@ test('a level two dragon stays near its hatchling and every level gains size', (
     dispose(root)
     return { reach: box.length(), c }
   }
-  for (const d of bodies) {
+  for (const d of mine(bodies)) {
     const reach = [0, 1, 3, 7].map((g) => size(grown(d, g)).reach)
     assert.ok(reach[1] > reach[0] * 0.95 && reach[1] < reach[0] * 1.75, d.body + ': ' + reach)
     assert.ok(reach[2] > reach[1] && reach[3] > reach[2] * 0.98, d.body + ': ' + reach)

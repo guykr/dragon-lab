@@ -7,12 +7,13 @@ import { dispose, finishes } from '../src/mesh.ts'
 import { link, open } from '../src/share.ts'
 import { adjusts } from '../src/shape.ts'
 import { grown, triangles } from './adults.js'
+import { mine, once } from './parts.js'
 
 const bare = { crown: traits.crown.indexOf('None'), tail: traits.tail.indexOf('None') }
 
 test('a dragon can go without a crown or a tail tip, on every body and at every age', () => {
   const mat = finishes()
-  for (const base of bases)
+  for (const base of mine(bases))
     for (const generation of [0, 7]) {
       const full = { ...grown(base, generation), crown: 1, tail: 4 }
       const count = (d) => {
@@ -34,7 +35,7 @@ test('a dragon can go without a crown or a tail tip, on every body and at every 
     }
 })
 
-test('going without is chosen, passed down and shared, but never rolled', () => {
+once('going without is chosen, passed down and shared, but never rolled', () => {
   for (const k of ['crown', 'tail']) assert.ok(offered(k).includes(bare[k]))
   for (let seed = 0; seed < 3000; seed++) {
     const d = generate(seed)

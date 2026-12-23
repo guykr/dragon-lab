@@ -6,10 +6,11 @@ import { gazeAxis } from '../src/adult/gaze.ts'
 import { dragon } from '../src/dragon.ts'
 import { dispose, finishes } from '../src/mesh.ts'
 import { bodies, grown, meshes } from './adults.js'
+import { mine } from './parts.js'
 
 test('young eyes rest in the face instead of standing out as balls', () => {
   const materials = finishes()
-  for (const body of bodies)
+  for (const body of mine(bodies))
     for (const face of heads.keys()) {
         // Every pairing once, with the levels spread over both.
         const generation = [0, 1, 3, 5][(body.body + face) % 4]

@@ -4,6 +4,7 @@ import { bases, generate, hatchlings, knobs, mutations, starters, traits } from 
 import { checksum, decipher, inscribe } from '../src/cardcode.ts'
 import { scan } from '../src/scan.ts'
 import { bites, cardSize, carve, eyes, eye, girth, jaw, longest, slots, uncarve } from '../src/teeth.ts'
+import { brief, mine } from './parts.js'
 
 const bred = { ...generate(4711), generation: 6, echo: 2, mutation: 'Twin tails' }
 const edited = { ...hatchlings[1], muzzle: 60, eyes: 140, iris: -180, skull: 61, arms: 139, legs: 60, sweep: -45, hue: -60, seed: 999999, size: 140, span: 60, chest: 140, belly: 60, hips: 139, limbs: 61, trunk: 140, neck: 60, heft: 101 }
@@ -140,7 +141,8 @@ const views = {
 }
 for (let i = 0; i < 12; i += 2) views['turned ' + 30 * i] = { angle: (i * Math.PI) / 6, width: 600 }
 test('a card is found at any angle, tilted, bent, shaded and small', () => {
-  for (const [name, view] of Object.entries(views)) for (const card of cards) assert.deepEqual(see(card, view).result, card, name)
+  // On an ordinary day every other view shows the card with the long foreign name.
+  for (const [i, [name, view]] of mine(Object.entries(views).entries())) for (const card of brief ? [cards[(i >> 1) % 2]] : cards) assert.deepEqual(see(card, view).result, card, name)
   // A thumb over an edge, and one over an eye.
   assert.deepEqual(see(cards[0], { thumb: [0, 1200, 260] }).result, cards[0])
   assert.deepEqual(see(cards[0], { thumb: [1500, 2100, 190] }).result, cards[0])

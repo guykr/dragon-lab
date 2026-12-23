@@ -5,6 +5,7 @@ import { bases } from '../src/dna.ts'
 import { dragon } from '../src/dragon.ts'
 import { dispose, finishes } from '../src/mesh.ts'
 import { stillness } from '../src/gestures.ts'
+import { mine } from './parts.js'
 
 const mat = finishes()
 const skins = (root) => {
@@ -18,7 +19,7 @@ const settle = (model, motion) => {
 }
 // Every hatchling, with one tail and with two, and a different tip on each.
 const each = (check) => {
-  for (const base of bases)
+  for (const base of mine(bases))
     for (const mutation of [undefined, 'Twin tails']) {
       const d = { ...base, generation: 0, mutation, tail: (base.body + (mutation ? 3 : 0)) % 8 },
         model = dragon(d, mat, true)
