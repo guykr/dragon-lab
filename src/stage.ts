@@ -239,6 +239,105 @@ export function contactShadow() {
   }
   return { mesh, update }
 }
+// Expose one posed dragon away from the viewer, for its card. It comes back as
+// two transparent pictures, so a card can let the dragon step out of the art
+// while its shadow stays inside.
+export type Sitting = {
+  figure: HTMLCanvasElement
+  shadow: HTMLCanvasElement
+  // Where it stands, from the top, as a share of the height. None in a close-up.
+  floor?: number
+}
+// The empty share of a picture under its subject.
+function below(picture: HTMLCanvasElement) {
+  const [w, h] = [72, 96],
+    small = Object.assign(document.createElement('canvas'), { width: w, height: h }),
+    ctx = small.getContext('2d')!
+  ctx.drawImage(picture, 0, 0, w, h)
+  const { data } = ctx.getImageData(0, 0, w, h)
+  for (let i = data.length - 1; i > 0; i -= 4) if (data[i] > 90) return 1 - (Math.floor(i / 4 / w) + 1) / h
+  return 0
+}
+export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes>) {
+  const scene = new T.Scene(),
+    lens = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 60),
+    key = lighting(scene),
+    contact = contactShadow(),
+    ground = new T.Mesh(
+      new T.PlaneGeometry(50, 50),
+      new T.ShadowMaterial({ opacity: 0.3, color: 0x1a1024, depthWrite: false }),
+    )
+  ground.rotation.x = -Math.PI / 2
+  ground.position.y = -0.022
+  ground.receiveShadow = true
+  scene.add(ground, contact.mesh)
+  let refiner: ReturnType<typeof createRefiner> | undefined
+  return async function sit(
+    model: ReturnType<typeof dragon>,
+    d: DNA,
+    pose: PoseName,
+    [w, h]: readonly [number, number],
+    step: (done: number) => boolean,
+  ): Promise<Sitting | undefined> {
+    const motion = hold(pose, d),
+      close = closeOf(pose),
+      home = renderer.getSize(new T.Vector2())
+    model.pose(0)
+    contact.update(model.root)
+    contact.mesh.material.opacity = 1 - Math.min(0.55, 2.6 * Math.max(0, motion.lift))
+    model.pose(0, undefined, motion)
+    let floor: number | undefined
+    if (close) closeup(lens, model, w / h, close)
+    else {
+      frame(lens, model.root, w / h, false, {})
+      // The card has a margin of its own.
+      lens.zoom = 1.17
+      lens.updateProjectionMatrix()
+      floor = 0.5 - new T.Vector3().project(lens).y / 2
+    }
+    refiner ??= createRefiner(renderer, mat)
+    const film = () => Object.assign(document.createElement('canvas'), { width: w, height: h })
+    const figure = film(),
+      shadow = film()
+    let drop = 0
+    try {
+      // The thumbnails share this renderer, so hand it back after every sample.
+      for (let i = 0; i < samples; i++) {
+        renderer.setSize(w, h)
+        renderer.shadowMap.enabled = true
+        scene.add(model.root)
+        ground.visible = contact.mesh.visible = false
+        refiner.sample(scene, lens, model.root, key, i)
+        if (i + 1 === samples) {
+          figure.getContext('2d')!.drawImage(renderer.domElement, 0, 0)
+          // A long, low dragon leaves room above and below. Settle it down.
+          if (floor !== undefined) {
+            drop = Math.round(0.72 * h * below(figure))
+            floor += drop / h
+            const pen = figure.getContext('2d')!
+            pen.clearRect(0, 0, w, h)
+            pen.drawImage(renderer.domElement, 0, drop)
+          }
+          if (!close) {
+            ground.visible = contact.mesh.visible = true
+            for (let j = 0; j < samples / 2; j++) refiner.sample(scene, lens, model.root, key, j)
+            shadow.getContext('2d')!.drawImage(renderer.domElement, 0, drop)
+          }
+        }
+        scene.remove(model.root)
+        renderer.shadowMap.enabled = false
+        renderer.setSize(home.x, home.y)
+        if (!step(i + 1)) return
+        await new Promise((done) => setTimeout(done))
+      }
+    } finally {
+      renderer.shadowMap.enabled = false
+      renderer.setSize(home.x, home.y)
+      refiner.release()
+    }
+    return { figure, shadow, floor }
+  }
+}
 export type Focus = 'body' | 'face'
 // The part of a dragon that a preview shows.
 export type Detail = 'whole' | 'head' | 'tail'
@@ -862,6 +961,20 @@ export function studio(
     }
     for (const model of new Set([sitting, upright])) dispose(model.root)
   }
+  // The dragon on a card holds a pose of its own, whatever the viewer shows.
+  // `step` counts samples and answers false once nobody is waiting.
+  const paintable = easel(small, mat)
+  async function sitting(d: DNA, pose: PoseName, size: readonly [number, number], step: (done: number) => boolean) {
+    const up = standsFor(pose, d),
+      tape = await assistant.build(d, false, up)
+    if (!step(0)) return
+    const model = replay(tape, () => dragon(d, mat, false, up))
+    try {
+      return await paintable(model, d, pose, size, step)
+    } finally {
+      dispose(model.root)
+    }
+  }
   // Render the framed picture at its full size with the high fidelity samples.
   async function photograph(name: string, step: (done: number) => void) {
     if (!waiting && wanted() !== raised) show(shown, false)
@@ -1005,6 +1118,7 @@ export function studio(
     peek,
     eggThumb,
     stances,
+    sitting,
     photograph,
     // Enter, adjust or leave photo mode. It previews in high fidelity.
     photo(next?: Shot) {

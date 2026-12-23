@@ -42,6 +42,7 @@ import {
   TrendingUp,
   ArrowDownAZ,
   Footprints,
+  Image as Picture,
   createIcons,
 } from 'lucide'
 import {
@@ -52,6 +53,7 @@ import {
   bases,
   portraitStudies,
   specimens,
+  stageNames,
   level,
   growth,
   mutationChance,
@@ -84,14 +86,21 @@ import {
 } from './ledger.ts'
 import { earns, keep, lucky, recall } from './line.ts'
 import { link, linked, open, pack, unpack } from './share.ts'
+import { cardFile, cardPose, paintCard, portraitSize } from './card.ts'
+import type { Card } from './cardcode.ts'
+import { readPicture, watch, type Glimpse } from './reader.ts'
 import { chime, knock, sound, sounding } from './sound.ts'
-import { studio, type Detail, type Focus, type Shot } from './stage.ts'
+import { studio, type Detail, type Focus, type Shot, type Sitting } from './stage.ts'
 import { scenes, shapes, type Scene, type Shape } from './backdrop.ts'
 import { closeOf, poses, posesOf, type PoseName } from './poses.ts'
 
 const el = (id: string) => document.getElementById(id)!
 let timer: number
 function notify(text: string, time = 2600) {
+  // An open window covers the page, so speak from inside it.
+  const shell = document.querySelector('dialog')!,
+    home = shell.open ? shell : document.body
+  if (el('status').parentElement !== home) home.append(el('status'))
   el('status').textContent = text
   clearTimeout(timer)
   timer = window.setTimeout(() => (el('status').textContent = ''), time)
@@ -232,6 +241,7 @@ function icons() {
       Clock,
       TrendingUp,
       ArrowDownAZ,
+      Image: Picture,
     },
   })
 }
@@ -444,16 +454,6 @@ const updateSaved = () => {
 // The level slider shows a copy. Save keeps that copy as displayed, while
 // breeding starts from the original DNA.
 const ages = el('age') as HTMLInputElement
-const stageNames = [
-  'Hatchling',
-  'Whelp',
-  'Juvenile',
-  'Adolescent',
-  'Subadult',
-  'Young adult',
-  'Mature',
-  'Adult',
-]
 function resetAge() {
   ages.max = String(Math.max(stageNames.length, level(d)))
   ages.value = String(level(d))
@@ -728,6 +728,8 @@ el('growth-gallery').onclick = () => {
 }
 dialog.addEventListener('close', () => {
   comparisons.close()
+  document.body.append(el('status'))
+  leaveCard()
   dialog.classList.remove('comparing')
   el('collection').hidden = false
   el('progression').hidden = true
@@ -1004,6 +1006,10 @@ el('import').onclick = () => picker.click()
 picker.onchange = async () => {
   const file = picker.files?.[0]
   if (!file) return
+  if (file.type.startsWith('image/')) {
+    picker.value = ''
+    return loadCard(file)
+  }
   const copy = unpack(await file.text())
   // Clear it, so choosing the same file again still counts as a change.
   picker.value = ''
@@ -1046,7 +1052,7 @@ function welcome() {
 window.addEventListener('hashchange', welcome)
 // Links to a screen work on load and in an open tab.
 function visit() {
-  const to = ['combine', 'atlas', 'growth-gallery', 'photo'].find((id) => location.hash === '#' + id)
+  const to = ['combine', 'atlas', 'growth-gallery', 'photo', 'card'].find((id) => location.hash === '#' + id)
   if (!to) return
   const enter = () => {
     if (to !== 'combine' || !crossing) el(to).click()
@@ -1081,7 +1087,7 @@ el('reset').onclick = () => choose(original)
 el('fit').onclick = () => view.portrait(false)
 el('download').onclick = () => {
   if (posing) return void shoot()
-  void view.exportPNG(called(d).replace(/[^\p{L}\p{N} _-]/gu, '') + '-' + d.seed)
+  void view.exportPNG(plainName(called(d)) + '-' + d.seed)
 }
 el('portrait').onclick = () => view.portrait(el('portrait').getAttribute('aria-pressed') !== 'true')
 for (const k of ['walk', 'rotate', 'silhouette', 'light', 'fidelity'] as const)
@@ -1232,6 +1238,30 @@ function showShot() {
   const [w, h] = shapes[shot.shape].size
   el('shoot').title = w + ' × ' + h + ' pixels'
 }
+// A picture button for every pose. The answer fills in a picture once it is drawn.
+function poseTiles(id: string, model: DNA, names: PoseName[], pick: (name: PoseName) => void) {
+  const pictures = new Map<PoseName, HTMLImageElement>()
+  el(id).replaceChildren(
+    ...names.map((name) => {
+      const b = document.createElement('button'),
+        img = new Image()
+      b.dataset.value = name
+      b.classList.toggle('near', !!closeOf(name))
+      b.style.setProperty('--tone', colors[model.element])
+      img.alt = ''
+      img.style.visibility = 'hidden'
+      pictures.set(name, img)
+      b.append(img, poses[name].title)
+      b.onclick = () => pick(name)
+      return b
+    }),
+  )
+  return (name: PoseName, url: string) => {
+    const img = pictures.get(name)!
+    img.src = url
+    img.style.visibility = ''
+  }
+}
 let sitting = 0,
   shooting = false
 function startPhoto() {
@@ -1244,34 +1274,17 @@ function startPhoto() {
     model = project(ages.valueAsNumber),
     names = posesOf(model)
   if (!names.includes(shot.pose)) shot.pose = 'regal'
-  const cards = new Map<PoseName, HTMLImageElement>()
-  el('pose-list').replaceChildren(
-    ...names.map((name) => {
-      const b = document.createElement('button'),
-        img = new Image()
-      b.dataset.value = name
-      b.classList.toggle('near', !!closeOf(name))
-      b.style.setProperty('--tone', colors[model.element])
-      img.alt = ''
-      img.style.visibility = 'hidden'
-      cards.set(name, img)
-      b.append(img, poses[name].title)
-      b.onclick = () => {
-        if (shooting) return
-        shot.pose = name
-        showShot()
-      }
-      return b
-    }),
-  )
+  const drawn = poseTiles('pose-list', model, names, (name) => {
+    if (shooting) return
+    shot.pose = name
+    showShot()
+  })
   arrange()
   showShot()
   el('pose-list').querySelector<HTMLElement>('[aria-pressed=true]')?.focus({ preventScroll: true })
   void view.stances(model, names, (name, url) => {
     if (!posing || id !== sitting) return false
-    const img = cards.get(name)!
-    img.src = url
-    img.style.visibility = ''
+    drawn(name, url)
     return true
   })
 }
@@ -1290,7 +1303,7 @@ async function shoot() {
   shooting = true
   button.setAttribute('aria-disabled', 'true')
   try {
-    const name = called(project(ages.valueAsNumber)).replace(/[^\p{L}\p{N} _-]/gu, '')
+    const name = plainName(called(project(ages.valueAsNumber)))
     const done = await view.photograph(name + '-' + poses[shot.pose].title.replace(' ', '-'), (n) => {
       text.textContent = 'Rendering ' + n + '/16'
     })
@@ -1306,6 +1319,185 @@ el('photo-done').onclick = endPhoto
 el('shoot').onclick = () => void shoot()
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && posing && !dialog.open) endPhoto()
+})
+const plainName = (name: string) => name.replace(/[^\p{L}\p{N} _-]/gu, '')
+// The card window shows a finished card of the dragon on display, and takes
+// cards back in. `deal` counts the cards, so a late one never replaces a newer.
+let deal = 0,
+  dealt: { face: HTMLCanvasElement; name: string } | undefined,
+  stopCamera: (() => void) | undefined
+const cardHint = 'The code on the card holds the whole dragon. Load the picture, or a sharp photo of a printed card, and it comes back to life.'
+function openCard() {
+  if (document.body.classList.contains('hatching')) return
+  if (posing) endPhoto()
+  const v = { ...project(ages.valueAsNumber) },
+    name = notes[key(v)]?.name ?? called(d),
+    card: Card = { dragon: v, name },
+    names = posesOf(v)
+  el('dialog-title').textContent = 'Dragon card'
+  el('collection').hidden = el('more').hidden = true
+  el('card-room').hidden = false
+  el('card-camera').hidden = !navigator.mediaDevices?.getUserMedia
+  dialog.classList.add('carding')
+  tell(cardHint)
+  dialog.showModal()
+  const drawn = poseTiles('card-poses', v, names, (pose) => void show(pose))
+  const show = async (pose: PoseName) => {
+    const id = ++deal,
+      save = el('card-save'),
+      text = save.querySelector('span')!
+    closeCamera()
+    for (const b of el('card-poses').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.value === pose))
+    save.setAttribute('aria-disabled', 'true')
+    text.textContent = 'Painting…'
+    const place = async (sitting?: Sitting) => {
+      const face = document.createElement('canvas')
+      await paintCard(face, card, sitting)
+      if (id !== deal) return
+      face.setAttribute('role', 'img')
+      face.setAttribute('aria-label', 'Card of ' + name)
+      face.classList.toggle('draft', !sitting)
+      el('card-face').querySelector('canvas')?.remove()
+      el('card-face').prepend(face)
+      return face
+    }
+    // The frame and stats come at once. The dragon joins them when it is ready.
+    if (!dealt) await place()
+    const sitting = await view.sitting(v, pose, portraitSize, (n) => {
+      if (id === deal && n) text.textContent = 'Painting ' + n + '/16'
+      return id === deal
+    })
+    const face = sitting && (await place(sitting))
+    if (!face) return
+    dealt = { face, name: plainName(name) + '-card' }
+    save.removeAttribute('aria-disabled')
+    text.textContent = 'Download card'
+  }
+  const mine = show(cardPose(v))
+  el('card-poses').scrollLeft = el('card-poses').scrollTop = 0
+  el('card-poses').querySelector<HTMLElement>('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  void mine.then(() => {
+    const room = opened
+    return view.stances(v, names, (pose, url) => {
+      if (!dialog.open || room !== opened) return false
+      drawn(pose, url)
+      return true
+    })
+  })
+}
+// Every visit to the window. Pictures drawn for an earlier one are dropped.
+let opened = 0
+function tell(text: string, trouble = false) {
+  el('card-note').textContent = text
+  el('card-note').classList.toggle('trouble', trouble)
+}
+function closeCamera() {
+  stopCamera?.()
+  stopCamera = undefined
+  el('card-video').hidden = true
+  el('card-camera').setAttribute('aria-pressed', 'false')
+  el('card-camera').querySelector('span')!.textContent = 'Camera'
+}
+function leaveCard() {
+  deal++
+  opened++
+  dealt = undefined
+  closeCamera()
+  el('card-room').hidden = true
+  dialog.classList.remove('carding')
+  el('card-face').querySelector('canvas')?.remove()
+  el('card-poses').replaceChildren()
+  if (location.hash === '#card') location.hash = ''
+}
+el('card').onclick = openCard
+el('card-save').onclick = async () => {
+  if (!dealt || el('card-save').hasAttribute('aria-disabled')) return
+  const { face, name } = dealt,
+    file = await cardFile(face)
+  if (!file) return tell('This browser could not make the picture. Try again.', true)
+  const link = document.createElement('a'),
+    url = URL.createObjectURL(file)
+  link.download = name + '.png'
+  link.href = url
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 4000)
+  tell('Card saved as a picture. It prints at the size of a playing card, 63 × 89 mm.')
+}
+const troubles: Record<Extract<Glimpse, string>, string> = {
+  'no picture': 'This file is not a picture I can open. Try a PNG or JPEG.',
+  'no code': 'I can’t find a dragon code in this picture. The whole code has to be in it.',
+  blurry: 'I can see a code but can’t read it. Try a sharper picture, closer and in good light.',
+  stranger: 'This code does not belong to a dragon card.',
+  newer: 'This card comes from a newer Dragon Lab.',
+  damaged: 'The code on this card is damaged, so its dragon can’t be loaded.',
+}
+// Bring in the dragon from a card, as a link does: on show, but not saved.
+function admit({ dragon, name }: Card) {
+  if (dialog.open) dialog.close()
+  if (posing) endPhoto()
+  if (crossing) studioMode()
+  const k = key(dragon)
+  // A name already given here wins over the one on the card.
+  if (name && !notes[k]?.name) notes[k] = { ...notes[k], name }
+  loadInStudio(dragon)
+  notify(called(dragon) + ' came out of the card.' + (saved.some((v) => key(v) === k) ? '' : ' Press Save to keep it.'), 4200)
+}
+async function loadCard(file: Blob) {
+  const say = (text: string, trouble = false) => (el('card-room').hidden ? notify(text, 4200) : tell(text, trouble))
+  say('Reading the card…')
+  await new Promise((done) => setTimeout(done, 30))
+  const glimpse = await readPicture(file)
+  if (typeof glimpse === 'string') return say(troubles[glimpse], true)
+  admit(glimpse)
+}
+const cardPicker = el('card-file') as HTMLInputElement
+el('card-open').onclick = () => {
+  closeCamera()
+  cardPicker.click()
+}
+cardPicker.onchange = () => {
+  const file = cardPicker.files?.[0]
+  cardPicker.value = ''
+  if (file) void loadCard(file)
+}
+el('card-camera').onclick = async () => {
+  if (el('card-camera').getAttribute('aria-pressed') === 'true') {
+    closeCamera()
+    return tell(cardHint)
+  }
+  const room = opened,
+    video = el('card-video') as HTMLVideoElement
+  el('card-camera').setAttribute('aria-pressed', 'true')
+  el('card-camera').querySelector('span')!.textContent = 'Stop'
+  tell('Hold the code close to the camera until it is sharp.')
+  video.hidden = false
+  try {
+    const stop = await watch(video, (glimpse) => {
+      if (typeof glimpse !== 'string') {
+        admit(glimpse)
+        return true
+      }
+      tell(troubles[glimpse], true)
+      return false
+    })
+    // The window may have closed while the browser asked for permission.
+    if (room !== opened || video.hidden) stop()
+    else stopCamera = stop
+  } catch {
+    if (room !== opened) return
+    closeCamera()
+    tell('The camera is not available here. Choose a picture instead.', true)
+  }
+}
+// A card can also be dropped anywhere on the page.
+window.addEventListener('dragover', (event) => {
+  if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
+})
+window.addEventListener('drop', (event) => {
+  const file = event.dataTransfer?.files[0]
+  if (!file) return
+  event.preventDefault()
+  void loadCard(file)
 })
 function studioMode() {
   mode(false)

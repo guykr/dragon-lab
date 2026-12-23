@@ -54,6 +54,7 @@ export const coatChance = 0.05
 export const unlocked = (m: Mutation | undefined, n: number) =>
   n >= mutationLevel || (coats as readonly unknown[]).includes(m)
 export const inheritanceChance = 0.35
+export const stageNames = ['Hatchling', 'Whelp', 'Juvenile', 'Adolescent', 'Subadult', 'Young adult', 'Mature', 'Adult'] as const
 export const level = (d: DNA) => (d.generation ?? 0) + 1
 // The jaw forms at level three. Until then the mouth stays shut.
 export const weaned = (d: DNA) => level(d) > 2
