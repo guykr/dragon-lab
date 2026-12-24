@@ -69,6 +69,16 @@ test('builds and hidden pages are no reason to give up detail', () => {
   assert.deepEqual(one.seen, [0])
   for (let i = 0; i < 100; i++) assert.ok(!one.pilot.drew(900, 1e6 + i * 900))
 })
+test('a page the browser slows keeps its detail when drawing is quick', () => {
+  const late = (cost) => {
+    const pilot = governor(5, 0)
+    let least = 0
+    for (let i = 0; i < 400; i++) pilot.drew(100, 100 * i, () => cost), (least = Math.max(least, pilot.tier))
+    return least
+  }
+  assert.equal(late(4), 0)
+  assert.equal(late(30), 4)
+})
 test('detail returns slowly, and ever more slowly when it does not last', () => {
   const cooling = device([12, 10, 8, 6, 4], { start: 0 })
   cooling.costs = [40, 30, 14, 10, 8]

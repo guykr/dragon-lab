@@ -739,11 +739,12 @@ export function studio(
     render()
   }
   // How much detail the live view draws. A touch screen starts in the middle and is timed
-  // with its first dragon. Everything else starts with all of it.
+  // with its first dragon. Everything else starts with all of it, or is timed as well if it
+  // had to give up some last time.
   const touch = matchMedia('(pointer: coarse)').matches,
     pilot = governor(tiers.length, detail.start ?? (touch ? 2 : 0))
   let fixed = detail.hold,
-    timed = !touch,
+    timed = !touch && !detail.start,
     shownAt = tiers[fixed ?? pilot.tier]
   // High fidelity and photos keep every pixel.
   const density = () => Math.min(quality ? tiers[0].ratio : shownAt.ratio, Math.max(1.35, devicePixelRatio))
@@ -1028,7 +1029,7 @@ export function studio(
     if (fixed === undefined && !quality && !shot) {
       // Only two frames in a row tell how long one takes.
       if (waiting) pilot.ignore(now)
-      else if (drawn === frames - 1 && pilot.drew(gap, now)) settleOn(pilot.tier)
+      else if (drawn === frames - 1 && pilot.drew(gap, now, () => time(pilot.tier))) settleOn(pilot.tier)
       else if (pilot.curious && !touching && !act.current && !shell) {
         const usual = pilot.tier
         if (pilot.tried(time(usual - 1), now)) settleOn(pilot.tier)

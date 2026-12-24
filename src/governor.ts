@@ -62,8 +62,9 @@ export function governor(count: number, start: number) {
     },
     // Building, drawing small pictures or changing the size slows frames as well.
     ignore: settle,
-    // One more frame after another. True when the tier has changed.
-    drew(gap: number, now: number): boolean {
+    // One more frame after another. True when the tier has changed. `cost` tells how long
+    // drawing one takes in full.
+    drew(gap: number, now: number, cost = () => Infinity): boolean {
       if (gap > hiccup) return settle(now), false
       if (now < deaf) return false
       gaps.push(gap)
@@ -79,6 +80,9 @@ export function governor(count: number, start: number) {
       good = 0
       if (mean < due() * 1.3 || (given && mean < given * 1.35)) return false
       given = 0
+      // A browser also slows a page that is covered or saves power. Then drawing is quick
+      // and giving up detail would gain nothing.
+      if (cost() < due() * 0.5) return settle(now, 4000), false
       if (now - risen < 20000) wait = Math.min(600000, wait * 4)
       risen = -Infinity
       fall ??= { from: tier, at: mean }
