@@ -1,12 +1,15 @@
 import * as T from 'three'
 import type { Materials } from './mesh.ts'
+import { afar } from './scales.ts'
 import { replaying, worked } from './tape.ts'
 
 // Every guide grows this many hairs. The live view draws fewer of them, and leaves the
 // full coat to high fidelity.
 const perGuide = 3,
   livePerGuide = 2,
-  corners = 24
+  corners = 24,
+  // The template lists every hair a second time in two steps instead of four.
+  leanCorners = 12
 type Guides = Record<'starts' | 'bends' | 'tips' | 'normals' | 'pigment', number[]> & {
   bones?: number[]
   weights?: number[]
@@ -40,6 +43,11 @@ function instances({ starts, bends, tips, normals, pigment, bones, weights }: Co
       if (j) indices.push(k - 2, k - 1, k, k, k - 1, k + 1)
     }
   }
+  for (let hair = 0; hair < perGuide; hair++)
+    for (const j of [2, 4]) {
+      const k = 2 * (5 * hair + j)
+      indices.push(k - 4, k - 3, k, k, k - 3, k + 1)
+    }
   geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   geo.setIndex(indices)
   return geo
@@ -134,10 +142,15 @@ function grow(owner: T.Mesh, geometry: T.InstancedBufferGeometry, material: Retu
     material.userData.tall.value = renderer.getDrawingBufferSize(film).y
   }
   owner.add(hairs)
-  full(hairs, false)
+  thicken(hairs, livePerGuide)
 }
 const film = new T.Vector2()
-export const full = (hairs: T.Mesh, on: boolean) => hairs.geometry.setDrawRange(0, corners * (on ? perGuide : livePerGuide))
+// How many hairs grow on each guide, and whether they bend in only two steps.
+export function thicken(hairs: T.Mesh, count: number, lean = false) {
+  if (lean) hairs.geometry.setDrawRange(corners * perGuide, leanCorners * count)
+  else hairs.geometry.setDrawRange(0, corners * count)
+}
+export const allHairs = perGuide
 export const isHair = (o: T.Object3D): o is T.Mesh => o instanceof T.Mesh && o.geometry instanceof T.InstancedBufferGeometry
 
 // The samples of a `still` resolve hairs far thinner than a pixel. A live frame would let
@@ -153,9 +166,10 @@ export function strandMaterial(still = false) {
   material.customProgramCacheKey = () => (still ? 'strand-still' : 'strand')
   material.onBeforeCompile = (shader) => {
     shader.uniforms.tall = tall
+    shader.uniforms.afar = afar
     shader.vertexShader =
       `
-      uniform float tall;
+      uniform float tall, afar;
       attribute vec3 rootPoint, midPoint, endPoint;
       varying vec3 fiberTangent;
       vec3 seedHair(float n){
@@ -185,7 +199,9 @@ export function strandMaterial(still = false) {
       ${
         still
           ? ''
-          : `// Nine tenths of a pixel to each side, in the units of the model.
+          : `// Where fewer hairs grow, each covers more.
+      radius*=min(1.5,.5+.5*afar);
+      // Nine tenths of a pixel to each side, in the units of the model.
       float least=.9*2./(projectionMatrix[1][1]*tall*length(modelViewMatrix[0].xyz));
       float share=min(1.,radius/least);
       radius=max(radius,least)*smoothstep(0.,.12,share-.94*fract(seed.x*37.7+seed.y*91.3));
