@@ -1,11 +1,14 @@
 import type { V } from '../mesh.ts'
 import { add, cross, curve, dim, mixC, mixV, step, sub, thorn, unit, vane, type Rgb } from '../plating.ts'
 import { fledgling, plumed } from './chick.ts'
+import { clockwork, rocket } from './clockwork.ts'
+import { koi, moth } from './flutter.ts'
+import { phoenix, prism, starry } from './magic.ts'
 import { mane } from './mane.ts'
 import { lock } from './pelt.ts'
 import { hex } from './tones.ts'
 import { PART, type Kit, type WingShape } from './types.ts'
-import { blossom, fan, sheet } from './webs.ts'
+import { blossom, sheet } from './webs.ts'
 
 const nail = (kit: Kit) => (t: number) => mixC(kit.palette.claw, hex('8d7a62'), t ** 1.5 * 0.7)
 
@@ -27,6 +30,7 @@ function bat(kit: Kit): WingShape {
   }
   return {
     socket: [742, 572, 44],
+    root: { to: mix([766, 534, 61], [764, 540, 58]), on: [mix([790, 488, 84], [772, 512, 66]), mix([752, 408, 102], [790, 448, 88])], r: 25 - 3 * cub },
     arm(f, w, k) {
       const J = (x: number, y: number, z: number, r: number) =>
         [...w(x, y, z), r * k] as [number, number, number, number]
@@ -80,6 +84,12 @@ function bat(kit: Kit): WingShape {
         nail(kit),
         { steps: 10, sides: 9 },
       )
+      // A hooked spur on the knuckles of every finger.
+      if (!cub)
+        for (const [x, y, z, L] of [[892, 394, 205, 1], [994, 492, 222, 0.8], [858, 420, 174, 0.8], [934, 512, 184, 0.65], [822, 455, 146, 0.6]]) {
+          const o = w(x, y, z)
+          thorn(out, [o, add(o, [-0.02, 0.13 * L * spikes, 0.07 * L]), add(o, [0.09 * L, 0.24 * L * spikes, 0.09 * L])], [0.062 * L, 0.045 * L, 0], nail(kit), { steps: 6, sides: 7, keel: 0.2 })
+        }
       for (let i = cub ? 6 : 0; i < 6; i++) {
         const t = i / 5
         const o = mixV(w(748, 398, 104), w(790, 478, 88), t)
@@ -113,6 +123,7 @@ function ray(kit: Kit): WingShape {
   }
   return {
     socket: [728, 508, 44],
+    root: { to: mix([750, 499, 58], [752, 496, 50]), on: [mix([800, 478, 86], [770, 480, 62])], r: 23 },
     arm(f, w, k) {
       const J = (x: number, y: number, z: number, r: number) =>
         [...w(x, y, z), r * k] as [number, number, number, number]
@@ -184,6 +195,7 @@ function feather(kit: Kit): WingShape {
   if (plumed(kit)) return fledgling(kit, tips)
   return {
     socket: [690, 612, 50],
+    root: { to: [722, 580, 78], on: [[744, 552, 94], [766, 488, 118]], r: 29, dress: 'feather' },
     k: 0.0073,
     plate: { thick: 0.1, stretch: () => 1.1, keel: 0, lift: 0.4, shape: () => 'feather', length: 2.8 },
     arm(f, w, k) {
@@ -232,7 +244,10 @@ function feather(kit: Kit): WingShape {
               const dark = mixC(P.deep, P.bone, 0.3 + 0.7 * mottle)
               const lit = mixC(P.web, P.tip, 0.06 + tone + 0.5 * mottle ** 3)
               const c = mixC(dark, lit, step(v, 0.08, 0.8) * (0.55 + 0.45 * mottle))
-              return dim(mixC(c, P.deep, 0.35 * step(v, 0.82, 1) * hand), (0.62 + 0.38 * step(v, 0, 0.35)) * (0.95 + 0.09 * x))
+              // Bars across the long ones, and a pale edge at the tip of every covert.
+              const bar = long === 1 ? 0.42 * step(Math.sin(v * 19 + t * 9 + 0.8 * x), 0.15, 0.75) * step(v, 0.3, 0.5) : 0
+              const rim = long < 1 ? 0.55 * step(v, 0.76, 0.95) : 0
+              return dim(mixC(mixC(mixC(c, P.deep, bar), mixC(P.tip, [1, 1, 1], 0.25), rim), P.deep, 0.35 * step(v, 0.82, 1) * hand), (0.62 + 0.38 * step(v, 0, 0.35)) * (0.95 + 0.09 * x))
             },
             {
               seed: Math.floor(rng() * 16),
@@ -267,6 +282,7 @@ function foliage(kit: Kit): WingShape {
   ]
   return {
     socket: [0, 0, 0],
+    root: { to: [22, -27, 19], on: [[52, -62, 44]], r: 20 },
     k: 0.01,
     arm(f, w, k) {
       const J = ([x, y, z]: V, r: number) => [...w(x, y, z), r * k] as [number, number, number, number]
@@ -315,147 +331,17 @@ function foliage(kit: Kit): WingShape {
   }
 }
 
-// Four broad moth wings with eyespots and scalloped hems.
-function moth(kit: Kit): WingShape {
-  const { preview, age } = kit
-  const P = kit.trim
-  const wings = [
-    // axis, breadth direction, length, breadth
-    { axis: [0.4, 0.86, 0.5] as V, side: [0.88, -0.44, 0.1] as V, L: 3.5, lead: 0.24, trail: 1.42, spot: [0.6, 0.5], hind: 0 },
-    { axis: [0.93, 0.02, 0.46] as V, side: [-0.05, -0.98, 0.12] as V, L: 2.5, lead: 0.62, trail: 0.95, spot: [0.62, 0.45], hind: 1 },
-  ]
-  return {
-    socket: [0, 0, 0],
-    k: 0.01,
-    ornaments(out, w) {
-      const unitScale = Math.hypot(...w(100, 0, 0))
-      for (const { axis, side, L, lead, trail, spot, hind } of wings) {
-        const a = unit(axis),
-          b = unit(side),
-          n = cross(a, b)
-        const edge = (t: number, u: number): V => {
-          // Leading edge arches, the hem swells and scallops toward the tip.
-          const r = t * L * unitScale
-          const front = -lead * Math.sin(Math.PI * Math.min(1, t * 1.04)) ** 0.8
-          const swell = Math.sin(Math.PI * t ** 0.72) ** 0.62
-          const back = trail * swell * (1 - 0.06 * Math.abs(Math.sin(t * 24)))
-          const tail = hind ? 0.75 * Math.exp(-(((t - 0.74) / 0.09) ** 2)) : 0
-          const across = front + (back + tail - front) * u
-          const cup = (0.16 * Math.sin(Math.PI * u) - 0.1 * t * t) * L * 0.4
-          return add(add(add([0, 0, 0], a, r), b, across * unitScale), n, cup * unitScale)
-        }
-        sheet(
-          out,
-          'sail',
-          edge,
-          (t, u) => {
-            const dx = (t - spot[0]) * L,
-              dy = (u - spot[1]) * (lead + trail)
-            const r = Math.hypot(dx, dy)
-            const band = step(Math.abs(t + 0.12 * Math.sin(u * 6) - 0.83), 0.09, 0.02)
-            let c = mixC(mixC(P.deep, P.web, 0.55), mixC(P.web, P.tip, 0.45), step(t, 0.1, 0.75))
-            c = mixC(c, dim(P.deep, 0.75), 0.85 * step(t, 0.88, 0.97) + 0.5 * step(-u, -0.09, 0))
-            c = mixC(c, mixC(P.glow, P.tip, 0.4), 0.55 * band)
-            if (r < 0.4) {
-              const ring = mixC(P.tip, P.glow, step(r, 0.34, 0.24))
-              c = mixC(c, r < 0.22 ? (r < 0.09 ? [1, 0.98, 0.95] : dim(P.deep, 0.55)) : ring, step(-r, -0.4, -0.35))
-            }
-            return c
-          },
-          { rows: preview ? 22 : 54, cols: preview ? 12 : 30, lanes: 7 },
-        )
-        // Furry leading vein.
-        thorn(
-          out,
-          Array.from({ length: 7 }, (_, i) => edge((i / 6) * 0.98, 0)),
-          [0.085, 0.07, 0.045, 0.012].map((r) => r * unitScale),
-          (t) => mixC(P.bone, P.warm, 0.3 + 0.5 * t),
-          { steps: 22, sides: 7, finish: 'slick' },
-        )
-      }
-      // A ruff of down hides the joint.
-      for (let i = 0; i < (preview ? 12 : 26); i++) {
-        const phi = i * 2.4
-        const dir = unit([0.35 + 0.6 * Math.cos(phi), 0.5 + 0.6 * Math.sin(phi), 0.75])
-        vane(out, [0, 0, -0.04], dir, cross(dir, [1, 0, 0]), (0.34 + 0.16 * kit.rng()) * unitScale * (0.6 + 0.4 * age), 0.055 * unitScale, (t) => mixC(P.warm, P.tip, t), {
-          kind: 2,
-          seed: i % 16,
-          rows: 4,
-          point: 0.7,
-          curl: [0.12, -0.1, 0],
-        })
-      }
-    },
-  }
-}
-
-// Trailing veil fins on soft rays.
-function koi(kit: Kit): WingShape {
-  const { preview, age } = kit
-  const P = kit.trim
-  return {
-    socket: [0, 0, 0],
-    k: 0.01,
-    arm(f, w, k) {
-      const J = (x: number, y: number, z: number, r: number) =>
-        [...w(x, y, z), r * k] as [number, number, number, number]
-      const skin = { part: PART.wing, blend: 0.08, scale: 0.06 }
-      f.chain([J(-12, 12, -14, 27), J(10, -16, 22, 22), J(34, -46, 48, 13)], skin)
-      f.cone(J(10, -16, 22, 17), J(48, -14, 48, 10), skin)
-    },
-    ornaments(out, w) {
-      const tips: V[] = [
-        [66, -372, 118],
-        [150, -372, 160],
-        [236, -334, 190],
-        [304, -262, 208],
-        [344, -170, 212],
-        [352, -74, 200],
-        [322, 8, 176],
-        [262, 62, 142],
-      ]
-      const rays = tips.map(([x, y, z], i) => {
-        const a: V = [24 + 3 * i, -42 + 6 * i, 38 + (i % 2)]
-        const grow = 0.62 + 0.38 * age
-        const tip = mixV(a, [x, y, z], grow)
-        const mid = add(mixV(a, tip, 0.5), [-16 + 2 * i, -26 + 2 * i, 26])
-        const late = add(mixV(a, tip, 0.82), [-6, -14, 14])
-        return [a, mid, late, tip].map((p) => w(...(p as [number, number, number])))
-      })
-      const u = Math.hypot(...w(100, 0, 0))
-      rays.forEach((r, i) =>
-        thorn(out, r, [0.05, 0.038, 0.022, 0.004].map((q) => q * u), (t) => mixC(mixC(P.bone, P.skin, 0.4), P.tip, t), {
-          steps: preview ? 9 : 18,
-          sides: 6,
-          finish: 'slick',
-          anchor: [i * 0.001, 0, 0],
-        }),
-      )
-      fan(
-        out,
-        rays,
-        [0.03, -0.05, -0.1],
-        (a, v, panel) => {
-          const pale = mixC(P.web, P.tip, 0.35 + 0.35 * Math.sin(panel * 1.7 + v * 4))
-          const c = mixC(mixC(P.deep, P.web, 0.6), pale, step(v, 0.05, 0.75))
-          return mixC(c, mixC(P.glow, P.tip, 0.5), 0.5 * step(v, 0.78, 1) * Math.sin(Math.PI * a))
-        },
-        { scallop: 0.16, preview, tear: 0.1 },
-      )
-    },
-  }
-}
-
 // Two pairs of veined, transparent insect wings.
 function lacewing(kit: Kit): WingShape {
   const { preview } = kit
   const P = kit.trim
   const pairs = [
-    { axis: [0.42, 0.8, 0.52] as V, side: [0.9, -0.36, 0] as V, L: 3.8, W: 0.95, at: [0, 0, 0] as V },
-    { axis: [0.84, 0.34, 0.6] as V, side: [0.3, -0.94, 0] as V, L: 3.1, W: 0.98, at: [0.22, -0.06, 0] as V },
+    { axis: [0.42, 0.8, 0.52] as V, side: [0.9, -0.36, 0] as V, L: 3.9, W: 1.3, at: [0, 0, 0] as V },
+    { axis: [0.84, 0.34, 0.6] as V, side: [0.3, -0.94, 0] as V, L: 3.1, W: 1.32, at: [0.22, -0.06, 0] as V },
   ]
   return {
     socket: [0, 0, 0],
+    root: { to: [3, -5, 4], r: 14 },
     k: 0.01,
     ornaments(out, w) {
       const u = Math.hypot(...w(100, 0, 0))
@@ -505,5 +391,15 @@ export function wingShape(kit: Kit): WingShape | undefined {
       return foliage(kit)
     case 6:
       return lacewing(kit)
+    case 7:
+      return clockwork(kit)
+    case 8:
+      return rocket(kit)
+    case 9:
+      return prism(kit)
+    case 10:
+      return phoenix(kit)
+    case 11:
+      return starry(kit)
   }
 }

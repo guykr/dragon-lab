@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
-import { bases } from '../src/dna.ts'
+import { bases, traits } from '../src/dna.ts'
 import { dragon } from '../src/dragon.ts'
 import { dispose, finishes } from '../src/mesh.ts'
 import { stillness } from '../src/gestures.ts'
@@ -21,7 +21,7 @@ const settle = (model, motion) => {
 const each = (check) => {
   for (const base of mine(bases))
     for (const mutation of [undefined, 'Twin tails']) {
-      const d = { ...base, generation: 0, mutation, tail: (base.body + (mutation ? 3 : 0)) % 8 },
+      const d = { ...base, generation: 0, mutation, tail: (base.body + (mutation ? 3 : 0)) % traits.tail.length },
         model = dragon(d, mat, true)
       check(model, `body ${d.body} tail ${d.tail} ${mutation ?? ''}`)
       dispose(model.root)

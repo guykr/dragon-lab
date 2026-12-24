@@ -4,7 +4,7 @@ import type { Materials, V } from './mesh.ts'
 import { counted, keep, keepGeometry, next, nextGeometry, replaying, skip } from './tape.ts'
 
 export type Rgb = [number, number, number]
-export type Finish = 'crust' | 'slick' | 'claw' | 'sail' | 'water' | 'light' | 'vane' | 'gem' | 'flame' | 'gauze'
+export type Finish = 'crust' | 'slick' | 'claw' | 'sail' | 'water' | 'light' | 'vane' | 'gem' | 'flame' | 'gauze' | 'dust' | 'veil'
 type Binding = (p: V, part?: number) => number[] // four bones, then four weights
 
 export const add = (a: V, b: V, s = 1): V => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s]
@@ -72,7 +72,7 @@ export function ridge(path: V[], start: V = [1, 0.6, 0]) {
 export class Hide {
   batches = new Map<
     Finish,
-    { pos: number[]; nor: number[]; col: number[]; uv: number[]; idx: number[]; bone: number[]; weight: number[] }
+    { pos: number[]; nor: number[]; col: number[]; uv: number[]; idx: number[]; bone: number[]; weight: number[]; dye: number[]; mark: number[] }
   >()
   bind: Binding
   // Anything drooping below the ground lies flat on it instead.
@@ -87,10 +87,10 @@ export class Hide {
     pos: ArrayLike<number>,
     idx: ArrayLike<number>,
     col: (i: number) => Rgb,
-    extra: { nor?: ArrayLike<number>; uv?: ArrayLike<number>; parts?: number[]; anchor?: V } = {},
+    extra: { nor?: ArrayLike<number>; uv?: ArrayLike<number>; parts?: number[]; anchor?: V; dye?: (i: number) => Rgb; mark?: ArrayLike<number> } = {},
   ) {
     if (!this.batches.has(finish))
-      this.batches.set(finish, { pos: [], nor: [], col: [], uv: [], idx: [], bone: [], weight: [] })
+      this.batches.set(finish, { pos: [], nor: [], col: [], uv: [], idx: [], bone: [], weight: [], dye: [], mark: [] })
     const b = this.batches.get(finish)!
     if (replaying()) return
     const at = b.pos.length / 3,
@@ -108,14 +108,24 @@ export class Hide {
       const w = fixed ?? this.bind([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], extra.parts?.[i])
       b.bone.push(w[0], w[1], w[2], w[3])
       b.weight.push(w[4], w[5], w[6], w[7])
+      // A second color and two more numbers, which only painted sheets have a use for.
+      if (extra.dye) b.dye.push(...extra.dye(i))
+      if (extra.mark) b.mark.push(extra.mark[i * 2], extra.mark[i * 2 + 1])
     }
     for (let i = 0; i < idx.length; i++) b.idx.push(idx[i] + at)
   }
-  // The same parts in polished gold. Its uv tells the shader of `claw`.
-  gilded(): Hide {
+  // The same parts in polished gold, or in brushed metal of any color. Their uv tells the
+  // shader of `claw`.
+  gilded() {
+    return this.plated(4)
+  }
+  forged() {
+    return this.plated(6)
+  }
+  private plated(grade: number): Hide {
     const gilt: Hide = Object.create(this)
     gilt.put = (finish, pos, idx, col, extra = {}) =>
-      this.put(finish, pos, idx, col, finish === 'claw' ? { ...extra, uv: Array.from({ length: (pos.length / 3) * 2 }, (_, i) => (i % 2 ? 4 : 0)) } : extra)
+      this.put(finish, pos, idx, col, finish === 'claw' ? { ...extra, uv: Array.from({ length: (pos.length / 3) * 2 }, (_, i) => (i % 2 ? grade : 0)) } : extra)
     return gilt
   }
   finish(materials: Materials, skeleton?: T.Skeleton, mirror = false) {
@@ -135,6 +145,8 @@ export class Hide {
       g.setAttribute('normal', new T.Float32BufferAttribute(flip(b.nor), 3))
       g.setAttribute('color', new T.Float32BufferAttribute(b.col, 3))
       g.setAttribute('uv', new T.Float32BufferAttribute(b.uv, 2))
+      if (b.dye.length) g.setAttribute('dye', new T.Float32BufferAttribute(b.dye, 3))
+      if (b.mark.length) g.setAttribute('mark', new T.Float32BufferAttribute(b.mark, 2))
       const idx = mirror ? b.idx.slice() : b.idx
       if (mirror) for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]]
       g.setIndex(idx)
@@ -157,7 +169,7 @@ export class Hide {
       mesh = skinned
     } else mesh = new T.Mesh(g, materials[finish])
     const airy = finish === 'light' || finish === 'water' || finish === 'flame'
-    mesh.castShadow = !airy && finish !== 'gauze'
+    mesh.castShadow = !airy && finish !== 'gauze' && finish !== 'veil'
     mesh.receiveShadow = !airy
     return mesh
   }

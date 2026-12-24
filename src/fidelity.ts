@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Materials } from './mesh.ts'
 import { groomed, strandMaterial } from './groom.ts'
 import { complete } from './thin.ts'
-import { gem, plated, plume, sail } from './scales.ts'
+import { dust, gem, plated, plume, sail } from './scales.ts'
 
 export const samples = 16
 
@@ -24,6 +24,7 @@ export function stillFinishes(materials: Materials) {
     [materials.sail, sail(true)],
     [materials.vane, plume(true)],
     [materials.gem, gem(true)],
+    [materials.dust, dust(true)],
     [materials.hair, strandMaterial(true)],
   ])
 }

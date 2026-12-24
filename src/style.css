@@ -2672,10 +2672,10 @@ dialog.comparing {
   height: clamp(66px, 10.6svh, 112px);
   object-fit: cover;
 }
-#body.tiles {
+:is(#body, #crown, #wings, #tail).tiles {
   gap: 5px;
 }
-#body.tiles button {
+:is(#body, #crown, #wings, #tail).tiles button {
   font-size: 10.5px;
   letter-spacing: -0.2px;
 }

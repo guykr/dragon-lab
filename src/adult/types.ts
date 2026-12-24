@@ -55,7 +55,18 @@ export interface Kit {
   bone: (t: number) => Rgb
   spike: ReturnType<typeof spiker>
   wool: (p: V, s: Sample) => number // where a pelt grows, see `coverage`
+  // Gears, blades and orbiting stars. Whoever draws one leaves it here and the rig sets it going.
+  turning: Spinner[]
   worn?: (root: V, color: Rgb) => Rgb // a lock of hair or feather under a bold skin pattern
+}
+// A part that turns by itself around `axis`, in turns per second. Drawn around its middle and
+// placed `at`, on the head, the end of the tail nearest to it or the wing it was drawn for.
+export interface Spinner {
+  hide: Hide
+  at: V
+  on?: 'head' | 'tail'
+  axis: V
+  speed: number
 }
 export type Paint = { top: Rgb; groove: Rgb; edge?: Rgb }
 export interface Coating {
@@ -164,6 +175,10 @@ export interface Head {
 }
 export interface WingShape {
   plate?: Body['plate']
+  // Where the body's own shoulder ends and the wing begins, on its sheet, how thick it is
+  // there, and what grows or is strapped around it. See `roots.ts`.
+  // `on` follows its arm, for a round hatchling that hides the first stretch of it.
+  root?: { to: V; on?: V[]; r: number; dress?: 'feather' | 'tuft' | 'gem' | 'star' | 'plate' | 'fur' }
   socket: V
   k: number
   grain?: number

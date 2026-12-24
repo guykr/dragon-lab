@@ -59,7 +59,7 @@ export function dressing<K extends { rng: () => number }>(kit: K, dress: (kit: K
   keep()
 }
 
-const attributes = ['position', 'normal', 'color', 'uv', 'skinIndex', 'skinWeight'] as const
+const attributes = ['position', 'normal', 'color', 'uv', 'skinIndex', 'skinWeight', 'dye', 'mark'] as const
 // Work out one list of numbers, or read what the worker found.
 export function worked<A extends ArrayBufferView>(make: () => A | undefined): A | undefined {
   if (playing) return next<A | undefined>()
@@ -75,7 +75,7 @@ export function nextGeometry(three: typeof T) {
   g.setIndex(new three.BufferAttribute(next<Uint32Array>(), 1))
   for (const k of attributes) {
     const data = next<Float32Array | undefined>()
-    const size = k === 'uv' ? 2 : k.startsWith('skin') ? 4 : 3
+    const size = k === 'uv' || k === 'mark' ? 2 : k.startsWith('skin') ? 4 : 3
     if (data) g.setAttribute(k, new three.BufferAttribute(data, size))
   }
   return g

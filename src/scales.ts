@@ -215,7 +215,16 @@ export function plated(kind: 'crust' | 'slick' | 'claw', still = false) {
         float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);
         totalEmissiveRadiance+=heat+sqrt(diffuseColor.rgb)*rim*${wet ? 'vec3(.05,.085,.11)' : 'vec3(.06,.04,.03)'};
         // Light soaks into young skin and softens the edge of every shadow.
-        ${claw ? `if(fine.y>3.9){
+        ${claw ? `if(fine.y>5.9){
+          // Brushed metal, which mirrors the same room in its own color.
+          vec3 room=reflect(-eyeward,normal);
+          float shine=smoothstep(.1,.42,room.y)*(1.-smoothstep(.5,.95,room.y))+.6*smoothstep(.74,.97,room.x*.5+room.z*.75+.12);
+          float brush=n3(restP*vec3(24.,210.,24.))-.5;
+          vec3 sheen=mix(diffuseColor.rgb,vec3(1.),.22);
+          roughnessFactor=.36+.16*brush;metalnessFactor=.5;
+          diffuseColor.rgb*=1.+.16*brush*focus;
+          totalEmissiveRadiance+=heat*.6+diffuseColor.rgb*(.1+.5*shine)+sheen*shine*(.15+.1*brush);
+        }else if(fine.y>3.9){
           // Polished metal, for crowns: it mirrors a bright room above and a warm floor.
           vec3 room=reflect(-eyeward,normal);
           float shine=smoothstep(.15,.45,room.y)*(1.-smoothstep(.55,.95,room.y))+.7*smoothstep(.8,.97,room.x*.5+room.z*.75+.12);
@@ -567,9 +576,14 @@ export function flame() {
         float facing=abs(dot(normalize(eyeN),normalize(eyeP)));
         float wisp=n3(restP*vec3(7.,3.4,7.)-vec3(0.,clock*2.2,0.));
         float body=smoothstep(.08,.7,facing+.3*(wisp-.5));
-        vec3 core=mix(sqrt(vColor.rgb),vColor.rgb,smoothstep(0.,.5,climb.y));
-        diffuseColor.rgb=mix(vColor.rgb*vec3(1.,.55,.45),core,body*(1.-.5*climb.y));
-        diffuseColor.a=clamp(body*(1.3-.55*climb.y)*(.75+.6*wisp),0.,.97);
+        // Bright inside, deep at the rim, in threads that rise and tear off near the top.
+        float thread=n3(restP*vec3(15.,5.,15.)-vec3(0.,clock*3.4,0.))*.6+wisp*.4;
+        float heat=clamp(body*1.15-climb.y*.72+(thread-.5)*1.1,0.,1.);
+        vec3 deep=vColor.rgb*vColor.rgb*vec3(.95,.5,.55)+vColor.rgb*vec3(.12,.04,.05);
+        vec3 core=mix(vColor.rgb,min(sqrt(vColor.rgb)*1.12+vec3(.12,.08,.02),vec3(1.12)),smoothstep(.45,.95,heat));
+        diffuseColor.rgb=mix(deep,core,smoothstep(.02,.5,heat));
+        float torn=smoothstep(-.16,.1,thread-.92*smoothstep(.45,1.05,climb.y)+.22*body);
+        diffuseColor.a=clamp(body*(1.35-.4*climb.y)*(.72+.6*wisp),0.,.98)*torn;
       `,
       )
   }
@@ -606,12 +620,191 @@ export function gauze() {
         float rung=film.y*(9.+9.*h31(vec3(floor(lane+.5),1.,2.)))+h31(vec3(floor(lane+.5),4.,2.))*3.+wander*2.2;
         float crossv=1.-smoothstep(.0,.07,abs(fract(rung)-.5));
         float rim=1.-smoothstep(.0,.035,min(min(film.x,1.-film.x)*1.4,1.-film.y));
-        float vein=clamp(longv+.45*crossv+rim*1.3,0.,1.);
+        // A dark cell near the tip, and a dusky band behind it.
+        float cellmark=smoothstep(.1,.05,length(vec2((film.y-.84)*1.1,(film.x-.1)*.42)));
+        float dusk=.4*smoothstep(.1,.0,abs(film.y+.08*sin(film.x*9.)-.7))*smoothstep(1.,.3,film.x);
+        float vein=clamp(longv+.45*crossv+rim*1.3+cellmark,0.,1.);
         vec3 tint=.5+.5*cos(6.283*(facing*1.1+film.y*.7+vec3(.0,.33,.62)));
         vec3 base=diffuseColor.rgb;
-        diffuseColor.rgb=mix(base*.75+tint*.3,base*.2,vein);
-        diffuseColor.a=mix(.34+.3*(1.-facing),.95,vein);
-        totalEmissiveRadiance+=(base*.12+tint*.1)*(1.-vein);
+        diffuseColor.rgb=mix(mix(base*.62+tint*.42,base*.4,dusk),base*.17,vein);
+        diffuseColor.a=mix(.5+.3*(1.-facing)+.3*dusk,.96,vein);
+        totalEmissiveRadiance+=(base*.08+tint*tint*.16)*(1.-vein);
+      `,
+      )
+  }
+  return mat
+}
+
+// Reads the extra numbers of a painted sheet. `cell` counts veins across it and runs from
+// zero at the root to one at the hem, `ink` is its second color.
+const sheeted = (shader: { vertexShader: string }) =>
+  (shader.vertexShader =
+    'attribute vec3 dye; attribute vec2 mark; varying vec2 cell,spot; varying vec3 ink,restP;\n' +
+    shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n cell=uv;ink=dye;spot=mark;restP=position;'))
+const painted = 'varying vec2 cell,spot; varying vec3 ink,restP;\n'
+const lit = `
+        vec3 through=vec3(0.);
+        #if NUM_DIR_LIGHTS > 0
+        for(int i=0;i<NUM_DIR_LIGHTS;i++)
+          through+=directionalLights[i].color*max(0.,-dot(normal,directionalLights[i].direction));
+        #endif
+`
+
+// The powdery wing of a moth, painted pixel by pixel: veins, zigzag bands, a dark hem with
+// pale crescents and an eye. `mark` is the way from the middle of that eye, whose radius is one.
+export function dust(still = false) {
+  const look = { vertexColors: true, side: T.DoubleSide, roughness: 0.8 }
+  const mat = still
+    ? new T.MeshPhysicalMaterial({ ...look, sheen: 0.4, sheenColor: 0xfff0e0, sheenRoughness: 0.42 })
+    : new T.MeshStandardMaterial(look)
+  mat.customProgramCacheKey = () => (still ? 'dust-still' : 'dust')
+  mat.onBeforeCompile = (shader) => {
+    grainy(shader)
+    sheeted(shader)
+    shader.fragmentShader =
+      painted +
+      noise +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+        vec3 ground=min(vColor.rgb,vec3(1.)),dark=ground*vec3(.1,.075,.09)+.004,pale=mix(sqrt(ground),vec3(1.,.96,.88),.6);
+        float s=cell.y,lane=fract(cell.x),seam=min(lane,1.-lane),own=h31(vec3(floor(cell.x),3.,9.));
+        float cloud=n3(restP*2.4),px=max(fwidth(cell.x),1.e-4),py=max(fwidth(s),1.e-4);
+        // Scales lie in rows like shingles, and catch the light one by one.
+        float width=length(fwidth(restP))${still ? '*.3' : '*afar'},near=1.-smoothstep(.004,.022,width);
+        float grit=n3(restP*64.)*.45+n3(restP*158.)*.55;
+        vec3 c=ground*(.84+.34*cloud);
+        // Every band turns at a vein.
+        float zig=s+.035*abs(lane-.5)*2.+.07*(cloud-.5);
+        float inner=smoothstep(.024+py,.024,abs(zig-.31)),wide=smoothstep(.055,.0,abs(zig-.735)),line=smoothstep(.009+py,.009,abs(zig-.79));
+        c=mix(c,dark*2.2,.5*smoothstep(.31,.02,zig));
+        c=mix(c,dark,.72*inner);
+        c=mix(c,pale,.5*smoothstep(.03+py,.03,abs(zig-.365)));
+        c=mix(c,mix(ink,pale,.25),.62*wide);
+        c=mix(c,dark,.75*line);
+        // The hem, with a crescent in every cell.
+        float hem=smoothstep(.862,.862+.02+py,zig-.018*own);
+        c=mix(c,dark,.88*hem);
+        vec2 bow=vec2((lane-.5)*1.25,(s-.935)*9.5);
+        float rim=max(.03,fwidth(bow.y)+fwidth(bow.x));
+        float moon=smoothstep(.36+rim,.36,length(bow))*smoothstep(.3,.3+rim,length(bow-vec2(0.,.17)));
+        c=mix(c,mix(ink,pale,.55),.95*moon);
+        // Veins thin out toward the hem and fork before they reach it.
+        float thick=mix(.05,.018,s);
+        float vein=smoothstep(thick+px,thick,seam)+smoothstep(.62,.72,s)*(1.-hem)*smoothstep(.016+px,.016,abs(lane-.5-.12*(1.-s)*(own-.5)));
+        c=mix(c,dark*1.6,.7*min(1.,vein)*(1.-.5*hem));
+        // The eye: a pale and a dark ring around a colored iris, with a light in it.
+        float r=length(spot)*(1.+.05*(n3(restP*7.)-.5)),e=max(fwidth(length(spot)),.012);
+        if(r<1.4){
+          vec3 iris=mix(ink*1.15,pale,smoothstep(.36,.84,r)*.45)*(.8+.4*n3(vec3(atan(spot.y,spot.x)*7.,r*2.,3.)));
+          vec3 eye=mix(iris,dark*.6,smoothstep(.44+e,.44,r));
+          eye=mix(eye,mix(ink,vec3(.5,.7,1.),.45),.8*smoothstep(.36+e,.36,r)*smoothstep(.2,.2+e*2.,length(spot-vec2(.1,.12))));
+          eye=mix(eye,vec3(1.,.98,.94),smoothstep(.1+e,.1,length(spot-vec2(-.17,-.17))));
+          eye=mix(eye,dark*.6,smoothstep(.8,.8+e,r));
+          eye=mix(eye,pale,smoothstep(1.,1.+e,r));
+          c=mix(eye,c,smoothstep(1.12,1.12+e*2.,r));
+        }
+        c*=mix(1.,.68+.64*grit,.35+.65*near);
+        ${still ? 'float shingle=n3(vec3(cell.x*46.,s*190.,1.));c*=.82+.36*shingle;' : ''}
+        diffuseColor.rgb=c;
+        float relief=vein*.012+grit*.004*near;
+      `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+        #include <normal_fragment_maps>
+        vec3 du=dFdx(-vViewPosition),dv=dFdy(-vViewPosition);
+        vec3 ca=cross(dv,normal),cb=cross(normal,du);
+        float area=dot(du,ca);
+        vec3 slope=ca*dFdx(relief)+cb*dFdy(relief);
+        slope*=sign(area)/max(abs(area),1.e-7);
+        vec3 eyeward=normalize(vViewPosition);
+        slope*=smoothstep(.04,.42,abs(dot(normal,eyeward)));
+        normal=normalize(normal-slope/max(1.,length(slope)*1.4));
+        ${lit}
+        // The powder turns color toward the edge of what you see.
+        float graze=pow(1.-clamp(abs(dot(normal,eyeward)),0.,1.),2.);
+        totalEmissiveRadiance+=c*through*.26+mix(ink,vec3(1.),.3)*graze*(.05+.13*grit)+c*.05;
+      `,
+        )
+  }
+  return mat
+}
+
+// Clear, flowing sheets. mark.y picks the fin of a koi (0) or a piece of night sky (1), and
+// mark.x moves its pattern, so every dragon has its own. The clock makes stars twinkle.
+export function veil() {
+  const clock = { value: 0 }
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, roughness: 0.34 })
+  mat.userData.clock = clock
+  mat.customProgramCacheKey = () => 'veil'
+  mat.onBeforeCompile = (shader) => {
+    grainy(shader)
+    sheeted(shader)
+    shader.uniforms.clock = clock
+    shader.fragmentShader =
+      'uniform float clock;' +
+      painted +
+      noise +
+      shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        `
+        #include <normal_fragment_maps>
+        vec3 ground=min(vColor.rgb,vec3(1.)),eyeward=normalize(vViewPosition);
+        float s=cell.y,lane=fract(cell.x),px=max(fwidth(cell.x),1.e-4),facing=abs(dot(normal,eyeward));
+        ${lit}
+        if(spot.y<.5){
+          vec3 at=restP+spot.x;
+          // Fine rays that split twice on their way to the hem.
+          float seam=min(lane,1.-lane),half1=abs(lane-.5),quarter=abs(abs(lane-.5)-.25);
+          float ray=smoothstep(.05+px,.045*(1.-.6*s),seam)+.8*smoothstep(.28,.36,s)*smoothstep(.028+px,.026,half1)+.6*smoothstep(.56,.66,s)*smoothstep(.02+px,.018,quarter);
+          ray=min(1.,ray);
+          // Red on white, with a few drops of ink.
+          float wash=n3(at*.95)*.68+n3(at*2.3+9.)*.24+n3(at*7.)*.08;
+          float red=smoothstep(.45,.485,wash+.12*(.45-s)),sumi=smoothstep(.655,.69,n3(at*1.35+31.)*.8+n3(at*4.6+5.)*.2);
+          vec3 c=mix(ground,ink,red*.95);
+          c=mix(c,vec3(.018,.02,.035),sumi*.92);
+          // Scales over the fleshy root, rimmed with light.
+          vec2 tile=vec2(cell.x*2.,s*30.);
+          tile.x+=.5*mod(floor(tile.y),2.);
+          vec2 q=fract(tile)-vec2(.5,.0);
+          float dome=length(q*vec2(1.,.92)),scaly=1.-smoothstep(.2,.46,s+.1*(wash-.5));
+          float edge=smoothstep(.36,.5,dome)*(1.-smoothstep(.5,.62,dome));
+          c*=1.+scaly*(.5*edge-.36*smoothstep(.5,.75,dome));
+          c=mix(c,vec3(1.),.22*scaly*edge);
+          c*=(.8+.42*n3(vec3(cell.x*4.,s*3.,2.)))*(1.-.24*ray*(1.-s));
+          c=mix(c,mix(c,vec3(1.),.5),.5*ray*s);
+          float frayed=smoothstep(1.02,.985,s+.03*n3(vec3(cell.x*9.,1.,1.)));
+          // The hem is dipped in the darker color.
+          c=mix(c,ink*.62,.8*smoothstep(.9,.975,s+.05*(wash-.5)));
+          diffuseColor.rgb=c;
+          diffuseColor.a=clamp(mix(1.,.74,smoothstep(.3,.96,s))+.26*ray+.2*max(red,sumi)+.2*(1.-facing),0.,1.)*(.35+.65*frayed);
+          float gloss=pow(1.-facing,2.5);
+          totalEmissiveRadiance+=c*through*(.12+.14*s)+mix(c,vec3(1.),.4)*gloss*.1;
+        }else{
+          // A window on the night: slow clouds of light, near and far stars, a bright hem.
+          vec3 at=restP+spot.x;
+          float drift=clock*.02;
+          float fog=n3(at*1.3+vec3(drift,0.,-drift))*.6+n3(at*3.1+vec3(7.,-drift*2.,2.))*.3+n3(at*8.)*.1;
+          float band=smoothstep(.42,.74,fog);
+          vec3 c=mix(ground*.55,ink,band*.8);
+          c=mix(c,vec3(1.,.93,1.),.55*smoothstep(.68,.86,fog));
+          float stars=0.;
+          for(int k=0;k<2;k++){
+            vec3 p=at*(k==0?5.5:12.)+float(k)*17.,id=floor(p);
+            float roll=h31(id),roll2=h31(id+19.);
+            vec3 o=fract(p)-.5-(vec3(roll2,fract(roll*71.),fract(roll*133.))-.5)*.5;
+            float beat=.62+.38*sin(clock*(1.2+3.*roll2)+roll*40.);
+            stars+=step(k==0?.62:.7,roll)*beat*(k==0?1.:.7)*exp(-dot(o,o)*(k==0?150.:110.));
+          }
+          float seam=min(lane,1.-lane),rib=smoothstep(.05,.0,seam)*(1.-s*.4);
+          float hem=smoothstep(.9,1.,s);
+          diffuseColor.rgb=c*.4;
+          diffuseColor.a=clamp(.9+.1*band-.08*s+.2*hem+.2*rib+stars,0.,.98);
+          totalEmissiveRadiance+=c*(.42+.4*band)+mix(ink,vec3(1.),.45)*(.85*hem*hem+.35*rib)+vec3(1.,.96,.9)*stars*1.7+ink*.35*pow(1.-facing,2.);
+        }
       `,
       )
   }

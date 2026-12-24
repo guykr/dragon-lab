@@ -45,8 +45,13 @@ const gifts: Partial<Record<keyof typeof traits, Gift[]>> = {
     { sky: 4, guard: 4 },
     { sky: -14, guard: 5, might: 3 },
     { sky: 7, speed: 3 },
+    { sky: 5, guard: 5 },
+    { sky: 5, speed: 5 },
+    { sky: 3, magic: 6 },
+    { sky: 5, might: 4 },
+    { sky: 4, magic: 6 },
   ],
-  tail: [{ charm: 5 }, { magic: 6 }, { speed: 6 }, { magic: 4, guard: 2 }, { guard: 6 }, { charm: 5 }, { might: 7 }, { speed: 2 }],
+  tail: [{ charm: 5 }, { magic: 6 }, { speed: 6 }, { magic: 4, guard: 2 }, { guard: 6 }, { charm: 5 }, { might: 7 }, { speed: 2 }, { guard: 6 }, { speed: 4, sky: 3 }, { magic: 6 }, { charm: 3, magic: 3 }, { charm: 6 }],
   pattern: [
     { charm: 3 },
     { speed: 3 },
@@ -60,7 +65,7 @@ const gifts: Partial<Record<keyof typeof traits, Gift[]>> = {
     { charm: 5 },
   ],
 }
-const crowns: Gift[] = [{ magic: 4, charm: 2 }, { might: 7 }, { magic: 7 }, { charm: 7 }, { might: 4, guard: 3 }, { charm: 6, speed: 2 }, { speed: 3 }]
+const crowns: Gift[] = [{ magic: 4, charm: 2 }, { might: 7 }, { magic: 7 }, { charm: 7 }, { might: 4, guard: 3 }, { charm: 6, speed: 2 }, { speed: 3 }, { magic: 5, charm: 3 }, { guard: 4, speed: 4 }, { guard: 4, magic: 4 }, { might: 7 }, { magic: 7 }, { charm: 4, speed: 3 }]
 const rare: Record<string, Gift> = {
   'Twin tails': { might: 9, speed: 5 },
   'Solar halo': { magic: 14 },
@@ -142,6 +147,11 @@ const tails: (Trick | undefined)[] = [
   ['Ribbon Snare', 'Pretty to look at, hard to escape.', 'charm'],
   ['Hammer Swing', 'The ground remembers this one.', 'might'],
   undefined,
+  ['Wind-up Whack', 'Click, click, click and off it goes.', 'guard'],
+  ['Propeller Push', 'Full steam ahead, tail first.', 'speed'],
+  ['Falling Star', 'Make a wish, then duck.', 'magic'],
+  ['Lantern Glow', 'Nobody gets lost on its watch.', 'charm'],
+  ['Hundred Eyes', 'They all look back at you.', 'charm'],
 ]
 const heads: (Trick | undefined)[] = [
   ['Antler Toss', 'Scoops up trouble and throws it far.', 'might'],
@@ -151,6 +161,12 @@ const heads: (Trick | undefined)[] = [
   ['Scimitar Hook', 'Two swift curves, one clean catch.', 'might'],
   ['Bunny Bounce', 'Up, over and gone before you blink.', 'speed'],
   undefined,
+  ['Unicorn Spark', 'One touch and flowers grow.', 'magic'],
+  ['Full Steam', 'Goggles down, all valves open.', 'guard'],
+  ['Crystal Chime', 'Rings so clear that shields crack.', 'magic'],
+  ['Blazing Charge', 'Horns first, fire right behind.', 'might'],
+  ['Moonbeam', 'Soft light with a long reach.', 'magic'],
+  ['Radio Zap', 'It heard your plan before you did.', 'speed'],
 ]
 const flights: (Trick | undefined)[] = [
   ['Feather Gale', 'A single beat bends the trees.', 'sky'],
@@ -160,6 +176,11 @@ const flights: (Trick | undefined)[] = [
   ['Leaf Whirl', 'Autumn, all at once.', 'sky'],
   undefined,
   ['Needle Dart', 'Stops, hovers and strikes.', 'speed'],
+  ['Gear Grinder', 'Every cog turns the same way: yours.', 'guard'],
+  ['Rocket Boost', 'Three, two, one and gone.', 'speed'],
+  ['Prism Burst', 'Splits one ray into seven.', 'magic'],
+  ['Phoenix Dive', 'Burns out and rises again.', 'might'],
+  ['Starfall', 'The night sky, folded and thrown.', 'magic'],
 ]
 const wonders: Record<string, Trick> = {
   'Twin tails': ['Double Swing', 'Dodge one tail and meet the other.', 'might'],
