@@ -73,6 +73,65 @@ async function desktop() {
   await page.waitForFunction((old) => document.querySelector('#crown img').src !== old, before)
   console.log('PASS desktop')
 }
+// Changing the dragon leaves the camera to the person looking.
+async function steady() {
+  const page = await open({ viewport: { width: 1320, height: 852 } })
+  const settled = async () => {
+    // Slider changes wait for a pause before they build.
+    await page.waitForTimeout(250)
+    await page.waitForFunction(() => document.querySelector('[data-eye]')?.getAttribute('aria-busy') === 'false')
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  }
+  const eye = async () => {
+    await settled()
+    const [turn, tilt, half, x, y, z] = (await page.locator('[data-eye]').getAttribute('data-eye')).split(',').map(Number)
+    return { angle: [turn, tilt], half, at: [x, y, z] }
+  }
+  const drag = async () => {
+    await settled()
+    await page.mouse.move(450, 420)
+    await page.mouse.down()
+    await page.mouse.move(610, 390, { steps: 6 })
+    await page.mouse.up()
+    await page.waitForTimeout(1200)
+  }
+  const first = await eye()
+  await drag()
+  const mine = await eye()
+  assert.notDeepEqual(mine.angle, first.angle)
+  for (const [part, value] of [['tail', 2], ['pattern', 1], ['body', 1]]) {
+    await page.click('#part-' + part)
+    await page.click(`#${part} [data-value="${value}"]`)
+    assert.deepEqual(await eye(), mine, part)
+  }
+  await page.click('#reset')
+  assert.deepEqual(await eye(), mine, 'reset traits')
+  // A grown dragon gets the room it needs, and the view stays there afterwards.
+  await page.locator('#age').fill('8')
+  const grown = await eye()
+  assert.deepEqual(grown.angle, mine.angle)
+  assert.ok(grown.half > mine.half)
+  await page.locator('#age').fill('1')
+  assert.deepEqual(await eye(), grown, 'level')
+  await page.click('#light')
+  assert.deepEqual(await eye(), grown, 'light')
+  // A close-up stays with the face, from the same side.
+  await page.click('#part-face')
+  await drag()
+  const near = await eye()
+  await page.locator('#age').fill('8')
+  const face = await eye()
+  assert.deepEqual(face.angle, near.angle)
+  assert.notDeepEqual(face.at, near.at)
+  assert.equal(await page.locator('#portrait').getAttribute('aria-pressed'), 'true')
+  // Another dragon and Reset view start over.
+  await page.click('#fit')
+  assert.deepEqual((await eye()).angle, first.angle)
+  await drag()
+  await page.locator('#lineup button').nth(1).click()
+  assert.deepEqual((await eye()).angle, first.angle)
+  console.log('PASS steady')
+}
 async function phone(width, height) {
   const page = await open({ viewport: { width, height }, isMobile: true, hasTouch: true })
   for (const part of parts) {
@@ -92,7 +151,7 @@ async function phone(width, height) {
   await page.locator('#studio-controls').screenshot({ path: `previews/controls-${width}.png` })
   console.log('PASS phone', width)
 }
-await Promise.all([desktop(), phone(390, 844), phone(322, 586)])
+await Promise.all([desktop(), steady(), phone(390, 844), phone(322, 586)])
 assert.deepEqual(errors, [])
 await browser.close()
 console.log('PASS controls')
