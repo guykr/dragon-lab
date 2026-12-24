@@ -19,9 +19,9 @@ export const traits = {
   ],
   element: ['Bloom', 'Ember', 'Frost', 'Storm', 'Tide'],
   face: ['Classic', 'Griffin', 'Lynx', 'Eastern'],
-  crown: ['Antlers', 'Ram', 'Diadem', 'Axolotl', 'Scimitar', 'Bunny', 'None'],
-  wings: ['Feather', 'Bat', 'Moth', 'Koi', 'Leaf', 'None', 'Lacewing'],
-  tail: ['Plume', 'Flame', 'Fluke', 'Crystal', 'Thorns', 'Ribbon', 'Hammer', 'None'],
+  crown: ['Antlers', 'Ram', 'Diadem', 'Axolotl', 'Scimitar', 'Bunny', 'None', 'Unicorn', 'Goggles', 'Shards', 'Blaze', 'Moon', 'Antenna'],
+  wings: ['Feather', 'Bat', 'Moth', 'Koi', 'Leaf', 'None', 'Lacewing', 'Clockwork', 'Rocket', 'Prism', 'Phoenix', 'Starry'],
+  tail: ['Plume', 'Flame', 'Fluke', 'Crystal', 'Thorns', 'Ribbon', 'Hammer', 'None', 'Wind-up', 'Propeller', 'Star', 'Lantern', 'Peacock'],
   pattern: ['Spots', 'Stripes', 'Stars', 'Plain', 'Patches', 'Leopard', 'Giraffe', 'Zigzag', 'Fade', 'Panda'],
 } as const
 // Shapes that looked too much like a neighbor. Saved dragons keep them, but they
@@ -98,8 +98,8 @@ export const builds = [2, 1, 2, 0, 2, 1, 0, 2, 0, 0, 0, 2, 2]
 export function generate(seed: number): DNA {
   const rand = random(Math.imul(seed, 2654435761)),
     pick = (n: number) => Math.floor(rand() * n),
-    roll = (k: keyof typeof traits, below = 99) => {
-      const list = offered(k).filter((i) => i < below)
+    roll = (k: keyof typeof traits, ...never: string[]) => {
+      const list = offered(k).filter((i) => !never.includes(traits[k][i]))
       return list[pick(list.length)]
     }
   const body = pick(traits.body.length)
@@ -109,9 +109,10 @@ export function generate(seed: number): DNA {
     body,
     element: pick(5),
     // Going without a crown or a tail tip is a choice, so neither is rolled.
-    crown: pick(6),
-    wings: roll('wings', body === 1 ? 5 : undefined),
-    tail: roll('tail', 7),
+    crown: roll('crown', 'None'),
+    // A wyvern has no arms, so it always gets wings that could carry it.
+    wings: body === 1 ? roll('wings', 'None', 'Lacewing') : roll('wings'),
+    tail: roll('tail', 'None'),
     pattern: roll('pattern'),
     span: 80 + pick(46),
     horns: 74 + pick(60),

@@ -135,6 +135,8 @@ function build(kit: Kit): Body {
     pale = mixC(P.warm, P.tip, 0.6)
   const tail: V[] = line.map((p, i) => (i ? at(...p) : Q([860, 655, 0], [905, 634, 0])))
   const ashes = lock(dim(mixC(P.deep, P.skin, 0.8), 0.74), dim(mixC(mixC(P.skin, P.tip, 0.42), P.belly, 0.18), 1))
+  // Short before a cuff or a stalk, or they would hide where the tail goes into it.
+  const trim = (t: number) => (d.tail >= 8 && d.tail <= 11 ? 1 - 0.74 * step(t, 0.36, 0.7) : 1)
   // A pup's locks: longest on the breast, short and close on the legs, so these show.
   function downy(out: Hide, f: Field) {
 // Throat and breast, laid over each other from the chin down.
@@ -150,7 +152,7 @@ function build(kit: Kit): Body {
       mane(out, f, kit, { path: [Q([846, 620, 34 * s], [884, 600, 26 * s]), Q([826, 676, 54 * s], [878, 654, 42 * s]), Q([826, 712, 66 * s], [868, 706, 52 * s]), Q([862, 744, 74 * s], [886, 752, 58 * s])], kind: 'down', count: 380, clumps: 44, rows: 3, spread: 2.8, young: 1, length: (t) => 0.26 - 0.12 * t, width: 0.22, lift: 0.38, curl: [0.04, -0.12, 0], color: ashes })
     }
     // A fluffy tail, fullest at its curled end.
-    mane(out, f, kit, { path: tail, kind: 'down', from: 0.1, to: d.tail === 0 ? 1 : 0.86, count: 720, clumps: 110, rows: 4, spread: Math.PI, young: 1, length: (t) => 0.22 + 0.24 * step(t, 0.1, 0.75), width: 0.19, lift: 0.5, curl: [0, -0.05, 0], color: lock(dim(mixC(P.deep, P.skin, 0.92), 0.95), mixC(mixC(P.skin, P.tip, 0.42), P.belly, 0.18)) })
+    mane(out, f, kit, { path: tail, kind: 'down', from: 0.1, to: d.tail === 0 ? 1 : 0.86, count: 720, clumps: 110, rows: 4, spread: Math.PI, young: 1, length: (t) => (0.22 + 0.24 * step(t, 0.1, 0.75)) * trim(t), width: 0.19, lift: 0.5, curl: [0, -0.05, 0], color: lock(dim(mixC(P.deep, P.skin, 0.92), 0.95), mixC(mixC(P.skin, P.tip, 0.42), P.belly, 0.18)) })
   }
   function fur(out: Hide, f: Field) {
     if (cub) return downy(out, f)
@@ -174,7 +176,7 @@ function build(kit: Kit): Body {
       to: d.tail === 0 ? 1 : 0.84,
       count: 300,
       spread: Math.PI,
-      length: (t) => 0.28 + 0.42 * Math.sin(Math.PI * t ** 1.3),
+      length: (t) => (0.28 + 0.42 * Math.sin(Math.PI * t ** 1.3)) * trim(t),
       width: 0.1,
       lift: 0.42,
       curl: [0, -0.06, 0],

@@ -58,7 +58,8 @@ export function sheet(
       const k = i * (cols + 1) + j
       if (i && j) idx.push(k - cols - 2, k - cols - 1, k, k - cols - 2, k, k - 1)
     }
-  out.put(finish, pos, idx, (k) => col[k], { uv, anchor: anchor ?? edge(0, 0.5) })
+  // The shader of horn and claw would read these as something else.
+  out.put(finish, pos, idx, (k) => col[k], { uv: finish === 'claw' ? undefined : uv, anchor: anchor ?? edge(0, 0.5) })
 }
 
 export function blossom(out: Hide, kit: Kit, p: V, n: V, r: number, tint: Rgb = kit.palette.glow, anchor: V = p) {

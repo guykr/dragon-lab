@@ -22,7 +22,7 @@ test('high fidelity enriches every solid finish a dragon wears', () => {
   const m = finishes()
   const stills = stillFinishes(m)
   // Eyes, light and clear films already look their best live.
-  const exempt = new Set([m.cornea, m.light, m.water, m.flame, m.gauze])
+  const exempt = new Set([m.cornea, m.light, m.water, m.flame, m.gauze, m.veil])
   const names = new Map(Object.entries(m).map(([name, material]) => [material, name]))
   for (let body = 0; body < 26; body++) {
     const { root } = dragon({ ...portraitStudies[body % 3], body: body % 13, face: body % 4, generation: body < 13 ? 7 : 0 }, m, true)

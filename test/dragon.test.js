@@ -43,10 +43,10 @@ test('starter and extreme forms stay finite and within the stage budget', () => 
     variants.push({
       ...generate(i * 25189),
       body: Math.floor(i / 6) % 3,
-      crown: i % 6,
-      wings: (i + 1) % 6,
+      crown: i % traits.crown.length,
+      wings: (i + 1) % traits.wings.length,
       face: i % 4,
-      tail: (i + 3) % 6,
+      tail: (i + 3) % traits.tail.length,
       span: k,
       size: k,
       horns: 200 - k,

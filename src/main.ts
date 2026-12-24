@@ -366,12 +366,13 @@ const parts = {
   build: { title: 'Body', icon: icon('biceps-flexed'), focus: 'body', ranges: ['size', 'trunk', 'neck', 'chest', 'belly', 'hips', 'limbs', 'arms', 'legs'] },
   pattern: { title: 'Skin', icon: icon('brush'), focus: 'body', menu: 'pattern', ranges: [] },
   face: { title: 'Face', icon: icon('smile'), focus: 'face', menu: 'face', detail: 'head', cols: 2, ranges: ['muzzle', 'eyes', 'iris', 'skull'] },
-  crown: { title: 'Crown', icon: icon('crown'), focus: 'face', menu: 'crown', detail: 'head', ranges: ['horns'] },
+  crown: { title: 'Crown', icon: icon('crown'), focus: 'face', menu: 'crown', detail: 'head', cols: 4, ranges: ['horns'] },
   wings: {
     title: 'Wings',
     icon: drawing('<path d="M3 20C3 10 9 4 21 3c-1 4-3 6-6 7 1 3-1 5-4 5 0 3-3 5-8 5Z"/><path d="M3 20C7 14 11 10 15 10"/>'),
     focus: 'body',
     menu: 'wings',
+    cols: 4,
     ranges: ['span', 'sweep'],
   },
   tail: {
@@ -379,6 +380,7 @@ const parts = {
     icon: drawing('<path d="M3 9c1 8 6 11 11 9 4-2 4-7 2-10"/><path d="M16 8c-3-1-4-3-3-6 2 1 3 1 4 0 1 1 2 1 4 0 1 4-1 6-5 6Z"/>'),
     focus: 'body',
     menu: 'tail',
+    cols: 4,
     detail: 'tail',
     ranges: ['heft'],
   },

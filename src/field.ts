@@ -136,6 +136,23 @@ export class Field {
       this.count++
     }
   }
+  // How far out of the nearest mass a point is, and the size of the scales there, before
+  // anything is meshed.
+  nearest([x, y, z]: V) {
+    let best = Infinity,
+      scale = 0.08
+    for (let o = 0; o < this.rows.length; o += STRIDE) {
+      const r = this.rows
+      if (r[o + 17] < 0) continue
+      const [bx, by, bz] = [r[o + 4] - r[o], r[o + 5] - r[o + 1], r[o + 6] - r[o + 2]],
+        [px, py, pz] = [x - r[o], y - r[o + 1], z - r[o + 2]]
+      const len = bx * bx + by * by + bz * bz,
+        t = len > 1e-9 ? Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / len)) : 0
+      const d = Math.hypot(px - t * bx, py - t * by, pz - t * bz) - r[o + 3] - t * (r[o + 7] - r[o + 3])
+      if (d < best) [best, scale] = [d, r[o + 16]]
+    }
+    return { gap: best, scale }
+  }
   // The capsules themselves, for whatever has to know where the flesh is.
   masses() {
     return Array.from({ length: this.count }, (_, i) => {

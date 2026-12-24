@@ -40,7 +40,7 @@ const types = () => run('types', ['node_modules/typescript/bin/tsc', '--noEmit']
 const build = () => run('build', ['node_modules/vite/bin/vite.js', 'build'])
 // Most of the time goes into building dragons, one body after another. The slowest
 // files are cut into parts that take turns with the bodies (test/parts.js), slowest first.
-const parts = { shape: 6, legs: 5, dragon: 4, markings: 4, adult: 4, tape: 4, 'adult-breeds': 2, bare: 2, tails: 2, eyes: 2, growth: 2, beaks: 2, cub: 2, cardcode: 2 }
+const parts = { addons: 4, shape: 6, legs: 5, dragon: 4, markings: 4, adult: 4, tape: 4, 'adult-breeds': 2, bare: 2, tails: 2, eyes: 2, growth: 2, beaks: 2, cub: 2, cardcode: 2 }
 const briefly = { markings: 2, adult: 5, tape: 4, cub: 4, cardcode: 2 }
 async function unit(files, brief = false) {
   const jobs = files.flatMap((f) => {

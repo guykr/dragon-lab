@@ -20,15 +20,12 @@ export function accents(
   function attach(parent: T.Object3D, element: number, region: 'jaw' | 'wing' | 'body') {
     const jaw = region === 'jaw',
       wing = region === 'wing'
-    const surface = parent.children.find(
-      (m): m is T.Mesh =>
-        m instanceof T.Mesh &&
-        (jaw
-          ? m.material === mat.light
-          : wing
-            ? [mat.sail, mat.satin, mat.vane, mat.gauze].includes(m.material as never)
-            : m.material === mat.crust || m.material === mat.slick),
-    )
+    const of = (...list: T.Material[]) => parent.children.find((m): m is T.Mesh => m instanceof T.Mesh && list.includes(m.material as T.Material))
+    const surface = jaw
+      ? of(mat.light)
+      : wing
+        ? (of(mat.sail, mat.satin, mat.vane, mat.gauze, mat.dust, mat.veil) ?? of(mat.gem, mat.claw))
+        : of(mat.crust, mat.slick)
     if (!surface) return
     const { position, normal } = surface.geometry.attributes
     const morph = surface.geometry.morphAttributes.position?.[0]

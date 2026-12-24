@@ -19,9 +19,10 @@ import { heads, plans } from './adult/index.ts'
 import { membranes } from './adult/membranes.ts'
 import { bridging, coverage, furry } from './adult/pelt.ts'
 import { halo } from './adult/mutations.ts'
-import { tailField, tailTip, type TailEnd } from './adult/tails.ts'
+import { collar, fitted, melting, shoulder, shoulders, stained } from './adult/roots.ts'
+import { tailField, tailSize, tailTip, type TailEnd } from './adult/tails.ts'
 import { dye } from './adult/tones.ts'
-import { PART, type Body, type Coating, type Kit } from './adult/types.ts'
+import { PART, type Body, type Coating, type Kit, type Spinner } from './adult/types.ts'
 import { wingShape } from './adult/wings.ts'
 import { silken } from './scales.ts'
 import { babyFace, babyJaw, proportions, unscaled } from './adult/youth.ts'
@@ -119,6 +120,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     bone,
     spike: plan.soft ? tuft : spike,
     wool: () => -1,
+    turning: [],
   }
   kit.wool = coverage(kit)
   if (bold(d.pattern)) kit.worn = (root, color) => mixC(color, marked(color, root, [0, 1, 0], PART.neck), 0.78)
@@ -175,9 +177,23 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     tip: tailLine.getPoint(1).toArray() as V,
     dir: tipDir,
     r: body.tip * stout * heft,
+    back: (x) => tailLine.getPointAt(clamp(1 - x / tailLine.getLength())).toArray() as V,
   }
   const dressed = !body.bareTail?.includes(d.tail)
   if (dressed) tailField(field, kit, end)
+  // The wing is laid out before the body is sculpted, which grows a shoulder toward it.
+  const shape = wingShape(kit)
+  const hung = at(...mixV(plan.wing.at, plan.cub?.wing ?? plan.wing.at, cub))
+  const flat = 1 - 0.3 * youth
+  const wk = shape ? shape.k * plan.wing.size * (d.span / plan.span) ** 0.7 * (0.5 + 0.5 * age + (d.wings === 0 ? 0.12 : pelt ? 0.02 : plan.cub?.plumes ? 0.13 + 0.8 * step(cub, 0.5, 1) : plan.cub?.perched ? 0.11 : 0) * cub) : 1
+  const unfold = new T.Matrix4().makeRotationFromEuler(new T.Euler(plan.wing.roll ?? 0, plan.wing.yaw ?? 0, plan.wing.pitch ?? 0))
+  const w = (x: number, y: number, z: number): V => {
+    const [sx, sy, sz] = shape!.socket
+    return new T.Vector3((x - sx) * wk, (sy - y) * wk * flat, (z - sz) * wk).applyMatrix4(unfold).toArray() as V
+  }
+  const blade = shape && shoulder(field, shape, hung, wk, w),
+    socket = blade?.socket ?? hung
+  if (blade) shoulders(field, kit, blade)
   if (twin) field.mirror(PART.tail)
   const crownless = field.count
   babyFace(field, kit, face.eye, skull)
@@ -551,6 +567,22 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     },
   }
 
+  // The end of the tail runs into the color of what grows there.
+  const trunkPaint = coat.paint
+  const tailKit = d.pattern === FADE ? { ...kit, trim: faded } : kit
+  const ending = dressed && melting(tailKit, end, tailSize(kit, end.r), twin),
+    stain = blade && stained(tailKit, blade),
+    covered = dressed && fitted(kit, end, tailSize(kit, end.r), twin)
+  coat.paint = (p, n, s, q, open) => {
+    const paint = trunkPaint(p, n, s, q, open)
+    return ending && s.part === PART.tail ? ending(paint, p) : stain && s.part !== PART.head ? stain.paint(paint, p) : paint
+  }
+  // Nothing grows under metal.
+  const grown = coat.size
+  coat.size = (p, n, s, q) => ((covered && s.part === PART.tail && covered(p)) || (stain && s.part !== PART.head && stain.bare(p)) ? 0 : grown(p, n, s, q))
+  // What the skin looks like at a point on it.
+  const hide = (p: V, n: V) => coat.paint(p, n, field.sample(...p), kit.unhead(p), field.open(p, n)).top
+
   // The chin wears the fur of the muzzle. A bill stays bare.
   const chinCoat: Coating = !skull.fur && downy && d.face !== 1 && (youth || pelt)
     ? {
@@ -775,7 +807,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     if (belly && cub < 1) bands(belly, flip)
     field.only = undefined
     if (body.spine) dorsal(body.spine, flip)
-    if (dressed) tailTip(torso, field, d.pattern === FADE ? { ...kit, trim: faded } : kit, flip > 0 ? end : { ...end, p: flipZ(end.p), tip: flipZ(end.tip), dir: flipZ(end.dir) })
+    if (dressed) tailTip(torso, field, tailKit, flip > 0 ? end : { ...end, p: flipZ(end.p), tip: flipZ(end.tip), dir: flipZ(end.dir), back: (x) => flipZ(end.back(x)) }, hide)
   }
   body.ornaments(torso, field, skull)
   if (d.body < 10 && body.spine) flourish(torso, field, kit, body.spine.path)
@@ -788,21 +820,28 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   if (infantSkull && plan.fins && d.face !== 1) milkTeeth(torso, field, kit, infantSkull)
   skull.ornaments(cub ? surfaced(torso, field, 0.1 * hs) : torso, field)
   crown(torso, field, kit, skull)
+  if (blade) collar(torso, field, kit, blade, hide)
+
+  // Parts that turn by themselves
+  const turners: { g: T.Group; axis: T.Vector3; rate: number }[] = []
+  const mount = ({ hide, at, axis, speed }: Spinner, parent: T.Object3D, s = 1) => {
+    const g = hide.finish(materials, undefined, s < 0)
+    g.position.set(at[0], at[1], s * at[2])
+    g.name = 'Turning'
+    parent.add(g)
+    turners.push({ g, axis: new T.Vector3(axis[0], axis[1], s * axis[2]).normalize(), rate: s * speed * Math.PI * 2 })
+    return g
+  }
+  const loose = kit.turning.splice(0)
 
   // Wings
   const wings: T.Group[] = []
-  const shape = wingShape(kit)
   if (shape) {
-    const flat = 1 - 0.3 * youth
-    const { size, yaw = 0, pitch = 0, roll = 0 } = plan.wing
-    const wk = shape.k * size * (d.span / plan.span) ** 0.7 * (0.5 + 0.5 * age + (d.wings === 0 ? 0.12 : pelt ? 0.02 : plan.cub?.plumes ? 0.13 + 0.8 * step(cub, 0.5, 1) : plan.cub?.perched ? 0.11 : 0) * cub)
-    const [sx, sy, sz] = shape.socket
-    const turn = new T.Matrix4().makeRotationFromEuler(new T.Euler(roll, yaw, pitch))
-    const v = new T.Vector3()
-    const w = (x: number, y: number, z: number): V =>
-      v.set((x - sx) * wk, (sy - y) * wk * flat, (z - sz) * wk).applyMatrix4(turn).toArray() as V
     const plumage = new Hide()
     plumage.silk = silk[0]
+    // Close to the body an arm wears the scales, the colors and the marks of the shoulder.
+    const grain = field.nearest(socket).scale,
+      near = (p: V) => (blade && !shape.plate ? 1 - step(Math.hypot(...p) / (wk * 100), 0.35, 1.15) : 0)
     const arm = new Field()
     if (shape.arm) {
       shape.arm(arm, w, wk)
@@ -811,16 +850,20 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         paint: (p, n, s, q, open) => {
           const coat = body.coat.paint(p, n, s, q, open)
           // The arm of a pup is bare and as dark as its fingers.
-          return pelt && cub ? { ...coat, top: mixC(coat.top, dim(trim.bone, 0.9), 0.75 * cub) } : coat
+          const own = pelt && cub ? { ...coat, top: mixC(coat.top, dim(trim.bone, 0.9), 0.75 * cub) } : coat
+          const t = near(p),
+            here = t && add(p, socket)
+          if (!here) return own
+          const skin = trunkPaint(here, n, { ...s, part: PART.body, scale: grain }, kit.unhead(here), open)
+          return { top: mixC(own.top, skin.top, t), groove: mixC(own.groove, skin.groove, t), edge: own.edge && skin.edge ? mixC(own.edge, skin.edge, t) : own.edge }
         },
-        size: (p, n, s, q) => (shape.plate ? s.scale : s.scale < 0.062 ? 0 : body.coat.size(p, n, s, q)),
+        size: (p, n, s, q) => (shape.plate ? s.scale : near(p) > 0.12 && !downy && plan.skin !== 'slick' ? Math.max(0.04, grain * (0.35 + 0.5 * near(p))) : s.scale < 0.062 ? 0 : body.coat.size(p, n, s, q)),
       }
       skin(plumage, arm, sleeve, mesh)
       cover(plumage, arm, sleeve, mesh, 0.92, shape.plate)
     }
     membranes(plumage, shape, w, wk, trim, finish, preview)
     shape.ornaments?.(plumage, w, arm)
-    const socket = at(...mixV(plan.wing.at, plan.cub?.wing ?? plan.wing.at, cub))
     const pairs = d.mutation === 'Seraph wings' ? [0, 1] : [0]
     for (const pair of pairs)
       for (const s of [-1, 1]) {
@@ -836,6 +879,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
         g.rotation.z -= (knob(d, 'sweep') * Math.PI) / 180
         g.userData.rest = g.rotation.clone()
         g.userData.size = g.scale.x
+        for (const part of kit.turning) mount(part, g, s)
         wings.push(g)
       }
   }
@@ -845,6 +889,11 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
   const bite = mouth.finish(materials, skeleton)
   bite.name = 'Bite'
   rig.add(flesh, bite, ...wings)
+  for (const part of loose) {
+    const bone = part.on === 'head' ? head : skeleton.bones[hold(part.at, PART.tail)[1]]
+    const g = mount({ ...part, at: bone.worldToLocal(new T.Vector3(...part.at)).toArray() as V }, bone)
+    if (bone === head) g.scale.divideScalar(hs)
+  }
   // Halos follow the bone their light is seated on.
   const halos = new Map<T.Object3D, { at: V; size: number }[]>()
   for (const { at, size, head: worn } of body.halos ?? []) {
@@ -896,7 +945,8 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
     // The gaze aims from the resting pose, so a gesture never feeds into it.
     moveBody(rig)
     legs.solve(rig, standing)
-    materials.flame.userData.clock.value = t
+    materials.flame.userData.clock.value = materials.veil.userData.clock.value = t
+    for (const { g, axis, rate } of turners) g.quaternion.setFromAxisAngle(axis, (rate * t) % (Math.PI * 2))
     chest.scale.set(1 + 0.014 * breath, 1 + 0.018 * breath, 1 + 0.026 * breath)
     head.position.copy(seat)
     head.position.y += 0.018 * breath

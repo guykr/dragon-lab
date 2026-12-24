@@ -1,5 +1,5 @@
 import { cornea } from './eyes.ts'
-import { flame, gauze, gem, plated, plume, sail, water } from './scales.ts'
+import { dust, flame, gauze, gem, plated, plume, sail, veil, water } from './scales.ts'
 import { isHair, strandMaterial } from './groom.ts'
 import { unthin } from './thin.ts'
 import * as T from 'three'
@@ -32,6 +32,8 @@ export function finishes() {
     gem: gem(),
     flame: flame(),
     gauze: gauze(),
+    dust: dust(),
+    veil: veil(),
     satin: make(0.59),
     gloss: make(0.22),
     gold: make(0.34, 0.34),

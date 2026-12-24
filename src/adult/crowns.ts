@@ -2,7 +2,10 @@ import type { Field } from '../field.ts'
 import type { V } from '../mesh.ts'
 import { add, cross, crystal, curve, dim, mixC, mixV, step, sub, thorn, unit, vane, type Hide, type Rgb } from '../plating.ts'
 import { coronet, plumed } from './chick.ts'
+import { antenna, goggles, stacks, type Brow } from './clockwork.ts'
 import { shifted } from './cub.ts'
+import { burning, moon, shards, unicorn } from './magic.ts'
+import { random } from '../dna.ts'
 import { hex } from './tones.ts'
 import type { Head, Kit } from './types.ts'
 import { blossom, leaf, sheet } from './webs.ts'
@@ -22,6 +25,19 @@ export function crown(out: Hide, f: Field, kit: Kit, head: Head) {
 
   if (d.crown === 6) return
   if (d.crown === 4 && head.rooted) return head.scimitar(out, f)
+  if (d.crown > 6 && d.crown !== 10) {
+    // These sit on the skull itself, wherever its age has put it. `q` is a percent of its length.
+    const core = mixV(h(seat.brow[0] * 0.4 + seat.horn[0] * 0.6, seat.brow[1] + 24 * seat.u), kit.face(-0.2, 0.12), kit.cub)
+    const brow: Brow = { skin: (dir) => f.cast(core, unit(dir)), q: u + (0.021 * kit.hs - u) * kit.cub, anchor: f.cast(core, [0, 1, 0]) }
+    if (d.crown === 7) unicorn(out, f, kit, brow)
+    else if (d.crown === 8) {
+      goggles(out, f, kit, brow)
+      for (const s of [1, -1]) stacks(out, kit, brow, s)
+    } else if (d.crown === 9) shards(out, f, kit, brow)
+    else if (d.crown === 11) moon(out, f, kit, brow)
+    else antenna(out, f, kit, brow)
+    if (d.crown !== 11) return
+  }
   if (kit.cub) {
     // The horns of a cub grow from its own round skull.
     const ear = d.crown === 3 || d.crown === 5
@@ -115,7 +131,7 @@ export function crown(out: Hide, f: Field, kit: Kit, head: Head) {
       for (const layer of [0, 1])
         sheet(
           out,
-          layer ? 'sail' : 'slick',
+          layer ? 'sail' : 'claw',
           (t, v) => {
             const o = line.getPoint(t).toArray() as V,
               along = line.getTangent(t).toArray() as V
@@ -132,12 +148,27 @@ export function crown(out: Hide, f: Field, kit: Kit, head: Head) {
           },
           { rows: preview ? 12 : 26, cols: preview ? 6 : 10, lanes: 3, anchor },
         )
+      // Short fur over the back of the ear, longer along its edge and dark at the tip.
+      const fur = random(d.seed ^ 0xea2)
+      for (let k = 0, K = preview ? 44 : 440; k < K; k++) {
+        const rim = k % 3 === 0,
+          t = 0.03 + 0.93 * fur(),
+          x = rim ? (k % 2 ? 1 : -1) * 0.97 : 1.9 * (fur() - 0.5)
+        const o = line.getPoint(t).toArray() as V,
+          along = line.getTangent(t).toArray() as V
+        const face = unit(cross(along, [0.35, 0, -s])),
+          across = unit(cross(along, face))
+        const p = add(add(o, across, x * half(t)), face, -0.78 * half(t) * (1 - x * x))
+        const coat = mixC(mixC(P.skin, P.warm, 0.24 + 0.12 * fur()), P.deep, 0.75 * step(t, 0.7, 1))
+        vane(out, p, add(add(along, across, 0.4 * x), face, rim ? 0.05 : -0.16), across, (rim ? 13 : 10) * (0.75 + 0.5 * fur()) * u * (0.4 + 0.6 * grow), 3.5 * u * (0.4 + 0.6 * grow), (v) => mixC(dim(coat, 0.94), rim ? mixC(coat, P.tip, 0.4) : coat, v), { kind: 2, rows: 3, seed: k % 16, point: 0.75, curl: rim ? [0, 0, 0] : add([0, 0, 0], face, 0.12), anchor })
+      }
       for (let k = 0; k < (preview ? 5 : 12); k++) {
         const o = E(-8 + 16 * rng(), -4 + 8 * rng(), 4)
         vane(out, o, [0.6, 0.8, 0.35 * s], [0, 0, 1], (14 + 10 * rng()) * u, 2.6 * u, (t) => mixC(P.warm, P.tip, t), { kind: 2, rows: 4, seed: k, point: 0.8, curl: [0.2, -0.1, 0], anchor })
       }
       thorn(out, [H(-10, -4, -6), H(0, 14, -4), H(14, 26, -4)], r([5.5, 4.4, 0.3]), keratin, { steps: 12, sides: 9, anchor: H(-10, -8, -6) })
-    } else {
+    } else if (d.crown === 10) burning(out, kit, H, u)
+    else {
       // Diadem: horns folded back below a gold circlet.
       thorn(out, [H(-4, -6, -2), H(18, 8, 12), H(46, 18, 22), H(76, 36, 22)], r([9.5, 9, 6.4, 0.3]), keratin, {
         sides: preview ? 8 : 13,
@@ -153,13 +184,14 @@ export function crown(out: Hide, f: Field, kit: Kit, head: Head) {
 }
 
 // A gold band across the brow with rising points and one stone.
-export function circlet(out: Hide, f: Field, kit: Kit, seat: Head['seat'], size: number) {
+export function circlet(plain: Hide, f: Field, kit: Kit, seat: Head['seat'], size: number) {
+  const out = plain.gilded()
   const { h, hk, palette: P, preview } = kit
   const { brow, horn, u: per } = seat
-  if (plumed(kit)) return coronet(out, f, kit)
-  if (kit.cub) return tiara(out, f, kit)
+  if (plumed(kit)) return coronet(plain, f, kit)
+  if (kit.cub) return tiara(plain, f, kit)
   const u = per * hk * size
-  const gold = (t: number, a = 0): Rgb => mixC(hex('7c4d16'), hex('f0c266'), 0.35 + 0.45 * Math.abs(Math.cos(a + 0.5)) + 0.2 * t)
+  const gold = (t: number, a = 0): Rgb => mixC(hex('9a611c'), hex('ffd67c'), 0.35 + 0.45 * Math.abs(Math.cos(a + 0.5)) + 0.2 * t)
   const at = (z: number, lift = 0): V => {
     const v = Math.abs(z)
     // Dips to a point on the forehead and rises to the horns.
@@ -168,8 +200,8 @@ export function circlet(out: Hide, f: Field, kit: Kit, seat: Head['seat'], size:
   }
   const anchor = at(0)
   for (const [dy, r] of [
-    [0, 2.1],
-    [5 * per, 1.3],
+    [0, 2.5],
+    [7 * per, 1.5],
   ])
     thorn(out, Array.from({ length: 11 }, (_, i) => at((i - 5) / 5, dy)), [r * u, r * u], gold, {
       steps: preview ? 16 : 34,
@@ -189,7 +221,24 @@ export function circlet(out: Hide, f: Field, kit: Kit, seat: Head['seat'], size:
     )
   })
   const stone = add(at(0), [-0.6 * u, 3.4 * u, 0])
-  crystal(out, stone, [-0.55, -1, 0], 10 * u, 3.4 * u, (t) => mixC(dim(P.glow, 0.6), P.glow, t), anchor)
+  crystal(plain, stone, [-0.55, -1, 0], 12 * u, 4.2 * u, (t) => mixC(dim(P.glow, 0.6), P.glow, t), anchor)
+  // Pearls between two bands, a cut stone at the foot of every point and a bead on its tip.
+  const pearls = preview ? 9 : 19
+  for (let i = 0; i < pearls; i++) {
+    const z = (i / (pearls - 1)) * 1.9 - 0.95,
+      o = at(z, 3.5 * per)
+    if (Math.abs(z) > 0.05) thorn(plain, [add(o, [0, -1.5 * u, 0]), o, add(o, [0, 1.5 * u, 0])], [0, 1.6 * u, 1.6 * u, 0], () => mixC(hex('fff4e6'), P.tip, 0.15), { steps: 6, sides: 8, finish: 'gem', anchor })
+  }
+  points.forEach((z, i) => {
+    const L = [36, 23, 23, 15, 15][i] * u,
+      o = at(z, 1),
+      top = add(o, [0.42 * L, 0.98 * L, 0]),
+      n = f.normal(...o)
+    if (z) crystal(plain, add(add(o, [0.02 * L, 0.2 * L, 0]), n, 1.2 * u), n, 3.4 * u, 2.7 * u, () => (i % 2 ? mixC(P.glow, [1, 1, 1], 0.15) : mixC(kit.eye, [1, 1, 1], 0.1)), anchor)
+    thorn(out, [add(top, [0, -2 * u, 0]), top, add(top, [0, 2 * u, 0])], [0, 2 * u, 2 * u, 0], gold, { steps: 6, sides: 8, anchor })
+    // Scrolls lean from one point to the next.
+    for (const s of [1, -1]) if (!preview) thorn(out, [add(o, [0.04 * L, 0.3 * L, 0]), add(add(o, [0.1 * L, 0.5 * L, 0]), [0, 0, s * 3.4 * u]), add(add(o, [0.02 * L, 0.36 * L, 0]), [0, 0, s * 5.6 * u]), add(add(o, [0, 0.18 * L, 0]), [0, 0, s * 4.6 * u])], [1 * u, 0.9 * u, 0.7 * u, 0.4 * u], gold, { steps: 12, sides: 6, anchor })
+  })
 }
 
 // A cub's crown is a small one of solid gold, with five points and a stone in each.
