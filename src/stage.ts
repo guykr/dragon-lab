@@ -440,8 +440,9 @@ export function studio(
   host: HTMLElement,
   progress: (completed: number, total: number) => void,
   attend: (focus: Focus) => void,
-  // The tier that suited this device last time, and what to do with the next one.
-  detail: { start?: number; keep?: (tier: number) => void; hold?: number } = {},
+  // The tier that suited this device last time, one the person holds instead, and whom to
+  // tell about the next one.
+  detail: { start?: number; hold?: number; changed?: (tier: number) => void } = {},
 ) {
   const renderer = new T.WebGLRenderer({
     alpha: true,
@@ -740,12 +741,13 @@ export function studio(
   // How much detail the live view draws. A touch screen starts in the middle and is timed
   // with its first dragon. Everything else starts with all of it.
   const touch = matchMedia('(pointer: coarse)').matches,
-    pilot = governor(tiers.length, detail.hold ?? detail.start ?? (touch ? 2 : 0))
-  let timed = !touch || detail.hold !== undefined,
-    shownAt = tiers[pilot.tier]
+    pilot = governor(tiers.length, detail.start ?? (touch ? 2 : 0))
+  let fixed = detail.hold,
+    timed = !touch,
+    shownAt = tiers[fixed ?? pilot.tier]
   // High fidelity and photos keep every pixel.
   const density = () => Math.min(quality ? tiers[0].ratio : shownAt.ratio, Math.max(1.35, devicePixelRatio))
-  host.dataset.tier = String(pilot.tier)
+  host.dataset.tier = String(fixed ?? pilot.tier)
   function sharpen() {
     const ratio = density()
     if (renderer.getPixelRatio() === ratio || exposing) return
@@ -787,7 +789,13 @@ export function studio(
   function settleOn(tier: number) {
     dress(tier)
     render()
-    detail.keep?.(tier)
+    detail.changed?.(tier)
+  }
+  // Time the dragon that stands there, unseen, and start with the tier it can afford.
+  function gauge() {
+    if (timed || fixed !== undefined || !current || quality || document.hidden) return
+    timed = true
+    settleOn(pilot.begin(time, performance.now()))
   }
   function resize() {
     const w = host.clientWidth,
@@ -948,9 +956,7 @@ export function studio(
       render()
     }
     pilot.ignore(performance.now(), 700)
-    if (timed || quality || document.hidden) return
-    timed = true
-    settleOn(pilot.begin(time, performance.now()))
+    gauge()
   }
   // An export asks for a still, so it never catches a gesture midway.
   function render(dt = 0, still = false) {
@@ -1019,7 +1025,7 @@ export function studio(
     const gap = now - last
     last = now
     frames++
-    if (detail.hold === undefined && !quality && !shot) {
+    if (fixed === undefined && !quality && !shot) {
       // Only two frames in a row tell how long one takes.
       if (waiting) pilot.ignore(now)
       else if (drawn === frames - 1 && pilot.drew(gap, now)) settleOn(pilot.tier)
@@ -1423,6 +1429,17 @@ export function studio(
       day = on
       host.classList.toggle('day', day)
       fit()
+    },
+    // The tier on display.
+    get tier() {
+      return tiers.indexOf(shownAt)
+    },
+    // Hold one tier, or let the speed of the device decide again from where it left off.
+    hold(tier?: number) {
+      fixed = tier
+      pilot.ignore(performance.now())
+      settleOn(tier ?? pilot.tier)
+      gauge()
     },
     silhouette(on: boolean) {
       releaseGaze()

@@ -2283,10 +2283,10 @@ dialog.comparing {
   background: var(--lav);
   border-color: var(--lav);
 }
-.hatching :is(#photo, #walk, #card) {
+.hatching :is(#photo, #walk, #card, #detail, #detail-menu) {
   visibility: hidden;
 }
-.posing :is(.identity, .age-tools, #photo, #fidelity, #walk, #card, #rotate, #silhouette, #light) {
+.posing :is(.identity, .age-tools, #photo, #fidelity, #walk, #card, #detail, #detail-menu, #rotate, #silhouette, #light) {
   display: none !important;
 }
 .posing #stage {
@@ -3245,5 +3245,132 @@ dialog #status:not(:empty) {
   }
   .card-load > div {
     margin-top: 0;
+  }
+}
+
+/* How much detail the live view draws, and who decides */
+#detail {
+  position: absolute;
+  top: calc(var(--s) + 45px);
+  right: var(--s);
+  min-width: 126px;
+  color: #e0dcf1;
+  background: #1c1b2be6;
+  border: 1px solid #ffffff26;
+  font-size: 12px;
+}
+.bars {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+.bars .off {
+  opacity: 0.25;
+}
+#detail small {
+  display: none;
+  color: var(--lav);
+  font-size: 11px;
+}
+#detail.auto small {
+  display: block;
+}
+#stage:is(.day, .mono) ~ #detail {
+  color: #48425e;
+  background: #fff;
+  border-color: #ddd8e6;
+}
+#stage:is(.day, .mono) ~ #detail small {
+  color: #6a4fc0;
+}
+#viewer #detail[aria-expanded='true'] {
+  border-color: #a88bed;
+}
+/* High fidelity shows everything, whatever is chosen here. */
+#fidelity[aria-pressed='true'] ~ :is(#detail, #detail-menu) {
+  display: none;
+}
+#detail-menu {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--s) + 90px);
+  right: var(--s);
+  width: 210px;
+  padding: 8px;
+  background: #191927;
+  border: 1px solid #ffffff26;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px #06071266;
+}
+#detail-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+#detail-options button {
+  flex-direction: column;
+  gap: 5px;
+  min-height: 54px;
+  padding: 8px 0 6px;
+  color: #c3c4d7;
+  border: 1px solid transparent;
+  font-size: 11px;
+}
+#detail-options svg {
+  width: 20px;
+  height: 20px;
+}
+#detail-options .picked {
+  color: var(--lav);
+  border: 1px dashed #a88bed;
+}
+#detail-options button[aria-pressed='true'] {
+  color: #22193b;
+  background: var(--lav);
+}
+#detail-note {
+  margin: 7px 4px 1px;
+  color: var(--text);
+  font-size: 11.5px;
+  text-align: center;
+}
+#detail-note b {
+  color: #f4f3fc;
+}
+@media (max-width: 850px) {
+  #detail {
+    top: 231px;
+    right: 12px;
+    min-width: 0;
+    width: 36px;
+    padding: 8px 0;
+    flex-direction: column;
+    gap: 2px;
+  }
+  #detail span {
+    display: none;
+  }
+  #detail small {
+    font-size: 10px;
+    line-height: 1;
+  }
+  /* Above the dragon, so that it can be seen to change. */
+  #detail-menu {
+    top: 8px;
+    right: 55px;
+    width: min(330px, calc(100% - 63px));
+    padding: 6px;
+  }
+  #detail-options {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 2px;
+  }
+  #detail-options button {
+    min-height: 50px;
+    font-size: 10.5px;
+  }
+  #detail-note {
+    margin-top: 5px;
+    font-size: 11px;
   }
 }

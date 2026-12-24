@@ -42,6 +42,7 @@ import {
   TrendingUp,
   ArrowDownAZ,
   Footprints,
+  Gauge,
   Image as Picture,
   createIcons,
 } from 'lucide'
@@ -108,25 +109,64 @@ function notify(text: string, time = 2600) {
   clearTimeout(timer)
   timer = window.setTimeout(() => (el('status').textContent = ''), time)
 }
-// The tier of detail that ran smoothly on this device last time. `?detail=2` holds one, to
-// look at it.
-function manner() {
-  const held = new URLSearchParams(location.search).get('detail'),
-    place = 'dragon-lab:1:detail',
-    known = (text: string | null) => (text && /^\d$/.test(text) && Number(text) < tiers.length ? Number(text) : undefined)
-  let start: number | undefined
+// The tier of detail that ran smoothly on this device last time, and the one a person chose
+// instead. `?detail=2` in the address holds one as well, until another is chosen.
+const detail = (() => {
+  const known = (text: string | null) => (text && /^\d$/.test(text) && Number(text) < tiers.length ? Number(text) : undefined),
+    asked = known(new URLSearchParams(location.search).get('detail')),
+    last = 'dragon-lab:1:detail',
+    choice = last + ':held'
+  let start: number | undefined, held: number | undefined
   try {
-    start = known(localStorage.getItem(place))
+    start = known(localStorage.getItem(last))
+    held = known(localStorage.getItem(choice))
   } catch {}
   return {
     start,
-    hold: known(held),
-    keep(tier: number) {
+    hold: asked ?? held,
+    changed(tier: number) {
+      showDetail(tier)
+      if (detail.hold !== undefined) return
       try {
-        localStorage.setItem(place, String(tier))
+        localStorage.setItem(last, String(tier))
       } catch {}
     },
+    choose(tier?: number) {
+      detail.hold = tier
+      try {
+        if (tier === undefined) localStorage.removeItem(choice)
+        else localStorage.setItem(choice, String(tier))
+      } catch {}
+      try {
+        const to = new URL(location.href)
+        to.searchParams.delete('detail')
+        if (to.href !== location.href) history.replaceState(history.state, '', to)
+      } catch {}
+      view.hold(tier)
+    },
   }
+})()
+// Five bars are everything, one is the least.
+const amounts = ['Most', 'More', 'Medium', 'Less', 'Least']
+const bars = (tier: number) =>
+  `<svg class="bars" viewBox="0 0 24 24" aria-hidden="true">${amounts
+    .map((_, i) => `<rect x="${1.5 + 4.5 * i}" y="${16 - 3.5 * i}" width="3" height="${5 + 3.5 * i}" rx="1.2"${i < 5 - tier ? '' : ' class="off"'}/>`)
+    .join('')}</svg>`
+function showDetail(tier: number) {
+  const auto = detail.hold === undefined,
+    button = el('detail')
+  button.querySelector('i,svg')!.outerHTML = bars(tier)
+  button.classList.toggle('auto', auto)
+  button.title = `Detail: ${amounts[tier]}${auto ? ', chosen for you' : ''}`
+  button.setAttribute('aria-label', button.title)
+  for (const o of el('detail-options').querySelectorAll('button')) {
+    const its = o.dataset.value === 'auto' ? undefined : Number(o.dataset.value)
+    o.setAttribute('aria-pressed', String(its === detail.hold))
+    o.classList.toggle('picked', auto && its === tier)
+  }
+  el('detail-note').innerHTML = auto
+    ? `Auto picked <b>${amounts[tier]}</b> for this device.`
+    : `You picked <b>${amounts[tier]}</b>. Auto is off.`
 }
 function setup() {
   try {
@@ -145,7 +185,7 @@ function setup() {
         download.title = busy ? 'Finishing high fidelity render' : 'Download transparent PNG'
       },
       attend,
-      manner(),
+      detail,
     )
   } catch (e) {
     el('stage').textContent = 'The 3D viewer needs WebGL 2. Enable hardware acceleration and reload.'
@@ -154,6 +194,28 @@ function setup() {
 }
 let posing = false
 const view = setup()
+el('detail-options').innerHTML =
+  `<button data-value="auto"><i data-lucide="gauge"></i>Auto</button>` +
+  amounts.map((word, tier) => `<button data-value="${tier}">${bars(tier)}${word}</button>`).join('')
+showDetail(view.tier)
+function openDetail(on: boolean) {
+  el('detail-menu').hidden = !on
+  el('detail').setAttribute('aria-expanded', String(on))
+}
+el('detail').onclick = () => openDetail(!!el('detail-menu').hidden)
+el('detail-options').onclick = (event) => {
+  const { value } = (event.target as Element).closest('button')?.dataset ?? {}
+  if (value) detail.choose(value === 'auto' ? undefined : Number(value))
+}
+// It stays open while the dragon is turned, to see and feel the difference.
+window.addEventListener('pointerdown', ({ target }) => {
+  if (!el('viewer').contains(target as Node)) openDetail(false)
+})
+window.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || el('detail-menu').hidden) return
+  if (el('detail-menu').contains(document.activeElement)) el('detail').focus()
+  openDetail(false)
+})
 const storage = 'dragon-lab:1'
 const fresh = () => generate(Math.floor(Math.random() * 1e6))
 let saved: DNA[] = []
@@ -233,6 +295,7 @@ function icons() {
       Download,
       Rotate3d,
       Footprints,
+      Gauge,
       Sparkles,
       Scan,
       ZoomIn,
