@@ -481,8 +481,7 @@ function options(k: Menu) {
         b.onclick = () => {
           if (d[k] === i) return
           d[k] = i
-          // Keep the camera on a face that is being worked on.
-          update(partOf(part).focus === 'body')
+          update()
         }
         return b
       }),
@@ -558,13 +557,17 @@ function project(n: number): DNA {
     : { ...d, generation: n - 1, mutation: n >= level(d) || unlocked(d.mutation, 1) ? d.mutation : undefined }
 }
 let draw = 0,
-  pendingAge = 0
-ages.oninput = () => update(true, true)
+  pendingAge = 0,
+  afresh = false
+ages.oninput = () => update(false, true)
 ages.onchange = () => {
   if (pendingAge) update()
 }
-function update(reset = true, scrubbing = false, hatched?: () => void) {
+// Changing a dragon leaves the camera where it is. Only another dragon is framed afresh, with `reset`,
+// also when the next change comes before it was drawn.
+function update(reset = false, scrubbing = false, hatched?: () => void) {
   if (posing) endPhoto()
+  afresh ||= reset
   const n = ages.valueAsNumber
   const model = project(n)
   const stage = stageNames[n - 1] ?? 'Adult'
@@ -618,7 +621,9 @@ function update(reset = true, scrubbing = false, hatched?: () => void) {
   const render = () => {
     pendingAge = 0
     draw = requestAnimationFrame(async () => {
-      if (!hatched) return view.show(model, reset)
+      const anew = afresh
+      afresh = false
+      if (!hatched) return view.show(model, anew)
       knock()
       if (await view.hatch(model, () => chime(model.element, !!model.mutation, true))) hatched()
     })
@@ -626,11 +631,11 @@ function update(reset = true, scrubbing = false, hatched?: () => void) {
   if (scrubbing) pendingAge = window.setTimeout(render, 110)
   else render()
 }
-function choose(v: DNA) {
+function choose(v: DNA, reset = true) {
   original = v
   d = { ...v }
   resetAge()
-  update()
+  update(reset)
 }
 el('fields')
   .querySelectorAll<HTMLButtonElement>('[data-key]')
@@ -638,7 +643,7 @@ el('fields')
     (b) =>
       (b.onclick = () => {
         d.element = Number(b.dataset.i)
-        update(false)
+        update()
       }),
   )
 for (const k of ranges) {
@@ -650,7 +655,7 @@ for (const k of ranges) {
     update(false, true)
   }
   get(k).onchange = () => {
-    if (pendingAge) update(false)
+    if (pendingAge) update()
   }
 }
 const cache = new Map<string, string>()
@@ -1053,7 +1058,7 @@ function endRename(apply: boolean) {
     notes[k] = wish && wish !== name(v) ? { ...rest, name: wish } : rest
     keepNotes()
   }
-  update(false)
+  update()
 }
 rename.onblur = () => endRename(true)
 rename.onkeydown = (event) => {
@@ -1177,7 +1182,7 @@ el('save').onclick = () => {
       )
   }
 }
-el('reset').onclick = () => choose(original)
+el('reset').onclick = () => choose(original, false)
 el('fit').onclick = () => view.portrait(false)
 el('download').onclick = () => {
   if (posing) return void shoot()
@@ -1674,7 +1679,7 @@ function studioMode() {
   mode(false)
   d = working
   resetAge()
-  update()
+  update(true)
 }
 function unique(rows: DNA[]) {
   return [...new Map(rows.map((v) => [key(v), v])).values()]
@@ -1985,14 +1990,14 @@ el('sound').onclick = () => {
   chime(element)
 }
 el('sound').setAttribute('aria-pressed', String(sounding()))
-function selectChild(i: number, onHatch?: () => void) {
+function selectChild(i: number, onHatch?: () => void, reset = true) {
   if (!onHatch) document.body.classList.remove('hatching')
   selected = i
   const { child, from, echoFrom, mutationFrom } = family[i]
   d = child
   if (!onHatch) record([child])
   resetAge()
-  update(true, false, onHatch)
+  update(reset, false, onHatch)
   if (!onHatch) showLine()
   offer()
   const mutant = parents.A.mutation || parents.B.mutation
@@ -2092,7 +2097,7 @@ function clutch(which = 0) {
   if (eggs === nest) {
     brood()
     // An element or donor can change before the chosen egg has opened.
-    if (hatched.has(which)) selectChild(which)
+    if (hatched.has(which)) selectChild(which, undefined, false)
     else hatchChild(which)
     return
   }

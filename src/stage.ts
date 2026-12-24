@@ -40,6 +40,8 @@ export function lighting(scene: T.Scene) {
   lamp(0xc6dcff, 0.34, 3, 1, 4)
   return key
 }
+// Half the height that shows a hatchling's pedestal.
+const standing = (5.97 * 1.065) / 2
 const direction = new T.Vector3(-0.533, 0.184, 0.846).normalize()
 // A held pose bends the skin, so `posed` measures it as drawn, from any side.
 // Its picture may include the pedestal.
@@ -79,6 +81,25 @@ function frame(camera: T.OrthographicCamera, root: T.Group, aspect: number, stag
   })
   camera.updateProjectionMatrix()
   return target
+}
+// Half the height that shows all of a dragon to a camera looking at `at`.
+function reach(camera: T.Camera, at: T.Vector3, root: T.Group, aspect: number) {
+  camera.updateMatrixWorld()
+  root.updateMatrixWorld()
+  const mid = at.clone().applyMatrix4(camera.matrixWorldInverse),
+    modelView = new T.Matrix4(),
+    v = new T.Vector3()
+  let half = 0
+  root.traverseVisible((o) => {
+    if (!solid(o)) return
+    modelView.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld)
+    const pos = o.geometry.attributes.position
+    for (let i = 0; i < pos.count; i += 5) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(modelView).sub(mid)
+      half = Math.max(half, Math.abs(v.y), Math.abs(v.x) / aspect)
+    }
+  })
+  return half
 }
 // Point `at` the face, and return half the height that frames it.
 export function spot({ head, portrait, age }: ReturnType<typeof dragon>, aspect: number, at: T.Vector3) {
@@ -624,16 +645,37 @@ export function studio(
     tight = (spot(current, inner.w / inner.h, visage) * host.clientHeight) / inner.h
   }
   const shift = new T.Vector3()
-  function follow() {
-    if (!current || fitting) return
-    const half = cam.top / cam.zoom
+  // A changed dragon leaves the view alone, so the camera may look past the spot it would
+  // choose for this one, by `drift`. Zooming takes that back little by little. `seen` is the
+  // zoom it was last measured at. In `room` it backs away from a dragon that has outgrown
+  // the view.
+  const drift = new T.Vector3()
+  let seen = NaN,
+    room: { at: number; from: number; to: number; drift: T.Vector3 } | undefined
+  function settled() {
+    drift.set(0, 0, 0)
+    seen = NaN
+    room = undefined
+  }
+  // The spot to look at for a zoom: the whole body, the face or in between.
+  function sight(half: number) {
     const near = Math.log(tight * 1.15),
       far = Math.max(near + 0.01, Math.log(wide * 0.92))
-    shift
-      .lerpVectors(visage, home, T.MathUtils.smoothstep(Math.log(half), near, far))
-      .sub(controls.target)
-    cam.position.add(shift)
-    controls.target.add(shift)
+    return shift.lerpVectors(visage, home, T.MathUtils.smoothstep(Math.log(half), near, far))
+  }
+  function look(at: T.Vector3) {
+    cam.position.sub(controls.target).add(at)
+    controls.target.copy(at)
+  }
+  function follow() {
+    if (!current || fitting) return
+    const half = cam.top / cam.zoom,
+      zoomed = half !== seen
+    if (zoomed && seen > 0) drift.multiplyScalar(Math.exp(-3 * Math.abs(Math.log(half / seen))))
+    seen = half
+    look(sight(half).add(drift))
+    // Only a zoom chooses between the body and the face, never a dragon of another size.
+    if (!zoomed) return
     // Leave a margin around the switch, so the controls never flicker.
     const middle = Math.sqrt(tight * wide)
     const next = half < middle * 0.94 ? 'face' : half > middle * 1.06 ? 'body' : (focus ?? 'body')
@@ -647,6 +689,54 @@ export function studio(
     follow()
     invalidate()
   })
+  // Whether the dragon is all in view, or about to be.
+  const whole = () =>
+    !!room || reach(cam, controls.target, current.root, cam.right / cam.top) <= (1.01 * cam.top) / cam.zoom
+  // Stay where the camera is although the dragon or its surroundings changed. A face stays
+  // in a close-up. A dragon that was `all` in view and no longer fits gets more room, from
+  // the same side. `eye` is where the face was, `least` a height to show in any case.
+  function keep(all: boolean, eye: { at: T.Vector3; tight: number }, anew = true, least = 0) {
+    const half = cam.top / cam.zoom,
+      aspect = host.clientWidth / host.clientHeight
+    if (anew) {
+      current.pose(0)
+      home.copy(frame(probe, current.root, aspect, podium()))
+      wide = probe.top
+    }
+    const zoom = wide / half
+    Object.assign(cam, { left: -wide * aspect, right: wide * aspect, top: wide, bottom: -wide, zoom })
+    controls.minZoom = Math.min(0.56, zoom)
+    controls.maxZoom = Math.max(3.2, ((faced ? 3.2 : 1.6) * wide) / tight, zoom)
+    cam.updateProjectionMatrix()
+    let to = half
+    if (faced) {
+      look(shift.copy(controls.target).add(visage).sub(eye.at))
+      to = Math.max(half, Math.min(1, half / eye.tight) * tight)
+    } else if (all) {
+      if (reach(cam, controls.target, current.root, aspect) > 1.05 * half)
+        to = Math.max(half, 1.065 * reach(cam, home, current.root, aspect))
+      to = Math.max(to, least)
+    }
+    drift.copy(controls.target).sub(sight(half))
+    seen = cam.top / cam.zoom
+    room = to > 1.001 * half ? { at: 0, from: half, to, drift: drift.clone() } : undefined
+    if (motion.matches || quality) widen(1)
+    follow()
+    render()
+  }
+  function widen(by: number) {
+    if (!room) return
+    room.at = Math.min(1, room.at + by)
+    const at = T.MathUtils.smootherstep(room.at, 0, 1)
+    cam.zoom = cam.top / T.MathUtils.lerp(room.from, room.to, at)
+    controls.minZoom = Math.min(controls.minZoom, cam.zoom)
+    cam.updateProjectionMatrix()
+    if (!faced) drift.copy(room.drift).multiplyScalar(1 - at)
+    seen = cam.top / cam.zoom
+    if (room.at === 1) room = undefined
+    follow()
+    invalidate()
+  }
   // Photo mode frames the held pose from the angle the player chose. The camera
   // glides along with a change of pose.
   const old = { top: 1, home: new T.Vector3() },
@@ -662,6 +752,7 @@ export function studio(
     cam.zoom = T.MathUtils.clamp(cam.zoom, controls.minZoom, controls.maxZoom)
     cam.updateProjectionMatrix()
     home.lerpVectors(old.home, goal.home, at)
+    settled()
     follow()
   }
   function reframe(gliding = false) {
@@ -686,6 +777,7 @@ export function studio(
   }
   function fit() {
     if (!current) return
+    settled()
     mount()
     if (shot) {
       const face = faced
@@ -930,6 +1022,9 @@ export function studio(
   }
   function present(d: DNA, next: ReturnType<typeof dragon>, reset: boolean) {
     if (act.meet(d)) burst.clear()
+    // The same dragon on its feet or sitting is framed as before.
+    const anew = !shown || JSON.stringify(d) !== JSON.stringify(shown),
+      all = !!current && !reset && !shot && !faced && whole()
     shown = d
     if (current) {
       dispose(current.root)
@@ -946,15 +1041,15 @@ export function studio(
     stage.add(current.root, base)
     particles.material.color.copy(current.c.light)
     host.style.setProperty('--glow', '#' + current.c.skin.getHexString())
-    if (reset || shot) fit()
+    if (reset) fit()
+    else if (shot) reframe()
     else {
-      stood.copy(visage)
+      const eye = { at: stood.copy(visage).clone(), tight }
       locate()
       // A body that is about to get up takes the view along with it.
       headed.copy(visage)
       if (folded) visage.copy(stood)
-      follow()
-      render()
+      keep(all, eye, anew)
     }
     pilot.ignore(performance.now(), 700)
     gauge()
@@ -1000,6 +1095,10 @@ export function studio(
     settleAt = performance.now() + 160
     if (quality) progress(0, samples)
     draw()
+    // Browser tests read where the camera is: its angle, half the height it shows and its target.
+    const { x, y, z } = controls.target
+    const eye = [controls.getAzimuthalAngle(), controls.getPolarAngle(), cam.top / cam.zoom, x, y, z].map((n) => n.toFixed(3)).join()
+    if (host.dataset.eye !== eye) host.dataset.eye = eye
   }
   // While the camera looks for a card, nothing behind it is drawn. Whatever was
   // being painted carries on from there afterwards.
@@ -1081,6 +1180,7 @@ export function studio(
       compose(T.MathUtils.smootherstep(glide, 0, 1))
       invalidate()
     }
+    widen(dt / 0.5)
     const moving = controls.update(dt)
     if (moving || dirty || (!quality && !motion.matches && !shot)) {
       shadowed = frames % 2 === 0
@@ -1098,6 +1198,7 @@ export function studio(
     released: Promise<void> | undefined,
     release = () => {}
   controls.addEventListener('start', () => {
+    room = undefined
     touching = true
     released ??= new Promise((done) => (release = done))
   })
@@ -1427,9 +1528,14 @@ export function studio(
       controls.autoRotate = on
     },
     light(on: boolean) {
+      const all = !!current && !shot && whole()
       day = on
       host.classList.toggle('day', day)
-      fit()
+      if (!current) return
+      if (shot) return reframe()
+      locate()
+      // Show all of the pedestal when it comes back.
+      keep(all, { at: visage.clone(), tight }, true, podium() ? standing : 0)
     },
     // The tier on display.
     get tier() {
