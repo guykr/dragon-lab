@@ -54,15 +54,20 @@ async function stills() {
   assert.equal(least.card, full.card, 'a card has every detail')
 }
 
-// Pretend that frames take long, less so with less detail.
+// Pretend that drawing the dragon takes long, less so with less detail. The time goes where a
+// slow device spends it, in the drawing of the visible canvas.
 const slowly = () => {
-  const ask = window.requestAnimationFrame.bind(window)
-  window.requestAnimationFrame = (act) =>
-    ask((now) => {
-      act(now)
-      const costs = window.costs?.[document.querySelector('#stage')?.dataset.tier]
-      for (const from = performance.now(); costs && performance.now() - from < costs; );
-    })
+  window.costs = JSON.parse(sessionStorage.getItem('costs'))
+  const { clear, bindFramebuffer } = WebGL2RenderingContext.prototype
+  WebGL2RenderingContext.prototype.bindFramebuffer = function (at, buffer) {
+    this.aside = !!buffer
+    return bindFramebuffer.call(this, at, buffer)
+  }
+  WebGL2RenderingContext.prototype.clear = function (bits) {
+    const costs = !this.aside && this.canvas.isConnected && window.costs?.[document.querySelector('#stage').dataset.tier]
+    for (const from = performance.now(); costs && performance.now() - from < costs; );
+    return clear.call(this, bits)
+  }
 }
 async function following() {
   const page = await open('', {}, slowly)
@@ -89,10 +94,17 @@ async function following() {
   await page.waitForFunction(() => Number(localStorage.getItem('dragon-lab:1:detail')) >= 2)
   const dna = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k === 'dragon-lab:1' || k.endsWith(':line')).join())
   assert.ok(!dna.includes('detail') && !dna.includes('tier'))
-  await page.evaluate(() => (window.costs = undefined))
-  await page.reload()
-  await page.waitForSelector('#stage[aria-busy=false]')
-  assert.ok((await tier(page)) >= 1)
+  const again = async (costs) => {
+    await page.evaluate((costs) => sessionStorage.setItem('costs', costs), JSON.stringify(costs))
+    await page.reload()
+    await page.waitForSelector('#stage[aria-busy=false]')
+    return tier(page)
+  }
+  const slow = await again([70, 60, 48, 36, 36])
+  assert.ok(slow >= 2, `${slow} where it was slow`)
+  // On a device that is fast by now, the first dragon shows that there is room for more.
+  const fast = await again(null)
+  assert.ok(fast < slow, `${fast} after ${slow}`)
   assert.deepEqual(page.errors, [])
 }
 async function choosing() {
