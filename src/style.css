@@ -3246,6 +3246,11 @@ dialog #status:not(:empty) {
   .card-load > div {
     margin-top: 0;
   }
+  .card-load button {
+    gap: 6px;
+    padding-inline: 2px;
+    font-size: 13px;
+  }
 }
 
 /* How much detail the live view draws, and who decides */
