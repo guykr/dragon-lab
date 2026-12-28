@@ -31,6 +31,7 @@ import {
   Egg,
   Volume2,
   Camera,
+  ClipboardPaste,
   Palette,
   PawPrint,
   BicepsFlexed,
@@ -318,6 +319,7 @@ function icons() {
       Egg,
       Volume2,
       Camera,
+      ClipboardPaste,
       Palette,
       PawPrint,
       BicepsFlexed,
@@ -1426,7 +1428,7 @@ let deal = 0,
   dealt: { face: HTMLCanvasElement; name: string } | undefined,
   looking: object | undefined,
   stopCamera: (() => void) | undefined
-const cardHint = 'The teeth around the card hold the whole dragon. Load the picture, or a sharp photo of a printed card, and it comes back to life.'
+const cardHint = 'The teeth around the card hold the whole dragon. Load or paste the picture, or a sharp photo of a printed card, and it comes back to life.'
 // The card lies face down while it is painted, swaying a little, and turns over
 // when it is done.
 const leaf = el('card-leaf')
@@ -1460,6 +1462,7 @@ function openCard() {
   el('collection').hidden = el('more').hidden = true
   el('card-room').hidden = false
   el('card-camera').hidden = !navigator.mediaDevices?.getUserMedia
+  el('card-paste').hidden = !navigator.clipboard?.read
   dialog.classList.add('carding')
   tell(cardHint)
   dialog.showModal()
@@ -1590,6 +1593,33 @@ cardPicker.onchange = () => {
   cardPicker.value = ''
   if (file) void loadCard(file)
 }
+// A copied picture comes in with the button or the keyboard.
+function paste(file?: Blob) {
+  closeCamera()
+  if (file) void loadCard(file)
+  else tell('There is no picture to paste. Copy a dragon card first.', true)
+}
+el('card-paste').onclick = async () => {
+  const room = opened
+  let file: Blob | undefined
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find((t) => t.startsWith('image/'))
+      if (type) file ??= await item.getType(type)
+    }
+  } catch {
+    if (room !== opened) return
+    closeCamera()
+    return tell('The browser did not let me paste. Allow it for this page, or choose Picture instead.', true)
+  }
+  // The window may have closed while the browser asked for permission.
+  if (room === opened) paste(file)
+}
+window.addEventListener('paste', (event) => {
+  if (el('card-room').hidden) return
+  event.preventDefault()
+  paste([...(event.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/')))
+})
 // The camera takes over the window: hints in the picture, steps beside it, and
 // nothing painted behind it.
 let freed = 0

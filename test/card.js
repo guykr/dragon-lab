@@ -127,6 +127,28 @@ async function roundTrip() {
     document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: files, bubbles: true, cancelable: true }))
   }, card.bytes.toString('base64'))
   await guest.waitForFunction(() => document.querySelector('h1').textContent === 'Old Smoke 龍')
+  // A copied picture comes back with the button and with the keyboard.
+  await guest.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  const copy = (type, data) =>
+    guest.evaluate(
+      async ([type, data]) => {
+        const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+        await navigator.clipboard.write([new ClipboardItem({ [type]: new Blob([bytes], { type }) })])
+      },
+      [type, data.toString('base64')],
+    )
+  const ways = { button: () => guest.click('#card-paste'), keyboard: () => guest.keyboard.press('ControlOrMeta+V') }
+  for (const [name, paste] of Object.entries(ways)) {
+    await guest.click('#lineup button >> nth=2')
+    await guest.click('#card')
+    await copy('text/plain', Buffer.from('no card'))
+    await paste()
+    await note(guest, 'no picture to paste')
+    await copy('image/png', card.bytes)
+    await paste()
+    await closed(guest)
+    assert.equal(await title(guest), 'Old Smoke 龍', name)
+  }
   console.log('PASS round trip')
 }
 async function refusals() {
@@ -240,7 +262,7 @@ async function phone(width, height) {
   await guest.waitForFunction(() => [...document.querySelectorAll('#card-poses img')].every((i) => i.src))
   await guest.screenshot({ path: `previews/card-${width}-${height}.png` })
   assert.ok(await guest.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth))
-  for (const id of ['card-save', 'card-open', 'card-camera']) {
+  for (const id of ['card-save', 'card-open', 'card-paste', 'card-camera']) {
     const box = await guest.locator('#' + id).boundingBox()
     assert.ok(box.height >= 44 && box.y + box.height <= height, id + ' fits the screen')
   }
