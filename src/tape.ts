@@ -1,4 +1,4 @@
-import type * as T from 'three'
+import { BufferAttribute, BufferGeometry } from 'three'
 
 // Building a dragon is deterministic, and nearly all of it goes into a few pure
 // steps. A worker runs the whole build and records what those steps produced.
@@ -67,16 +67,17 @@ export function worked<A extends ArrayBufferView>(make: () => A | undefined): A 
   keep(list)
   return list
 }
-export function keepGeometry(g: T.BufferGeometry) {
+export function keepGeometry(g: BufferGeometry) {
   keep(g.index!.array, ...attributes.map((k) => g.getAttribute(k)?.array))
 }
-export function nextGeometry(three: typeof T) {
-  const g = new three.BufferGeometry()
-  g.setIndex(new three.BufferAttribute(next<Uint32Array>(), 1))
+// Name what is needed. Handing over all of three as one object would put all of it into the worker.
+export function nextGeometry() {
+  const g = new BufferGeometry()
+  g.setIndex(new BufferAttribute(next<Uint32Array>(), 1))
   for (const k of attributes) {
     const data = next<Float32Array | undefined>()
     const size = k === 'uv' || k === 'mark' ? 2 : k.startsWith('skin') ? 4 : 3
-    if (data) g.setAttribute(k, new three.BufferAttribute(data, size))
+    if (data) g.setAttribute(k, new BufferAttribute(data, size))
   }
   return g
 }
