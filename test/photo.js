@@ -138,6 +138,8 @@ async function link() {
   const page = await browser.newPage({ reducedMotion: 'reduce' })
   page.on('pageerror', (e) => errors.push(String(e)))
   await page.goto(url + '#photo')
+  // On a development server the page loads in two steps, so its menus come a little later.
+  await page.waitForSelector('#scenes [data-value=none]', { state: 'attached' })
   // Quick fingers change the picture before the first dragon is there.
   await page.evaluate(() => {
     if (document.querySelector('#photo-controls').hidden) document.querySelector('#photo').click()
