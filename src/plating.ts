@@ -133,7 +133,7 @@ export class Hide {
     if (replaying()) {
       for (let n = next<number>(); n > 0; n--) {
         const finish = next<Finish>()
-        group.add(this.mesh(finish, nextGeometry(T), materials, skeleton))
+        group.add(this.mesh(finish, nextGeometry(), materials, skeleton))
       }
       return group
     }
