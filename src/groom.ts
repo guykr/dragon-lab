@@ -50,6 +50,26 @@ function sorted(list: Combed): Combed {
   const all = Object.entries(list).map(([k, from]) => [k, inOrder(from, k === 'bones' || k === 'weights' ? 4 : 3)])
   return { ...Object.fromEntries(all), ids, reach: inOrder(reach, 1) }
 }
+// Put sorted hairs back in the order they grew, and return what sorts them again.
+export function unsorted(hairs: T.Mesh) {
+  const { attributes, userData } = hairs.geometry
+  if (!userData.reach) return () => {}
+  const ids = Array.from(attributes.strand.array)
+  const move = (back: boolean) => {
+    for (const a of Object.values(attributes)) {
+      if (!(a instanceof T.InstancedBufferAttribute)) continue
+      const { array, itemSize: n } = a,
+        from = array.slice()
+      ids.forEach((id, i) => {
+        const [to, at] = back ? [id, i] : [i, id]
+        for (let k = 0; k < n; k++) array[to * n + k] = from[at * n + k]
+      })
+      a.needsUpdate = true
+    }
+  }
+  move(true)
+  return () => move(false)
+}
 // How many of the sorted guides show a hair where nine tenths of a pixel are `least` wide.
 function seen(reach: ArrayLike<number>, least: number) {
   let from = 0,
@@ -106,7 +126,7 @@ function instances({ starts, bends, tips, normals, pigment, bones, weights, ids,
 // vertices to a row. Fray feathers into barbs along both edges and comb locks
 // into hairs. Leaves stay whole. The colors already include occlusion.
 export const vaneStrands = (source: T.BufferGeometry) => instances(comb(source))
-function comb(source: T.BufferGeometry): Combed {
+function comb(source: T.BufferGeometry, afar = false): Combed {
   const { uv, position, normal, color, skinIndex, skinWeight } = source.attributes
   const out = { starts: [], bends: [], tips: [], normals: [], pigment: [] } as Guides
   if (skinIndex) Object.assign(out, { bones: [], weights: [] })
@@ -160,19 +180,22 @@ function comb(source: T.BufferGeometry): Combed {
     first = last + 3
   }
   if (!out.starts.length) return {}
-  return sorted(Object.fromEntries(Object.entries(out).map(([k, list]) => [k, k === 'bones' ? new Uint16Array(list) : new Float32Array(list)])))
+  const lists = Object.fromEntries(Object.entries(out).map(([k, list]) => [k, k === 'bones' ? new Uint16Array(list) : new Float32Array(list)]))
+  return afar ? sorted(lists) : { ...lists, ids: Float32Array.from({ length: out.starts.length / 3 }, (_, i) => i) }
 }
 
 // Lay hairs over every feather and lock of a finished dragon. Combing them takes a while,
 // so the worker does it and the page reads the result from the tape.
 const parts = ['starts', 'bends', 'tips', 'normals', 'pigment', 'bones', 'weights', 'ids', 'reach'] as const
-export function groomed<M extends { root: T.Object3D }>(model: M, materials: Materials): M {
+// `afar` sorts them for a view that leaves out what is too fine to show. Where two hairs meet at
+// the same depth the later one is seen, so the full look keeps them in the order they grew.
+export function groomed<M extends { root: T.Object3D }>(model: M, materials: Materials, afar = false): M {
   const owners: T.Mesh[] = []
   model.root.traverse((o) => {
     if (o instanceof T.Mesh && o.material === materials.vane) owners.push(o)
   })
   for (const owner of owners) {
-    const made = replaying() ? {} : comb(owner.geometry),
+    const made = replaying() ? {} : comb(owner.geometry, afar),
       geometry = instances(Object.fromEntries(parts.map((k) => [k, worked(() => made[k])])))
     if (geometry) grow(owner, geometry, materials.hair)
   }
@@ -187,10 +210,11 @@ function grow(owner: T.Mesh, geometry: T.InstancedBufferGeometry, material: Retu
   } else hairs = new T.Mesh(geometry, material)
   hairs.frustumCulled = false
   hairs.receiveShadow = true
-  const { reach } = geometry.userData as { reach: Float32Array }
+  const { reach } = geometry.userData as { reach?: Float32Array }
+  const all = geometry.instanceCount
   hairs.onBeforeRender = (renderer, _, camera) => {
     const tall = (material.userData.tall.value = renderer.getDrawingBufferSize(film).y)
-    if (geometry.drawRange.start < corners * perGuide) return void (geometry.instanceCount = reach.length)
+    if (!reach || geometry.drawRange.start < corners * perGuide) return void (geometry.instanceCount = all)
     const scale = across.setFromMatrixColumn(hairs.matrixWorld, 0).length(),
       least = (0.9 * 2) / (camera.projectionMatrix.elements[5] * tall * scale)
     // A little more than needed, since the shader rounds in its own way.

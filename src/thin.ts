@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { allHairs, isHair, thicken } from './groom.ts'
+import { allHairs, isHair, thicken, unsorted } from './groom.ts'
 import type { Materials } from './mesh.ts'
 import { replaying, worked } from './tape.ts'
 import type { Tier } from './tiers.ts'
@@ -149,19 +149,25 @@ function looks({ normal, color, uv, skinIndex, skinWeight }: T.BufferGeometry['a
 }
 
 // Every list of a geometry. The mesh draws with one of them, and may cast its shadow with another.
-type Lists = { full: T.BufferAttribute; lean: T.BufferAttribute; far?: T.BufferAttribute; cast?: T.BufferAttribute; strips: boolean }
+type Lists = { full: T.BufferAttribute; lean: T.BufferAttribute; far?: T.BufferAttribute; cast?: T.BufferAttribute; strips: boolean; solid: boolean }
 const listsOf = (o: T.Object3D): Lists | undefined => (o instanceof T.Mesh ? o.geometry.userData.lists : undefined)
+
+const shorter = (list: ArrayLike<number>, vertices: number) => (vertices < 65536 ? Uint16Array.from(list) : Uint32Array.from(list))
+// The third and fourth bones are the head and the jaw.
+const face =
+  ({ skinIndex, skinWeight }: T.BufferGeometry['attributes']) =>
+  (i: number) =>
+    !!skinIndex && [2, 3].includes(skinIndex.getX(i)) && skinWeight.getX(i) > 0.9
 
 // Work out shorter lists for everything a dragon has much of. The worker does it, and the
 // page reads them from the tape.
-export function thinned<M extends { root: T.Object3D; head: T.Object3D }>(model: M, materials: Materials, simplify?: Simplify): M {
+export function thinned<M extends { root: T.Object3D; head: T.Object3D }>(model: M, materials: Materials): M {
   // Up close, horns, claws and crowns are few and live by their ridges.
   const solids: T.Material[] = [materials.crust, materials.slick],
     others: T.Material[] = [materials.claw, materials.sail]
   // Lids are cut to fit the eye.
   const lids = new Set<T.Object3D>()
   model.head.traverse((o) => lids.add(o))
-  model.root.updateMatrixWorld()
   model.root.traverse((o) => {
     if (!(o instanceof T.Mesh) || isHair(o) || lids.has(o)) return
     const strips = o.material === materials.vane,
@@ -169,32 +175,53 @@ export function thinned<M extends { root: T.Object3D; head: T.Object3D }>(model:
       full = o.geometry.index
     if ((!strips && !solid && !others.includes(o.material)) || !full || full.count < 6000) return
     const { attributes } = o.geometry,
-      { position, normal, uv, skinIndex, skinWeight } = attributes
-    const short = (make: () => ArrayLike<number> | undefined) => {
-      const list = worked(() => {
-        const made = replaying() ? undefined : make()
-        return made && (position.count < 65536 ? Uint16Array.from(made) : Uint32Array.from(made))
-      })
-      return list && new T.BufferAttribute(list, 1)
-    }
-    // The third and fourth bones are the head and the jaw.
-    const face = (i: number) => !!skinIndex && [2, 3].includes(skinIndex.getX(i)) && skinWeight.getX(i) > 0.9
-    const lean = short(() =>
-      strips ? leanStrips(position.array, uv.array, full.array) : solid ? leanSurface(position.array, normal.array, full.array, 0.03, face) : full.array,
-    )
-    if (!lean) return
-    // Distances are measured as the dragon stands there.
-    const scale = o.matrixWorld.getMaxScaleOnAxis()
-    let shape: Float32Array | undefined
-    const far = short(() => {
-      shape = simplify && looks(attributes)
-      const head = solid && [0, 0.5, 1].every((at) => face(Math.floor((position.count - 1) * at)))
-      return shape && simplify!(Uint32Array.from((strips ? lean : full).array), position.array as Float32Array, shape, head ? painted : weights, (head ? stray.face : stray.far) / scale, !strips)
+      { position, normal, uv } = attributes
+    const list = worked(() => {
+      if (replaying()) return
+      const made = strips ? leanStrips(position.array, uv.array, full.array) : solid && leanSurface(position.array, normal.array, full.array, 0.03, face(attributes))
+      return shorter(made || full.array, position.count)
     })
-    const cast = short(() => shape && simplify!(Uint32Array.from(far!.array), position.array as Float32Array, shape, weights, stray.cast / scale, false))
-    o.geometry.userData.lists = { full, lean, far, cast, strips } satisfies Lists
+    if (list) o.geometry.userData.lists = { full, lean: new T.BufferAttribute(list, 1), strips, solid } satisfies Lists
   })
   return model
+}
+// The lists for a dragon seen from afar take a while to find, so they are worked out one mesh
+// at a time once it can be shown. They need shapes of their own, since those go to the page.
+export type Finer = Record<'far' | 'cast', Uint16Array | Uint32Array>
+const thick = (root: T.Object3D) => {
+  const found: [T.Mesh, Lists][] = []
+  root.traverse((o) => {
+    const lists = listsOf(o)
+    if (lists) found.push([o as T.Mesh, lists])
+  })
+  return found
+}
+export function finer(root: T.Object3D, simplify: Simplify): Iterable<Finer> {
+  root.updateMatrixWorld()
+  const jobs = thick(root).map(([o, { full, lean, strips, solid }]) => ({
+    ...{ strips, solid },
+    shape: Object.fromEntries(Object.entries(o.geometry.attributes).map(([k, a]) => [k, (a as T.BufferAttribute).clone()])),
+    index: Uint32Array.from((strips ? lean : full).array),
+    // Distances are measured as the dragon stands there.
+    scale: o.matrixWorld.getMaxScaleOnAxis(),
+  }))
+  return (function* () {
+    for (const { shape, index, scale, strips, solid } of jobs) {
+      const { count, array } = shape.position,
+        look = looks(shape),
+        head = solid && [0, 0.5, 1].every((at) => face(shape)(Math.floor((count - 1) * at)))
+      const far = simplify(index, array as Float32Array, look, head ? painted : weights, (head ? stray.face : stray.far) / scale, !strips),
+        cast = simplify(far, array as Float32Array, look, weights, stray.cast / scale, false)
+      yield { far: shorter(far, count), cast: shorter(cast, count) }
+    }
+  })()
+}
+// Give a dragon what `finer` found. The meshes come in the same order.
+export function refine(root: T.Object3D, found: Finer[]) {
+  thick(root).forEach(([, lists], i) => {
+    lists.far = new T.BufferAttribute(found[i].far, 1)
+    lists.cast = new T.BufferAttribute(found[i].cast, 1)
+  })
 }
 // The renderer only frees the list a geometry holds in the end. Hand it the other one too.
 export function unthin(geometry: T.BufferGeometry) {
@@ -233,10 +260,12 @@ export function complete(root: T.Object3D) {
       const { visible, geometry } = o,
         { start, count } = geometry.drawRange
       thicken(o, allHairs)
+      const sort = unsorted(o)
       if (o.userData.bare) o.visible = true
       undo.push(() => {
         geometry.setDrawRange(start, count)
         o.visible = visible
+        sort()
       })
     }
     const lists = listsOf(o)

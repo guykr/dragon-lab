@@ -7,7 +7,7 @@ import { groomed, isHair } from '../src/groom.ts'
 import { dispose, finishes } from '../src/mesh.ts'
 import { record, replay } from '../src/tape.ts'
 import { ready, simplify } from '../src/simplify.ts'
-import { complete, leanStrips, thinned, wear } from '../src/thin.ts'
+import { finer, refine, complete, leanStrips, thinned, wear } from '../src/thin.ts'
 import { tiers } from '../src/tiers.ts'
 
 // A device that takes `costs[tier]` ms for a frame, on a screen that shows a new one every
@@ -112,11 +112,14 @@ test('shorter lists keep every vertex, face and horn, and match the tape', async
   await ready
   const m = finishes()
   for (const [dna, most] of [[hatchlings[0], 0.7], [hatchlings[2], 0.6], [{ ...bases[0], generation: 7 }, 0.75]]) {
-    // The worker brings the tool for the lists of the whole dragon. The page only reads them.
-    const make = (tool) => thinned(groomed(dragon(dna, m), m), m, tool)
+    const make = () => thinned(groomed(dragon(dna, m), m), m)
     let direct
-    const tape = structuredClone(record(() => (direct = make(simplify)))),
-      played = replay(tape, () => make())
+    const tape = structuredClone(record(() => (direct = make()))),
+      played = replay(tape, make)
+    // The worker sends the lists of the whole dragon on their own.
+    const found = [...finer(direct.root, simplify)]
+    refine(played.root, structuredClone(found))
+    refine(direct.root, found)
     const meshes = ({ root }) => {
       const all = []
       root.traverse((o) => o.isMesh && all.push(o))
@@ -232,7 +235,7 @@ test('every tier draws less than the one before', () => {
 })
 test('hairs too fine to be seen are not drawn, and come back up close', () => {
   const m = finishes(),
-    { root } = groomed(dragon(hatchlings[2], m), m)
+    { root } = groomed(dragon(hatchlings[2], m), m, true)
   let hairs
   root.traverse((o) => (!hairs && isHair(o) ? (hairs = o) : 0))
   const all = hairs.geometry.attributes.rootPoint.count,
@@ -253,6 +256,19 @@ test('hairs too fine to be seen are not drawn, and come back up close', () => {
   const { reach } = hairs.geometry.userData
   assert.ok(reach.every((r, i) => !i || r <= reach[i - 1]))
   assert.equal(new Set(hairs.geometry.attributes.strand.array).size, all)
+  // A still draws them in the order they grew, since the later of two at the same depth is seen.
+  const plain = groomed(dragon(hatchlings[2], m), m).root,
+    lists = (at) => {
+      const found = []
+      at.traverse((o) => isHair(o) && found.push(...Object.values(o.geometry.attributes).map((a) => a.array.slice())))
+      return found
+    }
+  const live = lists(root),
+    undo = complete(root)
+  assert.deepEqual(lists(root), lists(plain))
+  undo()
+  assert.deepEqual(lists(root), live)
+  dispose(plain)
   wear(root, tiers[0])
   assert.equal(drawn(3), all)
   dispose(root)

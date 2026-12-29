@@ -12,6 +12,17 @@ async function visit(options = {}) {
   page.on('console', (m) => {
     if (['error', 'warning'].includes(m.type())) console.log(m.text().slice(0, 320))
   })
+  // Without a worker the page quietly builds every dragon itself, which is slow.
+  await page.addInitScript(() => {
+    window.answers = []
+    window.Worker = class extends Worker {
+      constructor(...from) {
+        super(...from)
+        this.addEventListener('message', ({ data }) => answers.push(data.made ? typeof data.made : 'none'))
+        this.addEventListener('error', ({ message }) => answers.push(message))
+      }
+    }
+  })
   await page.goto(process.env.LAB_URL || 'http://127.0.0.1:5188/')
   const capture = async (name) => {
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
@@ -23,6 +34,8 @@ async function visit(options = {}) {
 async function looking() {
   const { page, capture } = await visit()
   await capture('studio')
+  const answers = await page.evaluate(() => answers)
+  assert.deepEqual([...new Set(answers)].sort(), ['object', 'string'], 'workers build the dragon and draw the small pictures')
   // Verify the initial WebGL frame survives a resize with reduced motion.
   assert.ok(
     await page.evaluate(() => {

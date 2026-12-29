@@ -37,7 +37,7 @@ export function finishes() {
     satin: make(0.59),
     gloss: make(0.22),
     gold: make(0.34, 0.34),
-    facet: make(0.29, 0.16),
+    facet: Object.assign(make(0.29, 0.16), { flatShading: true }),
     light: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
   }
 }
@@ -135,7 +135,6 @@ export class Part {
   finish(materials: Materials) {
     for (const [type, geos] of this.batches) {
       const g = mergeGeometries(geos)
-      if (type === 'facet') materials.facet.flatShading = true
       const mesh = new T.Mesh(g, materials[type])
       mesh.castShadow = type !== 'light'
       mesh.receiveShadow = type !== 'light'

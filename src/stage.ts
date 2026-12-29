@@ -5,6 +5,7 @@ import { dragon } from './dragon.ts'
 import { pace, rises, walk } from './gait.ts'
 import { blend, performer, stillness, taps, touched, type Motion } from './gestures.ts'
 import { closeOf, hold, standsFor, type PoseName } from './poses.ts'
+import { address, closeup, compose, direction, frame, lighting, reach, sitters, spot, thumbSize, trusting, type Detail, type Look } from './lens.ts'
 import { paint, ratio, shapes, type Scene, type Shape } from './backdrop.ts'
 import { auras, bursts } from './sparks.ts'
 import { random, maturity, type DNA } from './dna.ts'
@@ -14,117 +15,15 @@ import { diorama, veil } from './diorama.ts'
 import { governor } from './governor.ts'
 import { groomed, isHair } from './groom.ts'
 import { afar } from './scales.ts'
-import { thinned, wear } from './thin.ts'
+import { refine, thinned, wear, type Finer } from './thin.ts'
 import { shade, tiers } from './tiers.ts'
 import { egg } from './egg.ts'
 import { replay } from './tape.ts'
 import { trail } from './trail.ts'
+import { plans } from './adult/index.ts'
 
-export function lighting(scene: T.Scene) {
-  scene.add(new T.HemisphereLight(0xfff8ee, 0xe6c5a3, 0.674))
-  function lamp(color: number, power: number, x: number, y: number, z: number) {
-    const l = new T.DirectionalLight(color, power)
-    l.position.set(x, y, z)
-    scene.add(l)
-    return l
-  }
-  const key = lamp(0xfff0dd, 3.47, -4.2, 7, 4.6)
-  key.castShadow = true
-  key.shadow.mapSize.setScalar(2048)
-  Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 0.1, far: 20 })
-  key.shadow.bias = -0.00032
-  key.shadow.normalBias = 0.018
-  key.shadow.radius = 4.5
-  lamp(0xc3d9ff, 2.14, 3, 4, -5)
-  lamp(0xffd3a1, 3.46, -1.5, 2.7, -5.5)
-  lamp(0xc6dcff, 0.34, 3, 1, 4)
-  return key
-}
 // Half the height that shows a hatchling's pedestal.
 const standing = (5.97 * 1.065) / 2
-const direction = new T.Vector3(-0.533, 0.184, 0.846).normalize()
-// A held pose bends the skin, so `posed` measures it as drawn, from any side.
-// Its picture may include the pedestal.
-type Posed = { from?: T.Vector3; base?: T.Group }
-function frame(camera: T.OrthographicCamera, root: T.Group, aspect: number, stage: boolean, posed?: Posed) {
-  camera.position.copy(posed?.from ?? direction).multiplyScalar(18)
-  camera.lookAt(0, 0, 0)
-  camera.updateMatrixWorld()
-  root.updateMatrixWorld()
-  const v = new T.Vector3(),
-    bounds = new T.Box3()
-  const modelView = new T.Matrix4()
-  const measure = (o: T.Object3D) => {
-    if (!solid(o)) return
-    modelView.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld)
-    const pos = o.geometry.attributes.position
-    for (let i = 0; i < pos.count; i += posed ? 5 : 1)
-      bounds.expandByPoint((posed ? o.getVertexPosition(i, v) : v.fromBufferAttribute(pos, i)).applyMatrix4(modelView))
-  }
-  root.traverseVisible(measure)
-  posed?.base?.updateMatrixWorld()
-  posed?.base?.traverse(measure)
-  const mid = bounds.getCenter(v)
-  const y = stage ? Math.max(1.55, mid.y - 0.36) : mid.y
-  const x = stage ? mid.x * 0.61 : mid.x
-  const target = new T.Vector3(x, y, 0).applyQuaternion(camera.quaternion)
-  camera.position.add(target)
-  const w = 2 * Math.max(bounds.max.x - x, x - bounds.min.x, stage ? 3.49 + Math.abs(x - 0.13) : 0)
-  const h = 2 * Math.max(bounds.max.y - y, stage ? y + 1.217 : y - bounds.min.y)
-  const size = Math.max(w / aspect, h, stage ? 5.97 : 0) * (stage ? 1.065 : posed?.base ? 1.1 : 1.218)
-  Object.assign(camera, {
-    left: (-size * aspect) / 2,
-    right: (size * aspect) / 2,
-    top: size / 2,
-    bottom: -size / 2,
-    zoom: 1,
-  })
-  camera.updateProjectionMatrix()
-  return target
-}
-// Half the height that shows all of a dragon to a camera looking at `at`.
-function reach(camera: T.Camera, at: T.Vector3, root: T.Group, aspect: number) {
-  camera.updateMatrixWorld()
-  root.updateMatrixWorld()
-  const mid = at.clone().applyMatrix4(camera.matrixWorldInverse),
-    modelView = new T.Matrix4(),
-    v = new T.Vector3()
-  let half = 0
-  root.traverseVisible((o) => {
-    if (!solid(o)) return
-    modelView.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld)
-    const pos = o.geometry.attributes.position
-    for (let i = 0; i < pos.count; i += 5) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(modelView).sub(mid)
-      half = Math.max(half, Math.abs(v.y), Math.abs(v.x) / aspect)
-    }
-  })
-  return half
-}
-// Point `at` the face, and return half the height that frames it.
-export function spot({ head, portrait, age }: ReturnType<typeof dragon>, aspect: number, at: T.Vector3) {
-  head.updateWorldMatrix(true, false)
-  at
-    .set(...(portrait?.at ?? ([-0.28, 0.012 + 0.507 * age, 0] as const)))
-    .applyMatrix4(head.matrixWorld)
-  const scale = head.getWorldScale(new T.Vector3())
-  // Account for a high vault and horns even when the cheeks are narrow.
-  const extent = Math.max(scale.z, scale.y * (1 + 0.12 * age))
-  return portrait
-    ? portrait.half * scale.y * Math.max(1, 1.02 / aspect)
-    : Math.max((1.35 + 0.65 * age) * extent, ((1.55 + 0.43 * age) * scale.x) / aspect)
-}
-// Aim a camera at the head, `close` times as wide as the face, with room for horns.
-export function closeup(camera: T.OrthographicCamera, model: ReturnType<typeof dragon>, aspect: number, close: number, from = direction) {
-  const at = new T.Vector3(),
-    half = close * spot(model, aspect, at)
-  at.y += 0.1 * half
-  camera.position.copy(from).multiplyScalar(18).add(at)
-  camera.lookAt(at)
-  Object.assign(camera, { top: half, bottom: -half, left: -half * aspect, right: half * aspect, zoom: 1 })
-  camera.updateProjectionMatrix()
-  return at
-}
 function dais(m: ReturnType<typeof finishes>, c: ReturnType<typeof dragon>['c']) {
   const part = new Part(),
     rand = random(137)
@@ -453,9 +352,8 @@ export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes
     return close ? { place } : { place, figure }
   }
 }
+export { closeup, lighting, spot, type Detail }
 export type Focus = 'body' | 'face'
-// The part of a dragon that a preview shows.
-export type Detail = 'whole' | 'head' | 'tail'
 export type Shot = { pose: PoseName; scene: Scene; shape: Shape }
 export function studio(
   host: HTMLElement,
@@ -465,11 +363,13 @@ export function studio(
   // tell about the next one.
   detail: { start?: number; hold?: number; changed?: (tier: number) => void } = {},
 ) {
-  const renderer = new T.WebGLRenderer({
-    alpha: true,
-    antialias: true,
-    preserveDrawingBuffer: true,
-  })
+  const renderer = trusting(
+    new T.WebGLRenderer({
+      alpha: true,
+      antialias: true,
+      preserveDrawingBuffer: true,
+    }),
+  )
   const canvas = renderer.domElement
   host.append(canvas)
   renderer.shadowMap.enabled = true
@@ -741,7 +641,7 @@ export function studio(
   // glides along with a change of pose.
   const old = { top: 1, home: new T.Vector3() },
     goal = { top: 1, home: new T.Vector3() }
-  function compose(at: number) {
+  function approach(at: number) {
     const half = T.MathUtils.lerp(old.top, goal.top, at),
       aspect = host.clientWidth / host.clientHeight
     Object.assign(cam, { top: half, bottom: -half, left: -half * aspect, right: half * aspect })
@@ -772,7 +672,7 @@ export function studio(
     )
     goal.top = (probe.top * host.clientHeight) / inner.h
     glide = gliding ? 0 : 1
-    compose(glide)
+    approach(glide)
     render()
   }
   function fit() {
@@ -1007,7 +907,11 @@ export function studio(
     invalidate()
     host.setAttribute('aria-busy', 'true')
     const up = rises(dna) && (shot ? standsFor(shot.pose, dna) : walking && !quality)
-    waiting = sculptor.build(dna, false, up).then(async (tape) => {
+    // What the full look has no use for is only made where less may be drawn.
+    const less = fixed === undefined ? touch || pilot.tier > 0 : fixed > 0
+    let lighten = (_: Finer[]) => {}
+    const lighter = new Promise<Finer[]>((done) => (lighten = done))
+    waiting = sculptor.build(dna, false, up, less ? lighten : undefined).then(async (tape) => {
       if (hatching && id === request) await shell?.due
       if (id !== request) return waiting
       waiting = undefined
@@ -1017,8 +921,37 @@ export function studio(
       const same = up && !raised && shown && rises(shown) && dna.seed === shown.seed
       raised = up
       folded = same && !motion.matches ? 1 : 0
-      present(dna, replay(tape, () => thinned(groomed(dragon(dna, mat, false, up), mat), mat)), fresh)
+      const model = replay(tape, () => thinned(groomed(dragon(dna, mat, false, up), mat, less), mat))
+      present(dna, model, fresh)
+      void lighter.then((lists) => {
+        if (current !== model) return
+        refine(model.root, lists)
+        wear(model.root, shownAt, focus === 'face')
+        invalidate()
+      })
     })
+    warm(dna)
+  }
+  // Linking the shaders of a dragon takes a phone as long as many frames. Most dragons need
+  // the same few, so those are linked beside the page while the first one is being built.
+  let warmed = false
+  function warm(d: DNA) {
+    if (warmed) return
+    warmed = true
+    const plain = new T.BufferGeometry(),
+      bare = new T.BufferGeometry(),
+      crowd = new T.Group(),
+      skin = mat[plans[d.body].skin ?? 'crust']
+    bare.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3))
+    plain.copy(bare).setAttribute('normal', bare.attributes.position)
+    for (const m of [skin, mat.claw, mat.vane, mat.hair]) crowd.add(new T.SkinnedMesh(plain, m))
+    crowd.add(new T.Mesh(bare, mat.cornea))
+    // Wings of feathers or of skin hang from the body on their own.
+    const wings = [[mat.vane, mat.hair], [mat.claw, mat.sail]][d.wings] ?? []
+    for (const m of [skin, mat.stone, mat.light, mat.facet, ...wings]) crowd.add(new T.Mesh(plain, m))
+    stage.add(crowd)
+    renderer.compile(stage, cam)
+    stage.remove(crowd)
   }
   function present(d: DNA, next: ReturnType<typeof dragon>, reset: boolean) {
     if (act.meet(d)) burst.clear()
@@ -1177,7 +1110,7 @@ export function studio(
     }
     if (glide < 1) {
       glide = Math.min(1, glide + dt / 0.42)
-      compose(T.MathUtils.smootherstep(glide, 0, 1))
+      approach(T.MathUtils.smootherstep(glide, 0, 1))
       invalidate()
     }
     widen(dt / 0.5)
@@ -1214,107 +1147,71 @@ export function studio(
     while (hush || released) await (hush ?? released)
     pilot.ignore(performance.now())
   }
-  // Draw thumbnails with the same lighting. One offscreen context serves the entire gallery.
+  // Small pictures are drawn by the worker that builds their dragons, away from the page.
+  // Where it cannot draw, one context on the page serves the entire gallery. It also takes
+  // cards, eggs and studies, and is made for the first of them.
   const assistant = builder()
-  const small = new T.WebGLRenderer({ alpha: true, antialias: true })
   const scene = new T.Scene(),
     lens = cam.clone()
   lighting(scene)
-  small.setSize(320, 232)
+  let easy: T.WebGLRenderer | undefined
+  function small() {
+    if (easy) return easy
+    easy = trusting(new T.WebGLRenderer({ alpha: true, antialias: true }))
+    easy.setSize(...thumbSize)
+    return easy
+  }
   // Assembling, drawing and encoding a picture each get a task of their own, or a phone
   // would skip several frames of the dragon for every one. Encoding runs beside the page.
   async function breather() {
     await new Promise((done) => setTimeout(done))
     await lull()
   }
-  const picture = (quality: number) =>
+  const encoded = (quality: number) =>
     new Promise<string>((done, fail) =>
-      small.domElement.toBlob(
-        (blob) => {
-          if (!blob) return fail(new Error('The picture could not be encoded.'))
-          const reader = new FileReader()
-          reader.onload = () => done(reader.result as string)
-          reader.onerror = () => fail(reader.error)
-          reader.readAsDataURL(blob)
-        },
+      small().domElement.toBlob(
+        (blob) => (blob ? done(address(blob)) : fail(new Error('The picture could not be encoded.'))),
         'image/webp',
         quality,
       ),
     )
-  async function thumb(d: DNA) {
+  const sitter = sitters(async (d, up) => {
+    const tape = await assistant.build(d, true, up)
     await lull()
-    const tape = await assistant.build(d, true)
-    await lull()
-    const model = replay(tape, () => dragon(d, mat, true))
+    const model = replay(tape, () => dragon(d, mat, true, up))
     await breather()
-    scene.add(model.root)
-    frame(lens, model.root, 320 / 232, false)
-    small.render(scene, lens)
-    const url = picture(0.93)
-    dispose(model.root)
-    return url
+    return model
+  })
+  // One picture at a time, so that none starts while the viewer is busy.
+  let queued: Promise<unknown> = Promise.resolve()
+  function picture(d: DNA, look: Look, quality: number) {
+    const mine = queued.then(() => portray(d, look, quality))
+    queued = mine.catch(() => {})
+    return mine
   }
+  async function portray(d: DNA, look: Look, quality: number) {
+    await lull()
+    const up = !!look.pose && standsFor(look.pose, d),
+      drawn = await assistant.paint(d, look, up, quality)
+    if (drawn) return drawn
+    const model = await sitter(d, up, look)
+    scene.add(model.root)
+    compose(lens, model, d, look)
+    small().render(scene, lens)
+    scene.remove(model.root)
+    return encoded(quality)
+  }
+  const thumb = (d: DNA) => picture(d, {}, 0.93)
   // A close look at one part, for choosing it.
-  async function peek(d: DNA, detail: Detail) {
-    await lull()
-    const tape = await assistant.build(d, true)
-    await lull()
-    const model = replay(tape, () => dragon(d, mat, true)),
-      aspect = 320 / 232
-    await breather()
-    scene.add(model.root)
-    frame(lens, model.root, aspect, false)
-    lens.zoom = 1.12
-    if (detail !== 'whole') {
-      const at = new T.Vector3(),
-        whole = lens.top
-      let half = 0.5 * whole
-      if (detail === 'head') half = Math.min(whole, 1.3 * spot(model, aspect, at))
-      else model.torso.localToWorld(at.set(...model.tip))
-      // Leave room above for horns, and for plumes that rise from the tip.
-      if (detail === 'head') at.y += 0.16 * half
-      else at.y += 0.12 * half
-      lens.position.copy(direction).multiplyScalar(18).add(at)
-      lens.zoom = whole / half
-    }
-    lens.updateProjectionMatrix()
-    small.render(scene, lens)
-    const url = picture(0.9)
-    dispose(model.root)
-    return url
-  }
+  const peek = (d: DNA, detail: Detail) => picture(d, { detail }, 0.9)
   // One picture per pose of the same dragon, handed over as each is drawn.
   // The reader answers false once it has lost interest.
   async function stances(d: DNA, names: PoseName[], ready: (name: PoseName, url: string) => boolean) {
-    const make = async (up: boolean) => {
-      await lull()
-      const tape = await assistant.build(d, true, up)
-      await lull()
-      return replay(tape, () => dragon(d, mat, true, up))
-    }
-    const sitting = await make(false)
-    const upright = names.some((name) => standsFor(name, d)) ? await make(true) : sitting
-    for (const name of names) {
-      const model = standsFor(name, d) ? upright : sitting
-      model.pose(0, undefined, hold(name, d))
-      scene.add(model.root)
-      const close = closeOf(name)
-      if (close) closeup(lens, model, 320 / 232, close)
-      else {
-        frame(lens, model.root, 320 / 232, false, {})
-        lens.zoom = 1.12
-        lens.updateProjectionMatrix()
-      }
-      small.render(scene, lens)
-      scene.remove(model.root)
-      if (!ready(name, await picture(0.93))) break
-      await breather()
-    }
-    for (const model of new Set([sitting, upright])) dispose(model.root)
+    for (const pose of names) if (!ready(pose, await picture(d, { pose }, 0.93))) break
   }
   // The dragon on a card holds a pose of its own, whatever the viewer shows.
   // `step` counts samples and answers false once nobody is waiting.
-  const paintable = easel(small, mat, () => hush)
+  let paintable: ReturnType<typeof easel> | undefined
   async function sitting(d: DNA, pose: PoseName, size: readonly [number, number], step: (done: number) => boolean) {
     const up = standsFor(pose, d),
       tape = await assistant.build(d, false, up)
@@ -1322,6 +1219,7 @@ export function studio(
     if (!step(0)) return
     const model = replay(tape, () => groomed(dragon(d, mat, false, up), mat))
     try {
+      paintable ??= easel(small(), mat, () => hush)
       return await paintable(model, d, pose, size, step)
     } finally {
       dispose(model.root)
@@ -1332,7 +1230,7 @@ export function studio(
     if (!waiting && wanted() !== raised) show(shown, false)
     while (waiting) await waiting
     if (!shot || !current || exposing) return
-    if (glide < 1) compose((glide = 1))
+    if (glide < 1) approach((glide = 1))
     render(0, true)
     exposing = true
     const framed = shot,
@@ -1391,8 +1289,8 @@ export function studio(
     one.update(0)
     scene.add(one.group)
     frame(lens, one.group, 320 / 232, false)
-    small.render(scene, lens)
-    const url = small.domElement.toDataURL('image/webp', 0.93)
+    small().render(scene, lens)
+    const url = small().domElement.toDataURL('image/webp', 0.93)
     scene.remove(one.group)
     one.dispose()
     return url
@@ -1407,8 +1305,8 @@ export function studio(
     const aspect = 800 / 616
     scene.add(root)
     try {
-      small.setSize(800, 616)
-      small.shadowMap.enabled = true
+      small().setSize(800, 616)
+      small().shadowMap.enabled = true
       const center = frame(lens, root, aspect, false)
       lens.zoom = 1.106
       if (face) {
@@ -1422,19 +1320,19 @@ export function studio(
         scene.add(studyShadow.mesh)
       }
       lens.updateProjectionMatrix()
-      small.render(scene, lens)
+      small().render(scene, lens)
       const height = (lens.top - lens.bottom) / lens.zoom
       const y = center.dot(new T.Vector3(0, 1, 0).applyQuaternion(lens.quaternion))
       return {
-        url: small.domElement.toDataURL('image/webp', 0.96),
+        url: small().domElement.toDataURL('image/webp', 0.96),
         above: height / 2 + y,
         below: height / 2 - y,
       }
     } finally {
       studyShadow.mesh.removeFromParent()
       dispose(root)
-      small.shadowMap.enabled = false
-      small.setSize(320, 232)
+      small().shadowMap.enabled = false
+      small().setSize(...thumbSize)
     }
   }
   // Fit the union once so all growth portraits use the very same lens
@@ -1445,17 +1343,17 @@ export function studio(
     const roots = rows.map((row, i) => replay(tapes[i], () => dragon(row, mat, true)).root)
     family.add(...roots)
     frame(lens, family, 1, false)
-    small.setSize(512, 512)
+    small().setSize(512, 512)
     scene.add(family)
     try {
       return roots.map((root) => {
         for (const r of roots) r.visible = r === root
-        small.render(scene, lens)
-        return small.domElement.toDataURL('image/webp', 0.95)
+        small().render(scene, lens)
+        return small().domElement.toDataURL('image/webp', 0.95)
       })
     } finally {
       dispose(family)
-      small.setSize(320, 232)
+      small().setSize(...thumbSize)
     }
   }
   return {

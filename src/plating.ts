@@ -166,6 +166,14 @@ export class Hide {
       const skinned = new T.SkinnedMesh(g, materials[finish])
       skinned.bind(skeleton, new T.Matrix4())
       skinned.frustumCulled = false
+      // Three.js bends every vertex of a new skin to find the middle by which it sorts meshes.
+      // For opaque ones a few vertices tell the same order.
+      if (!materials[finish].transparent)
+        skinned.computeBoundingSphere = () => {
+          const sphere = (skinned.boundingSphere ??= new T.Sphere()).makeEmpty(),
+            v = new T.Vector3()
+          for (let i = 0; i < g.attributes.position.count; i += 16) sphere.expandByPoint(skinned.getVertexPosition(i, v))
+        }
       mesh = skinned
     } else mesh = new T.Mesh(g, materials[finish])
     const airy = finish === 'light' || finish === 'water' || finish === 'flame'

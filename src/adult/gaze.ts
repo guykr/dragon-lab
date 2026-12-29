@@ -3,6 +3,7 @@ import { random, type DNA } from '../dna.ts'
 import { eyeWidth, type expression } from '../eyes.ts'
 import type { Materials, V } from '../mesh.ts'
 import { add, cross, dim, mixC, step, unit, type Rgb } from '../plating.ts'
+import { worked } from '../tape.ts'
 import type { Head, Kit, Skin } from './types.ts'
 import { lingering } from './youth.ts'
 
@@ -113,47 +114,56 @@ export function gazers(
     B = soft ? 9 : 6
   const lids = new T.BufferGeometry()
   const lp = new T.Float32BufferAttribute(new Float32Array(4 * (C + 1) * (B + 1) * 3), 3)
-  const lc: number[] = [],
-    lu: number[] = [],
+  const lu: number[] = [],
     li: number[] = []
-  const calm = (() => {
-    const p = surface(1, 0, 1.2, R * 1.3)
-    return skin([p[0] * hs + seat.x, p[1] * hs + seat.y, p[2] * hs])
-  })()
+  // These tones are asked of the skin, which is slow, so the worker finds them.
+  const tones = worked(() => {
+    const lc: number[] = []
+    const calm = (() => {
+      const p = surface(1, 0, 1.2, R * 1.3)
+      return skin([p[0] * hs + seat.x, p[1] * hs + seat.y, p[2] * hs])
+    })()
+    for (let q = 0; q < 4; q++)
+      for (let i = 0; i <= C; i++) {
+        // A dark, wet rim opens into the color of the skin it folds out of.
+        const o = surface(q < 2 ? -1 : 1, ((i / C) * 2 - 1) * 1.2, q % 2 ? -1.2 : 1.2, R * (1.2 + 0.7 * soft))
+        let around = skin([o[0] * hs + seat.x, o[1] * hs + seat.y, o[2] * hs])
+        if (soft) {
+          // Between the dark rim of the eye and the open cheek.
+          const p = surface(q < 2 ? -1 : 1, ((i / C) * 2 - 1) * 1.2, q % 2 ? -1.2 : 1.2, R * 1.2)
+          around = mixC(around, skin([p[0] * hs + seat.x, p[1] * hs + seat.y, p[2] * hs]), 0.45)
+        }
+        // A lower lid that lies on the border of two tones takes the one below the eye,
+        // or on a pale cheek the one above.
+        if (q % 2 && kit.cub) {
+          const p = surface(q < 2 ? -1 : 1, 0, kit.plan.fins || chick ? 1.2 : -1.2, R * 1.35)
+          around = mixC(around, skin([p[0] * hs + seat.x, p[1] * hs + seat.y, p[2] * hs]), 0.8 * kit.cub)
+        }
+        // Shut, a lid is a plain stretch of skin.
+        if (broad || lead) around = mixC(around, calm, 0.85 * Math.min(1, 2 * kit.cub + lead))
+        const fold = mixC(mixC(kit.palette.warm, around, 0.5), around, kit.youth)
+        // Where a lid sinks into the face of a cub it has the tone of that very spot.
+        const seam = kit.cub && soft ? [7, 8, 9].map((j) => {
+          const p = surface(q < 2 ? -1 : 1, ((i / C) * 2 - 1) * 1.45, (q % 2 ? -1 : 1) * [1.25, 1.5, 1.75][j - 7], R * 1.115)
+          return skin([p[0] * hs + seat.x, p[1] * hs + seat.y, p[2] * hs])
+        }) : undefined
+        for (let j = 0; j <= B; j++) {
+          const y = kit.youth
+          // Down streaks the lids, smooth skin does not. Past the corners the rim is gone.
+          const past = (broad ? Math.min(1, 2 * kit.cub) : kit.cub) * step(Math.abs((i / C) * 2 - 1) * 1.45, 1.02, 1.2)
+          const lash = 1 + (broad ? 0 : kit.plan.fins ? 0.22 * (1 - kit.cub) : kit.plan.pelt ? 0.22 - 0.2 * Math.min(1, 2 * kit.cub) : 0.22 - 0.16 * chick) * soft * Math.sin(i * 12.9898 + j * 2.4 + q) * Math.sin(i * 4.1)
+          const rim = soft
+            ? dim(fold, (kit.plan.pelt ? 1 + (j > 2 ? 0.12 : -0.3) * kit.cub : 1 - (kit.plan.soft || kit.plan.down ? 0.18 : 0) * kit.cub) * ((broad && wet) || lead > 0.5 ? [0.07, 0.09, 0.22, 0.7, 0.9, 0.96, 0.98, 0.98, 0.97, 0.96] : wet ? [0.16, 0.18, 0.46, 0.82, 0.92, 0.96, 0.97, 0.96, 0.94, 0.92] : [0.05, 0.07, 0.16, 0.62, 0.76, 0.8, 0.8, 0.8, 0.78, 0.74])[j] * (j > 2 ? lash * (1 + 0.3 * chick) : 1))
+            : dim(fold, [0.12 - 0.07 * y, 0.3 - 0.18 * y, 0.55 - 0.2 * y, 0.68, 0.8, 0.88, 0.9][j])
+          const tone = past && j < 5 ? mixC(rim, dim(fold, 0.76), past) : rim
+          lc.push(...(seam && j > 6 ? mixC(tone, seam[Math.min(2, j - 7)], kit.cub * [0.5, 0.85, 1][Math.min(2, j - 7)]) : tone))
+        }
+      }
+    return new Float32Array(lc)
+  })!
   for (let q = 0; q < 4; q++)
-    for (let i = 0; i <= C; i++) {
-      // A dark, wet rim opens into the color of the skin it folds out of.
-      const o = surface(q < 2 ? -1 : 1, ((i / C) * 2 - 1) * 1.2, q % 2 ? -1.2 : 1.2, R * (1.2 + 0.7 * soft))
-      let around = skin([o[0] * hs + seat.x, o[1] * hs + seat.y, o[2] * hs])
-      if (soft) {
-        // Between the dark rim of the eye and the open cheek.
-        const p = surface(q < 2 ? -1 : 1, ((i / C) * 2 - 1) * 1.2, q % 2 ? -1.2 : 1.2, R * 1.2)
-        around = mixC(around, skin([p[0] * hs + seat.x, p[1] * hs + seat.y, p[2] * hs]), 0.45)
-      }
-      // A lower lid that lies on the border of two tones takes the one below the eye,
-      // or on a pale cheek the one above.
-      if (q % 2 && kit.cub) {
-        const p = surface(q < 2 ? -1 : 1, 0, kit.plan.fins || chick ? 1.2 : -1.2, R * 1.35)
-        around = mixC(around, skin([p[0] * hs + seat.x, p[1] * hs + seat.y, p[2] * hs]), 0.8 * kit.cub)
-      }
-      // Shut, a lid is a plain stretch of skin.
-      if (broad || lead) around = mixC(around, calm, 0.85 * Math.min(1, 2 * kit.cub + lead))
-      const fold = mixC(mixC(kit.palette.warm, around, 0.5), around, kit.youth)
-      // Where a lid sinks into the face of a cub it has the tone of that very spot.
-      const seam = kit.cub && soft ? [7, 8, 9].map((j) => {
-        const p = surface(q < 2 ? -1 : 1, ((i / C) * 2 - 1) * 1.45, (q % 2 ? -1 : 1) * [1.25, 1.5, 1.75][j - 7], R * 1.115)
-        return skin([p[0] * hs + seat.x, p[1] * hs + seat.y, p[2] * hs])
-      }) : undefined
+    for (let i = 0; i <= C; i++)
       for (let j = 0; j <= B; j++) {
-        const y = kit.youth
-        // Down streaks the lids, smooth skin does not. Past the corners the rim is gone.
-        const past = (broad ? Math.min(1, 2 * kit.cub) : kit.cub) * step(Math.abs((i / C) * 2 - 1) * 1.45, 1.02, 1.2)
-        const lash = 1 + (broad ? 0 : kit.plan.fins ? 0.22 * (1 - kit.cub) : kit.plan.pelt ? 0.22 - 0.2 * Math.min(1, 2 * kit.cub) : 0.22 - 0.16 * chick) * soft * Math.sin(i * 12.9898 + j * 2.4 + q) * Math.sin(i * 4.1)
-        const rim = soft
-          ? dim(fold, (kit.plan.pelt ? 1 + (j > 2 ? 0.12 : -0.3) * kit.cub : 1 - (kit.plan.soft || kit.plan.down ? 0.18 : 0) * kit.cub) * ((broad && wet) || lead > 0.5 ? [0.07, 0.09, 0.22, 0.7, 0.9, 0.96, 0.98, 0.98, 0.97, 0.96] : wet ? [0.16, 0.18, 0.46, 0.82, 0.92, 0.96, 0.97, 0.96, 0.94, 0.92] : [0.05, 0.07, 0.16, 0.62, 0.76, 0.8, 0.8, 0.8, 0.78, 0.74])[j] * (j > 2 ? lash * (1 + 0.3 * chick) : 1))
-          : dim(fold, [0.12 - 0.07 * y, 0.3 - 0.18 * y, 0.55 - 0.2 * y, 0.68, 0.8, 0.88, 0.9][j])
-        const tone = past && j < 5 ? mixC(rim, dim(fold, 0.76), past) : rim
-        lc.push(...(seam && j > 6 ? mixC(tone, seam[Math.min(2, j - 7)], kit.cub * [0.5, 0.85, 1][Math.min(2, j - 7)]) : tone))
         lu.push(silk[0] + 0.8 * grain * (1 - 0.8 * kit.cub) * step(j, 1, 4), silk[1])
         const at = q * (C + 1) * (B + 1) + i * (B + 1) + j
         if (i && j) {
@@ -162,9 +172,8 @@ export function gazers(
           li.push(...(flip ? quad : [quad[0], quad[2], quad[1], quad[3], quad[5], quad[4]]))
         }
       }
-    }
   lids.setAttribute('position', lp)
-  lids.setAttribute('color', new T.Float32BufferAttribute(lc, 3))
+  lids.setAttribute('color', new T.BufferAttribute(tones, 3))
   lids.setAttribute('uv', new T.Float32BufferAttribute(lu, 2))
   lids.setIndex(li)
   const lid = new T.Mesh(lids, materials[finish])
