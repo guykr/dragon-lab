@@ -83,9 +83,13 @@ export function weigher(limbs: Limb[], masses: Mass[], round = 0) {
     })
     const lo = [0, 1, 2].map((k) => Math.min(...own.flatMap((m) => [m.a[k], m.b[k]])) - 5 * reach)
     const hi = [0, 1, 2].map((k) => Math.max(...own.flatMap((m) => [m.a[k], m.b[k]])) + 5 * reach)
-    return { own, folds, lo, hi, soft: 0.42 * reach }
+    // The hip, and the way to the knee in lengths of the thigh.
+    const [hip, knee] = joints,
+      thigh = sub(knee, hip),
+      down = 1 / Math.max(1e-6, dot(thigh, thigh))
+    return { own, folds, lo, hi, reach, soft: 0.42 * reach, hip, thigh: thigh.map((x) => x * down) as V }
   })
-  return (p: V): { limb: number; w: number[] } | undefined => {
+  return (p: V): { limb: number; w: number[]; firm: number } | undefined => {
     let best = 1e3,
       limb = -1
     all.forEach(({ own, lo, hi }, i) => {
@@ -97,9 +101,20 @@ export function weigher(limbs: Limb[], masses: Mass[], round = 0) {
       }
     })
     if (limb < 0) return
-    const { folds, soft } = all[limb]
+    const { folds, soft, reach, hip, thigh } = all[limb]
     const own = limbs[limb].slot === 'arm' && round ? 1 - 0.8 * round * smooth(dot(sub(p, folds[0].at), folds[0].n), -2.5 * folds[0].wide, 0) : 1
-    const share = smooth(nearest(p, trunk) - best, -soft * own, soft * own)
+    // The shoulder of a leg gives way slowly, deep into the flesh around the hip, or a leg
+    // that swings far tears a ring of skin around itself. Reaching farther out over the
+    // flank only makes it worse, since skin moves farther the farther it is from the hip.
+    // From the knee down all follows the leg: a softer forearm withers when it is raised.
+    let inner = soft * own
+    if (limbs[limb].slot !== 'arm') {
+      const { at, n, wide } = folds[1]
+      const hold = (1 - smooth(dot(sub(p, hip), thigh), 0, 0.8)) * (1 - smooth(dot(sub(p, at), n), -wide, wide))
+      inner = T.MathUtils.lerp(soft, 1.4 * reach, hold)
+    }
+    const beyond = nearest(p, trunk) - best,
+      share = smooth(beyond, -soft * own, inner)
     if (share < 0.004) return
     const w: number[] = []
     let left = share
@@ -108,7 +123,8 @@ export function weigher(limbs: Limb[], masses: Mass[], round = 0) {
       w.push(left * (1 - past))
       left *= past
     }
-    return { limb, w: [...w, left] }
+    // Where the leg begins to the eye. Colors go by this, so they stay when the bend changes.
+    return { limb, w: [...w, left], firm: smooth(beyond, -soft * own, soft * own) }
   }
 }
 // Four bones and their weights, out of what the trunk and a limb ask for. A limb
