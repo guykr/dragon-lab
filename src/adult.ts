@@ -485,7 +485,7 @@ export function sculptAdult(d: DNA, c: Style, infant: Style, materials: Material
           : s.part === PART.limb || s.part === PART.paw ? 0
           : s.part === PART.neck || s.part === PART.head || (plan.cub?.plumes && s.part === PART.body) ? (plan.cub?.plumes ? step(-n[0] - 0.12 * n[1], 0.3, 0.7) * step(open, 0.45, 0.75) : step(-0.8 * n[0] - 0.6 * n[1], 0.05, 0.5)) : 0
         // His round thighs stand against the belly in their own blue.
-        if (perched && under) under *= 1 - step(follows(p)?.w.reduce((a, b) => a + b, 0) ?? 0, 0.3, 0.75)
+        if (perched && under) under *= 1 - step(follows(p)?.firm ?? 0, 0.3, 0.75)
         // His chin is pale all the way to the throat, which shows when he looks up.
         if (perched && s.part === PART.head) under = Math.max(under, 1 - step((p[0] - seat.x) / hs, 0.3, 0.7))
         // Skin below the chin belongs to the trunk, whichever mass it is part of.
