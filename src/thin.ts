@@ -117,33 +117,82 @@ export function leanSurface(pos: List, nor: List, idx: List, reach: number, fixe
   return tris
 }
 
-// Both lists of a geometry. The mesh draws with one of them, and may cast its shadow with the other.
-type Lists = { full: T.BufferAttribute; lean: T.BufferAttribute; strips: boolean }
+// With all of a dragon in view a phone has far fewer pixels than the dragon has triangles.
+// So there is a third list that may stray from the shape by a fraction of a pixel, and a
+// fourth for the shadow, whose edges are softer than that. Whoever builds hands in the tool
+// that finds them, since only the worker carries it.
+export type Simplify = (idx: Uint32Array, pos: Float32Array, looks: Float32Array, weights: number[], stray: number, rim: boolean) => Uint32Array
+const stray = { far: 0.003, face: 0.0014, cast: 0.01 }
+// What a vertex looks like, beside where it is, and how far a difference in it counts as a distance.
+const weights = [0.012, 0.012, 0.012, 0.02, 0.02, 0.02, 0.008, 0.008, 0.02, 0.02, 0.02],
+  // A face is read by its paint: the marks on its brow, the rims of its eyes.
+  painted = weights.map((w, i) => (i > 2 && i < 6 ? 0.04 : w))
+function looks({ normal, color, uv, skinIndex, skinWeight }: T.BufferGeometry['attributes']) {
+  const size = weights.length,
+    out = new Float32Array(normal.count * size)
+  for (let i = 0; i < normal.count; i++) {
+    const o = i * size
+    for (let k = 0; k < 3; k++) {
+      out[o + k] = normal.array[i * 3 + k]
+      out[o + 3 + k] = color ? Math.sqrt(Math.max(0, color.array[i * 3 + k])) : 0
+    }
+    for (let k = 0; k < 2; k++) out[o + 6 + k] = uv ? uv.array[i * 2 + k] : 0
+    // Vertices that follow the same bones have the same three numbers.
+    if (skinIndex)
+      for (let j = 0; j < 4; j++) {
+        const w = skinWeight.array[i * 4 + j],
+          bone = skinIndex.array[i * 4 + j]
+        for (let k = 0; k < 3; k++) out[o + 8 + k] += w * ((bone * [0.618, 0.755, 0.57][k]) % 1)
+      }
+  }
+  return out
+}
+
+// Every list of a geometry. The mesh draws with one of them, and may cast its shadow with another.
+type Lists = { full: T.BufferAttribute; lean: T.BufferAttribute; far?: T.BufferAttribute; cast?: T.BufferAttribute; strips: boolean }
 const listsOf = (o: T.Object3D): Lists | undefined => (o instanceof T.Mesh ? o.geometry.userData.lists : undefined)
 
-// Work out a shorter list for everything a dragon has much of. The worker does it, and the
-// page reads it from the tape.
-export function thinned<M extends { root: T.Object3D; head: T.Object3D }>(model: M, materials: Materials): M {
-  // Horns, claws and crowns are few and live by their ridges.
-  const solids: T.Material[] = [materials.crust, materials.slick]
+// Work out shorter lists for everything a dragon has much of. The worker does it, and the
+// page reads them from the tape.
+export function thinned<M extends { root: T.Object3D; head: T.Object3D }>(model: M, materials: Materials, simplify?: Simplify): M {
+  // Up close, horns, claws and crowns are few and live by their ridges.
+  const solids: T.Material[] = [materials.crust, materials.slick],
+    others: T.Material[] = [materials.claw, materials.sail]
   // Lids are cut to fit the eye.
   const lids = new Set<T.Object3D>()
   model.head.traverse((o) => lids.add(o))
+  model.root.updateMatrixWorld()
   model.root.traverse((o) => {
     if (!(o instanceof T.Mesh) || isHair(o) || lids.has(o)) return
     const strips = o.material === materials.vane,
+      solid = solids.includes(o.material),
       full = o.geometry.index
-    if ((!strips && !solids.includes(o.material)) || !full || full.count < 6000) return
-    const { position, normal, uv, skinIndex, skinWeight } = o.geometry.attributes
+    if ((!strips && !solid && !others.includes(o.material)) || !full || full.count < 6000) return
+    const { attributes } = o.geometry,
+      { position, normal, uv, skinIndex, skinWeight } = attributes
+    const short = (make: () => ArrayLike<number> | undefined) => {
+      const list = worked(() => {
+        const made = replaying() ? undefined : make()
+        return made && (position.count < 65536 ? Uint16Array.from(made) : Uint32Array.from(made))
+      })
+      return list && new T.BufferAttribute(list, 1)
+    }
     // The third and fourth bones are the head and the jaw.
     const face = (i: number) => !!skinIndex && [2, 3].includes(skinIndex.getX(i)) && skinWeight.getX(i) > 0.9
-    const list = worked(() => {
-      if (replaying()) return
-      const short = strips ? leanStrips(position.array, uv.array, full.array) : leanSurface(position.array, normal.array, full.array, 0.03, face)
-      return position.count < 65536 ? Uint16Array.from(short) : Uint32Array.from(short)
+    const lean = short(() =>
+      strips ? leanStrips(position.array, uv.array, full.array) : solid ? leanSurface(position.array, normal.array, full.array, 0.03, face) : full.array,
+    )
+    if (!lean) return
+    // Distances are measured as the dragon stands there.
+    const scale = o.matrixWorld.getMaxScaleOnAxis()
+    let shape: Float32Array | undefined
+    const far = short(() => {
+      shape = simplify && looks(attributes)
+      const head = solid && [0, 0.5, 1].every((at) => face(Math.floor((position.count - 1) * at)))
+      return shape && simplify!(Uint32Array.from((strips ? lean : full).array), position.array as Float32Array, shape, head ? painted : weights, (head ? stray.face : stray.far) / scale, !strips)
     })
-    if (!list) return
-    o.geometry.userData.lists = { full, lean: new T.BufferAttribute(list, 1), strips } satisfies Lists
+    const cast = short(() => shape && simplify!(Uint32Array.from(far!.array), position.array as Float32Array, shape, weights, stray.cast / scale, false))
+    o.geometry.userData.lists = { full, lean, far, cast, strips } satisfies Lists
   })
   return model
 }
@@ -152,7 +201,7 @@ export function unthin(geometry: T.BufferGeometry) {
   const { lists } = geometry.userData as { lists?: Lists }
   if (!lists) return
   geometry.index = lists.full
-  geometry.attributes.spare = lists.lean
+  Object.assign(geometry.attributes, { spare: lists.lean, spareFar: lists.far ?? lists.lean, spareCast: lists.cast ?? lists.lean })
 }
 
 // Draw a dragon with the detail of a tier, `close` to its face or with all of its body.
@@ -166,10 +215,11 @@ export function wear(root: T.Object3D, tier: Tier, close = false) {
     if (!lists || !(o instanceof T.Mesh)) return
     const { geometry } = o,
       // Close to a face the skin would show between shorter strips, like flecks of dirt.
-      drawn = tier.leanBody && !(close && lists.strips) ? lists.lean : lists.full
+      near = tier.leanBody && !(close && lists.strips) ? lists.lean : lists.full,
+      drawn = (!close && tier.far && lists.far) || near
     geometry.index = drawn
     // A shadow never shows a bevel, so it can do with less first.
-    const cast = tier.leanShadow ? lists.lean : lists.full
+    const cast = tier.leanShadow ? (lists.cast ?? lists.lean) : lists.full
     o.userData.cast = cast
     o.onBeforeShadow = () => (geometry.index = o.userData.cast)
     o.onAfterShadow = () => (geometry.index = drawn)

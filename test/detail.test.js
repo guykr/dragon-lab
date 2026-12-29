@@ -6,6 +6,7 @@ import { governor } from '../src/governor.ts'
 import { groomed, isHair } from '../src/groom.ts'
 import { dispose, finishes } from '../src/mesh.ts'
 import { record, replay } from '../src/tape.ts'
+import { ready, simplify } from '../src/simplify.ts'
 import { complete, leanStrips, thinned, wear } from '../src/thin.ts'
 import { tiers } from '../src/tiers.ts'
 
@@ -107,13 +108,15 @@ test('the first dragon decides where a phone starts', () => {
   assert.equal(begin([60, 50, 40, 30, 20]), 4)
 })
 
-test('shorter lists keep every vertex, face and horn, and match the tape', () => {
+test('shorter lists keep every vertex, face and horn, and match the tape', async () => {
+  await ready
   const m = finishes()
   for (const [dna, most] of [[hatchlings[0], 0.7], [hatchlings[2], 0.6], [{ ...bases[0], generation: 7 }, 0.75]]) {
-    const make = () => thinned(groomed(dragon(dna, m), m), m)
+    // The worker brings the tool for the lists of the whole dragon. The page only reads them.
+    const make = (tool) => thinned(groomed(dragon(dna, m), m), m, tool)
     let direct
-    const tape = structuredClone(record(() => (direct = make()))),
-      played = replay(tape, make)
+    const tape = structuredClone(record(() => (direct = make(simplify)))),
+      played = replay(tape, () => make())
     const meshes = ({ root }) => {
       const all = []
       root.traverse((o) => o.isMesh && all.push(o))
@@ -121,7 +124,9 @@ test('shorter lists keep every vertex, face and horn, and match the tape', () =>
     }
     const [a, b] = [direct, played].map(meshes)
     let full = 0,
-      lean = 0
+      lean = 0,
+      far = 0,
+      cast = 0
     for (const [i, { geometry, material }] of a.entries()) {
       const { lists } = geometry.userData
       if (!lists) continue
@@ -129,7 +134,18 @@ test('shorter lists keep every vertex, face and horn, and match the tape', () =>
         list = lists.lean.array
       assert.ok(Buffer.from(list.buffer).equals(Buffer.from(b[i].geometry.userData.lists.lean.array.buffer)))
       assert.ok(list.every((v) => v < position.count) && list.length % 3 === 0)
-      assert.ok(material !== m.claw)
+      for (const k of ['far', 'cast']) {
+        const one = lists[k].array
+        assert.ok(Buffer.from(one.buffer).equals(Buffer.from(b[i].geometry.userData.lists[k].array.buffer)))
+        assert.ok(one.length && one.length % 3 === 0 && one.every((v) => v < position.count))
+      }
+      far += lists.far.count
+      cast += lists.cast.count
+      // Horns and wings are only simplified from afar.
+      if (material === m.claw || material === m.sail) {
+        assert.equal(list.length, lists.full.count)
+        continue
+      }
       full += lists.full.count
       lean += list.length
       if (material === m.vane) continue
@@ -154,6 +170,7 @@ test('shorter lists keep every vertex, face and horn, and match the tape', () =>
       assert.equal(turned, 0)
     }
     assert.ok(lean < most * full, `${lean} of ${full} corners`)
+    assert.ok(far < 0.5 * full && cast < 0.3 * full, `${far} and ${cast} of ${full} corners from afar`)
     dispose(direct.root)
     dispose(played.root)
   }
@@ -211,5 +228,32 @@ test('every tier draws less than the one before', () => {
     assert.ok(tier.ratio < last.ratio && tier.afar > last.afar && tier.hairs <= last.hairs)
   }
   // The first one is the full look.
-  assert.deepEqual(tiers[0], { ratio: 2, leanShadow: false, leanBody: false, hairs: 2, leanHairs: false, afar: 1, slowShadow: false })
+  assert.deepEqual(tiers[0], { ratio: 2, far: false, leanShadow: false, leanBody: false, hairs: 2, leanHairs: false, afar: 1, slowShadow: false })
+})
+test('hairs too fine to be seen are not drawn, and come back up close', () => {
+  const m = finishes(),
+    { root } = groomed(dragon(hatchlings[2], m), m)
+  let hairs
+  root.traverse((o) => (!hairs && isHair(o) ? (hairs = o) : 0))
+  const all = hairs.geometry.attributes.rootPoint.count,
+    renderer = { getDrawingBufferSize: (v) => v.set(585, 498) },
+    drawn = (half) => {
+      hairs.onBeforeRender(renderer, null, { projectionMatrix: { elements: [0, 0, 0, 0, 0, 1 / half] } })
+      return hairs.geometry.instanceCount
+    }
+  root.updateMatrixWorld(true)
+  wear(root, tiers[0])
+  assert.equal(drawn(3), all, 'the full look draws them all')
+  wear(root, tiers[2])
+  const body = drawn(3),
+    face = drawn(0.6)
+  assert.ok(body > 0 && body < 0.2 * all, `${body} of ${all}`)
+  assert.ok(face > 3 * body && face <= all, `${face} of ${all}`)
+  // Sorted by how far away each can be seen, and every one once.
+  const { reach } = hairs.geometry.userData
+  assert.ok(reach.every((r, i) => !i || r <= reach[i - 1]))
+  assert.equal(new Set(hairs.geometry.attributes.strand.array).size, all)
+  wear(root, tiers[0])
+  assert.equal(drawn(3), all)
+  dispose(root)
 })

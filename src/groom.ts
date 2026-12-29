@@ -8,17 +8,65 @@ import { replaying, worked } from './tape.ts'
 const perGuide = 3,
   livePerGuide = 2,
   corners = 24,
-  // The template lists every hair a second time in two steps instead of four.
-  leanCorners = 12
+  // The template lists every hair a second time in two steps instead of four. Those are the
+  // hairs of a phone, see `lean` in the shader.
+  leanCorners = 12,
+  leanFrom = 8
 type Guides = Record<'starts' | 'bends' | 'tips' | 'normals' | 'pigment', number[]> & {
   bones?: number[]
   weights?: number[]
 }
-type Combed = Partial<Record<keyof Guides, Float32Array | Uint16Array>>
-function instances({ starts, bends, tips, normals, pigment, bones, weights }: Combed) {
-  if (!starts || !bends || !tips || !normals || !pigment) return
+type Combed = Partial<Record<keyof Guides | 'ids' | 'reach', Float32Array | Uint16Array>>
+
+// From afar most hairs are finer than a pixel, and the shader lets a share of them vanish
+// in favor of the rest. A phone should not even look at those. So the guides are sorted by
+// how large a pixel may get before they vanish, and only the first of them are drawn. The
+// shader works out the same numbers, which takes a hash that is exact on both sides.
+const slim = [0.0063, 0.00056, 0.00151] as const
+const mixed = (n: number) => {
+  let h = Math.imul(n + 1, 0x9e3779b1)
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b)
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+  return (h ^ (h >>> 16)) >>> 0
+}
+const thinnest = (id: number) => (mixed(id) & 1023) / 1023
+function sorted(list: Combed): Combed {
+  const { starts, tips } = list
+  if (!starts || !tips) return list
+  const count = starts.length / 3,
+    reach = new Float32Array(count)
+  for (let i = 0; i < count; i++) {
+    const k = 3 * i,
+      long = Math.hypot(tips[k] - starts[k], tips[k + 1] - starts[k + 1], tips[k + 2] - starts[k + 2])
+    // The widest a hair on this guide can be.
+    reach[i] = (Math.min(slim[2], Math.max(slim[1], slim[0] * long)) * 1.13) / Math.max(1e-4, 0.94 * thinnest(i))
+  }
+  const ids = Float32Array.from(reach.keys()).sort((a, b) => reach[b] - reach[a] || a - b)
+  const inOrder = <A extends Float32Array | Uint16Array>(from: A, size: number) => {
+    const to = from.slice() as A
+    for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) to[i * size + k] = from[ids[i] * size + k]
+    return to
+  }
+  const all = Object.entries(list).map(([k, from]) => [k, inOrder(from, k === 'bones' || k === 'weights' ? 4 : 3)])
+  return { ...Object.fromEntries(all), ids, reach: inOrder(reach, 1) }
+}
+// How many of the sorted guides show a hair where nine tenths of a pixel are `least` wide.
+function seen(reach: ArrayLike<number>, least: number) {
+  let from = 0,
+    to = reach.length
+  while (from < to) {
+    const mid = (from + to) >> 1
+    if (reach[mid] > least) from = mid + 1
+    else to = mid
+  }
+  return from
+}
+function instances({ starts, bends, tips, normals, pigment, bones, weights, ids, reach }: Combed) {
+  if (!starts || !bends || !tips || !normals || !pigment || !ids) return
   const geo = new T.InstancedBufferGeometry()
   geo.instanceCount = starts.length / 3
+  geo.userData.reach = reach
+  geo.setAttribute('strand', new T.InstancedBufferAttribute(ids, 1))
   for (const [name, data] of Object.entries({
     rootPoint: starts,
     midPoint: bends,
@@ -44,9 +92,10 @@ function instances({ starts, bends, tips, normals, pigment, bones, weights }: Co
     }
   }
   for (let hair = 0; hair < perGuide; hair++)
-    for (const j of [2, 4]) {
-      const k = 2 * (5 * hair + j)
-      indices.push(k - 4, k - 3, k, k, k - 3, k + 1)
+    for (let j = 0; j <= 2; j++) {
+      const k = vertices.length / 3
+      vertices.push(-1, j / 2, hair + leanFrom, 1, j / 2, hair + leanFrom)
+      if (j) indices.push(k - 2, k - 1, k, k, k - 1, k + 1)
     }
   geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   geo.setIndex(indices)
@@ -111,12 +160,12 @@ function comb(source: T.BufferGeometry): Combed {
     first = last + 3
   }
   if (!out.starts.length) return {}
-  return Object.fromEntries(Object.entries(out).map(([k, list]) => [k, k === 'bones' ? new Uint16Array(list) : new Float32Array(list)]))
+  return sorted(Object.fromEntries(Object.entries(out).map(([k, list]) => [k, k === 'bones' ? new Uint16Array(list) : new Float32Array(list)])))
 }
 
 // Lay hairs over every feather and lock of a finished dragon. Combing them takes a while,
 // so the worker does it and the page reads the result from the tape.
-const parts = ['starts', 'bends', 'tips', 'normals', 'pigment', 'bones', 'weights'] as const
+const parts = ['starts', 'bends', 'tips', 'normals', 'pigment', 'bones', 'weights', 'ids', 'reach'] as const
 export function groomed<M extends { root: T.Object3D }>(model: M, materials: Materials): M {
   const owners: T.Mesh[] = []
   model.root.traverse((o) => {
@@ -138,13 +187,22 @@ function grow(owner: T.Mesh, geometry: T.InstancedBufferGeometry, material: Retu
   } else hairs = new T.Mesh(geometry, material)
   hairs.frustumCulled = false
   hairs.receiveShadow = true
-  hairs.onBeforeRender = (renderer) => {
-    material.userData.tall.value = renderer.getDrawingBufferSize(film).y
+  const { reach } = geometry.userData as { reach: Float32Array }
+  hairs.onBeforeRender = (renderer, _, camera) => {
+    const tall = (material.userData.tall.value = renderer.getDrawingBufferSize(film).y)
+    if (geometry.drawRange.start < corners * perGuide) return void (geometry.instanceCount = reach.length)
+    const scale = across.setFromMatrixColumn(hairs.matrixWorld, 0).length(),
+      least = (0.9 * 2) / (camera.projectionMatrix.elements[5] * tall * scale)
+    // A little more than needed, since the shader rounds in its own way.
+    geometry.instanceCount = seen(reach, (0.98 * least) / wider(afar.value))
   }
   owner.add(hairs)
   thicken(hairs, livePerGuide)
 }
-const film = new T.Vector2()
+const film = new T.Vector2(),
+  across = new T.Vector3()
+// Where fewer hairs grow, each covers more.
+const wider = (afar: number) => Math.min(1.5, 0.5 + 0.5 * afar)
 // How many hairs grow on each guide, and whether they bend in only two steps.
 export function thicken(hairs: T.Mesh, count: number, lean = false) {
   if (lean) hairs.geometry.setDrawRange(corners * perGuide, leanCorners * count)
@@ -171,18 +229,36 @@ export function strandMaterial(still = false) {
       `
       uniform float tall, afar;
       attribute vec3 rootPoint, midPoint, endPoint;
+      attribute float strand;
       varying vec3 fiberTangent;
       vec3 seedHair(float n){
         vec3 p=fract(n*vec3(.1031,.11369,.13787));
         p+=dot(p,p.yzx+19.19);
         return fract((p.xxy+p.yxx)*p.zyx)-.5;
       }
+      // The same as mixed() in groom.ts, bit by bit.
+      uint mixed(uint n){
+        uint h=(n+1u)*0x9e3779b1u;
+        h=(h^(h>>15))*0x85ebca6bu;
+        h=(h^(h>>13))*0xc2b2ae35u;
+        return h^(h>>16);
+      }
     ` +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       float t=position.y;
-      vec3 seed=seedHair(float(gl_InstanceID)*3.+position.z+1.);
+      bool lean=position.z>${leanFrom - 1}.;
+      vec3 seed;
+      float rank;
+      if(lean){
+        uint own=mixed(uint(strand)+uint(position.z)*0x10000u);
+        seed=vec3(own&1023u,(own>>10)&1023u,(own>>20)&1023u)/1023.-.5;
+        rank=float(mixed(uint(strand))&1023u)/1023.;
+      }else{
+        seed=seedHair(strand*3.+position.z+1.);
+        rank=fract(seed.x*37.7+seed.y*91.3);
+      }
       float len=length(endPoint-rootPoint);
       vec3 axis=normalize(endPoint-rootPoint+vec3(1.e-6));
       vec3 across=normalize(cross(normal,axis)+vec3(1.e-6));
@@ -194,7 +270,7 @@ export function strandMaterial(still = false) {
       // Orient the thin edge to the camera, including non-uniform head scales.
       vec3 cameraAxis=vec3(modelViewMatrix[0].z,modelViewMatrix[1].z,modelViewMatrix[2].z);
       vec3 width=normalize(cross(tangent,cameraAxis)+vec3(1.e-6));
-      float radius=clamp(.0063*len,.00056,.00151)*(.86+.54*seed.z);
+      float radius=clamp(${slim[0]}*len,${slim[1]},${slim[2]})*(.86+.54*seed.z);
       float point=.98;
       ${
         still
@@ -204,7 +280,7 @@ export function strandMaterial(still = false) {
       // Nine tenths of a pixel to each side, in the units of the model.
       float least=.9*2./(projectionMatrix[1][1]*tall*length(modelViewMatrix[0].xyz));
       float share=min(1.,radius/least);
-      radius=max(radius,least)*smoothstep(0.,.12,share-.94*fract(seed.x*37.7+seed.y*91.3));
+      radius=max(radius,least)*smoothstep(0.,.12,share-.94*rank);
       // A tip finer than a pixel would come and go as well.
       point=mix(.6,.98,share);`
       }
