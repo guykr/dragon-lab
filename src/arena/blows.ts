@@ -133,10 +133,11 @@ export function plan(me: Fighter, foe: Fighter, style: Style, outcome: Outcome, 
   if (style === 'spin') reached.turn = PI
   const ready = standing()
   guard(foe, 0, ready.motion)
-  const contact = far ? 0 : touch(apart, me.outline(reached, 0.8), foe.outline(ready, 0.8)),
+  const contact = far ? 0 : touch(apart, me.outline(reached, 0.8), foe.outline(ready, min(0.8, 0.1 * foe.tall + 0.12))),
     // Into the foe rather than up to it, or the last bit of air shows from the side.
     depth = (style === 'spin' ? 0.72 : 0.24) * me.scale + 0.06 * min(me.tall, foe.tall),
-    distance = far ? 0.5 * me.scale : max(0.4, contact + depth)
+    // A dome of light keeps it at a distance. A tail has to reach around to touch it at all.
+    distance = far ? 0.5 * me.scale : max(0.4, contact + depth - (outcome === 'blocked' && guarded !== 'parry' ? (style === 'spin' ? 0.4 * domed(foe) : depth + domed(foe)) : 0))
   // The tail held out for a parry.
   const swept = (k: number): Pose => ({ tail0: -side * 0.1 * k, tail1: -side * 0.14 * k, tail2: -side * 0.16 * k, curl: 0.1, crouch: 0.12, squint: 0.3, wing: 0.16, look: side * 0.24 })
   // Whoever parries comes just as close as its tail needs.
@@ -385,14 +386,14 @@ export function plan(me: Fighter, foe: Fighter, style: Style, outcome: Outcome, 
   const lies = defeat(foe, true)
   if (last && lies.roll) foe.settle(add(standing().motion, lies.pose))
   const heavy = clamp(me.tall / foe.tall, 0.6, 1.5),
-    push = { hit: 0.75, great: 1.7, blocked: 0.32, dodged: 0, charmed: 0 }[outcome] * heavy * (last ? 1.25 : 1) * (0.7 + 0.5 * me.vigor),
+    push = { hit: 1, great: 1.9, blocked: 0.32, dodged: 0, charmed: 0 }[outcome] * heavy * (last ? 1.25 : 1) * (0.7 + 0.5 * me.vigor),
     hurt = outcome === 'hit' || outcome === 'great',
     // A great blow by someone strong sends the other one heels over head, a storm lifts it
     // off its feet and a tail whirls it around.
     tumbles = outcome === 'great' && me.vigor > 0.4 && style !== 'storm' && foe.kind !== 'glide',
     lifted = hurt && style === 'storm' ? 0.7 + 0.6 * foe.tall : 0,
     whirled = hurt && style === 'spin' && !tumbles,
-    hop = { hit: 0.12, great: 0.62, blocked: 0, dodged: 0, charmed: 0 }[outcome] * heavy + (tumbles ? 0.3 * foe.long : 0)
+    hop = { hit: 0.2, great: 0.62, blocked: 0, dodged: 0, charmed: 0 }[outcome] * heavy + (tumbles ? 0.3 * foe.long : 0)
   function target(t: number): Stance {
     const s = standing(),
       m = s.motion,
@@ -483,11 +484,13 @@ export function plan(me: Fighter, foe: Fighter, style: Style, outcome: Outcome, 
     }
     // Hit. A stream keeps pushing for as long as it lasts.
     const long = far ? pour * 0.8 : 0
-    const back = last ? ease(r, 0, 0.6 + long) : ease(r, 0, 0.36 + long) - ease(r, 0.75 + long, 1.3 + 0.5 * long)
+    // It flies off at once and slides to a stop.
+    const slide = 1 - (1 - clamp(r / ((last ? 0.55 : 0.42) + long))) ** (far ? 1.6 : 2.6),
+      back = slide - (last ? 0 : ease(r, 0.75 + long, 1.3 + long))
     s.ahead = -push * back
     if (r <= 0) return s
-    const pain = hold(r, 0, 0.09, 0.26 + long, 0.75 + long)
-    add(m, { ...theirs(struck), look: -toward * 0.3 }, pain * (outcome === 'great' ? 1.15 : 0.9))
+    const pain = hold(r, -0.01, 0.06, 0.3 + long, 0.8 + long)
+    add(m, { ...theirs(struck), look: -toward * 0.3 }, pain * (outcome === 'great' ? 1.2 : 1.05))
     m.closed = min(1, m.closed)
     m.look += 0.1 * toward * sin(r * 34) * hold(r, 0.05, 0.12, 0.2 + long, 0.6 + long)
     if (far) m.sway += 0.03 * sin(r * 46) * hold(r, 0, 0.08, long, long + 0.2)
@@ -502,7 +505,7 @@ export function plan(me: Fighter, foe: Fighter, style: Style, outcome: Outcome, 
       add(m, { hindLFwd: -0.3, hindRFwd: 0.2, foreLFwd: 0.2, foreRFwd: -0.1, wing: 0.2 * sin(r * 17) }, air)
     }
     add(m, { crouch: 0.22, squash: 0.05 }, hop > 0.3 ? beat(r, 0.44, tumbles ? 0.64 : 0.54, 0.9) : 0)
-    if (!last && r > 0.75 + long) add(m, walk(foe.d, (push - s.ahead) * foe.cycle(0), 0.8 * hold(r, 0.75 + long, 0.85 + long, 1.2 + 0.5 * long, 1.3 + 0.5 * long)))
+    if (!last && r > 0.75 + long) add(m, walk(foe.d, (push - s.ahead) * foe.cycle(0), 0.8 * hold(r, 0.75 + long, 0.85 + long, 1.2 + long, 1.3 + long)))
     if (last) {
       // Sways, and goes down.
       const down = ease(r, 0.55 + long, 1.35 + long)
@@ -515,6 +518,8 @@ export function plan(me: Fighter, foe: Fighter, style: Style, outcome: Outcome, 
   }
   return { style, pour, outcome, last, go, hit, end, peak, distance, attacker, target }
 }
+// How far in front of its skin a dragon holds the light that guards it.
+export const domed = (f: Fighter) => 0.08 + 0.13 * f.tall
 const wag = (m: Motion, much: number, t: number) => {
   m.tail0 += much * sin(t * 13)
   m.tail1 += 1.3 * much * sin(t * 13 - 0.6)

@@ -1,13 +1,16 @@
 import * as T from 'three'
 import { random } from '../dna.ts'
 import { bursts } from '../sparks.ts'
+import { weather } from './weather.ts'
 
 // Everything that flies, glows and bursts in a fight. Three draw calls hold all of it: soft
 // puffs, beams and small motes, plus one for what grows out of the ground. The shaders move
 // each particle by its age alone, so a fight can be entered at any moment.
 
-export type Look = 'smoke' | 'fire' | 'spark' | 'heart' | 'ring' | 'star' | 'drop' | 'feather'
-const looks: Look[] = ['smoke', 'fire', 'spark', 'heart', 'ring', 'star', 'drop', 'feather']
+// How long a breath is on its way.
+export const pace = (strong: boolean) => (strong ? 0.26 : 0.36)
+export type Look = 'smoke' | 'fire' | 'spark' | 'heart' | 'ring' | 'star' | 'drop' | 'feather' | 'orb' | 'comet' | 'claw' | 'glint' | 'dome' | 'bead'
+const looks: Look[] = ['smoke', 'fire', 'spark', 'heart', 'ring', 'star', 'drop', 'feather', 'orb', 'comet', 'claw', 'glint', 'dome', 'bead']
 export type Puff = {
   look: Look
   at: T.Vector3
@@ -23,8 +26,8 @@ export type Puff = {
   // 1 adds light, 0 covers what lies behind.
   glow?: number
   alpha?: number
-  // Lies on the ground.
-  flat?: boolean
+  // Lies on the ground, or stands across the way of a blow.
+  flat?: boolean | 'across'
 }
 type Beam = { a: T.Vector3; b: T.Vector3; life: number; wide: number; color: T.Color; bolt?: boolean; delay?: number }
 
@@ -73,7 +76,7 @@ function puffs(capacity: number, clock: { value: number }) {
       attribute vec2 more;
       varying vec4 color,info;
       varying vec2 at;
-      varying float strength;
+      varying float strength,ground,large;
       void main(){
         float age=clock-span.x,u=age/max(span.y,.001);
         if(span.y<=0.||u<0.||u>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -82,19 +85,25 @@ function puffs(capacity: number, clock: { value: number }) {
         p.y+=.5*kind.z*age*age;
         if(kind.x!=4.)p.y=max(p.y,.04);
         float size=mix(span.z,span.w,1.-pow(1.-u,2.2));
-        color=tint;info=vec4(u,kind.x,kind.w,age);strength=more.x;at=position.xy;
+        color=tint;info=vec4(u,kind.x,kind.w,age);strength=more.x;at=position.xy;large=size;ground=1.;
         if(more.y>.5){
-          gl_Position=projectionMatrix*modelViewMatrix*vec4(p+size*vec3(position.x,0.,-position.y),1.);
+          vec3 side=more.y>1.5?position.x*vec3(-.6,0.,.8):vec3(position.x,0.,0.);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p+size*(side+(more.y>1.5?vec3(0.,position.y,0.):vec3(0.,0.,-position.y))),1.);
           return;
         }
         vec4 view=modelViewMatrix*vec4(p,1.);
         float spin=kind.x==3.?.35*sin(age*5.+kind.w*6.):(kind.w-.5)*(kind.x==7.?9.:2.6)*(age+.6)+(kind.x==5.||kind.x==7.?kind.w*6.28:kind.w*6.28);
-        if(kind.x==2.||kind.x==6.){
+        if(kind.x==11.)spin=.5*(kind.w-.5);
+        if(kind.x==8.||kind.x==12.)spin=0.;
+        if(kind.x==2.||kind.x==6.||kind.x==9.||kind.x==10.||kind.x==13.){
           vec2 flow=(modelViewMatrix*vec4(velocity*slow+vec3(0.,kind.z*age,0.),0.)).xy;
           spin=atan(flow.y,flow.x+.0001);
         }
         float c=cos(spin),s=sin(spin);
-        view.xy+=mat2(c,s,-s,c)*(position.xy*size*(kind.x==2.?vec2(1.,.16):kind.x==6.?vec2(1.,.55):vec2(1.)));
+        vec2 off=mat2(c,s,-s,c)*((position.xy-(kind.x==9.?vec2(.6,0.):vec2(0.)))*size*(kind.x==2.?vec2(1.,.16):kind.x==6.?vec2(1.,.55):kind.x==9.?vec2(2.6,.9):kind.x==13.?vec2(1.,.62):vec2(1.)));
+        view.xy+=off;
+        // Clouds thin out toward the sand instead of being cut off by it.
+        ground=(p.y+off.x*viewMatrix[1][0]+off.y*viewMatrix[1][1])/max(.12,.45*size);
         // Nothing large may cover the lens.
         strength*=smoothstep(.6,2.2,-view.z);
         gl_Position=projectionMatrix*view;
@@ -102,7 +111,7 @@ function puffs(capacity: number, clock: { value: number }) {
     fragmentShader: `
       varying vec4 color,info;
       varying vec2 at;
-      varying float strength;
+      varying float strength,ground,large;
       ${noise}
       void main(){
         float u=info.x,look=info.y,r=length(at),alpha=0.;
@@ -110,7 +119,7 @@ function puffs(capacity: number, clock: { value: number }) {
         if(look<.5){
           if(r>1.)discard;
           float n=puffy(at*2.1+info.z*31.+vec2(0.,-u));
-          alpha=smoothstep(1.,.12,r+.62*(n-.45))*(1.-smoothstep(.25,1.,u))*smoothstep(0.,.08,u);
+          alpha=smoothstep(1.,.12,r+.62*(n-.45))*smoothstep(1.,.7,r)*(1.-smoothstep(.25,1.,u))*smoothstep(0.,.08,u)*smoothstep(-.1,.9,ground);
           rgb*=.74+.5*n+.22*at.y;
         }else if(look<1.5){
           if(r>1.)discard;
@@ -119,11 +128,11 @@ function puffs(capacity: number, clock: { value: number }) {
           float heat=body*(1.-.8*u)*(.7+.7*n);
           rgb=mix(color.rgb*vec3(.5,.24,.2),color.rgb,smoothstep(.05,.42,heat));
           rgb=mix(rgb,mix(color.rgb,vec3(1.,.96,.78),.82),smoothstep(.42,.95,heat));
-          alpha=body*(1.-smoothstep(.5,1.,u))*smoothstep(0.,.06,u);
+          alpha=body*smoothstep(1.,.8,r)*(1.-smoothstep(.5,1.,u))*smoothstep(0.,.06,u)*smoothstep(-.1,.7,ground);
         }else if(look<2.5){
           float core=exp(-at.y*at.y*9.)*smoothstep(1.,.2,abs(at.x));
           alpha=core*(1.-u);
-          rgb=mix(rgb,vec3(1.),.6*core);
+          rgb=mix(rgb,vec3(1.),.45*core);
         }else if(look<3.5){
           vec2 p=at*1.15;p.y=p.y*1.05+.12;
           p.y-=.62*sqrt(abs(p.x)+.02)*.9;
@@ -131,14 +140,19 @@ function puffs(capacity: number, clock: { value: number }) {
           alpha=smoothstep(.74,.66,d)*(1.-smoothstep(.72,1.,u));
           rgb=mix(rgb,vec3(1.),.5*smoothstep(.28,.05,length(at-vec2(-.34,.34))));
         }else if(look<4.5){
-          float d=abs(r-.86+.03*sin(atan(at.y,at.x)*9.+info.z*9.));
-          alpha=(exp(-d*22.)+.35*exp(-d*6.)*step(r,.9))*pow(1.-u,1.4);
-          rgb=mix(rgb,vec3(1.),.5*exp(-d*30.));
-          if(r>1.)alpha*=smoothstep(1.12,1.,r);
+          // A front that runs outward, thin and uneven, with a torn veil behind it.
+          if(r>1.)discard;
+          vec2 dir=at/max(r,.001);
+          float n=cloud(dir*3.2+info.z*31.),fine=cloud(dir*13.+info.z*17.);
+          float wide=(.014+.03*n)+.022/max(large,.4),edge=(r-.93+.025*n)/wide;
+          float line=exp(-edge*edge*(edge>0.?3.:.8));
+          float veil=smoothstep(.3,.92,r)*smoothstep(1.,.92,r)*(.2+.8*fine)*(.35+.65*n);
+          alpha=(line*(.55+.6*n)+.42*veil*(1.-u))*pow(1.-u,1.35)*smoothstep(0.,.05,u);
+          rgb=mix(rgb,vec3(1.),.42*line*(1.-u));
         }else if(look<5.5){
           float a=mod(atan(at.y,at.x)+1.5708,1.25664)-.62832;
-          float d=r*cos(a)+.42*r*abs(sin(a));
-          alpha=smoothstep(.56,.5,d)*(1.-smoothstep(.7,1.,u));
+          float d=r*cos(a)+1.5*r*abs(sin(a));
+          alpha=smoothstep(.86,.74,d)*(1.-smoothstep(.7,1.,u));
           alpha=max(alpha,.45*pow(max(0.,1.-r),2.)*(1.-u));
           rgb=mix(rgb,vec3(1.),smoothstep(.4,.05,r)*.7);
         }else if(look<6.5){
@@ -146,6 +160,64 @@ function puffs(capacity: number, clock: { value: number }) {
           float d=length(at*vec2(1.,1.25))+.4*(n-.5);
           alpha=smoothstep(.95,.7,d)*(1.-smoothstep(.55,1.,u));
           rgb=mix(rgb*.75,vec3(1.),.75*smoothstep(.62,.95,n+.25*at.y)+.35*smoothstep(.6,.9,d));
+        }else if(look>12.5){
+          // A drop of water in the light, drawn out along its way.
+          float w=.92*sqrt(max(0.,1.-at.x*at.x))*smoothstep(-1.1,.5,at.x);
+          float d=abs(at.y)/max(w,.01);
+          alpha=smoothstep(1.,.7,d)*(1.-smoothstep(.6,1.,u))*(.6+.4*d*d);
+          rgb=mix(rgb*(.62+.35*at.y),vec3(1.),.4*smoothstep(.55,1.,d)+.9*smoothstep(.34,.1,length((at-vec2(.35,.34))*vec2(1.,1.3))));
+        }else if(look>11.5){
+          // A dome of light: clear in the middle, bright at the rim, made of six-sided plates.
+          if(r>1.)discard;
+          float z=sqrt(1.-r*r),rim=pow(1.-z,1.8);
+          vec2 q=at/(1.+.55*z)*7.;
+          vec2 g=vec2(1.,1.732),h=.5*g,c1=mod(q,g)-h,c2=mod(q-h,g)-h,c=dot(c1,c1)<dot(c2,c2)?c1:c2;
+          c=abs(c);
+          float plate=smoothstep(.41,.5,max(c.x,dot(c,vec2(.5,.866))));
+          float wave=exp(-pow((r-1.5*u)*4.5,2.));
+          alpha=(rim*.85+.05+plate*(.1+.6*wave)+.16*wave)*smoothstep(1.,.965,r)*smoothstep(0.,.08,u)*(1.-smoothstep(.45,1.,u))*smoothstep(-.2,.5,ground);
+          rgb=mix(rgb,vec3(1.),.4*rim+.5*plate*wave);
+        }else if(look>10.5){
+          // Four points of light.
+          vec2 q=abs(at);
+          float ray=exp(-q.y*(16.+22.*q.x))*pow(max(0.,1.-q.x),1.6)+exp(-q.x*(16.+22.*q.y))*pow(max(0.,1.-q.y),1.6);
+          float core=pow(max(0.,1.-r),4.);
+          alpha=(ray+core*1.2)*pow(1.-u,1.3);
+          rgb=mix(rgb,vec3(1.),clamp(.8*ray+core,0.,1.)*.85);
+        }else if(look>9.5){
+          // Three claws are drawn through the air, one after the other.
+          for(int i=0;i<3;i++){
+            float k=float(i)-1.,y=at.y-.4*k-.2*(1.-at.x*at.x)+.08;
+            float x=at.x+.12*k*k,done=smoothstep(0.,.4,u-.05*float(i))*2.4-1.2;
+            float w=.115*(1.-.25*k*k)*pow(max(0.,1.-x*x),.8);
+            float cut=smoothstep(w,w*.25,abs(y))*smoothstep(done+.05,done-.25,x)*smoothstep(.45+.5*(x*.5+.5),.0,u-.42);
+            alpha=max(alpha,cut);
+            rgb=mix(rgb,vec3(1.),cut*smoothstep(w*.55,0.,abs(y)));
+          }
+          alpha*=1.-smoothstep(.72,1.,u);
+        }else if(look>8.5){
+          // A burning head and a tail that frays.
+          float x=(at.x+1.)/1.6;
+          float n=puffy(vec2(at.x*3.2-info.w*9.,at.y*1.7+info.z*19.));
+          float w=.08+.62*smoothstep(0.,1.05,x);
+          float tail=smoothstep(1.,.1,abs(at.y)/w+.75*(n-.4))*pow(clamp(x,0.,1.),1.3)*smoothstep(.95,.6,at.x);
+          float head=length((at-vec2(.6,0.))*vec2(2.9,1.));
+          float ball=smoothstep(.62,.3,head),halo=.6*pow(max(0.,1.-head),2.);
+          alpha=max(max(.85*tail,ball),halo)*(1.-smoothstep(.85,1.,u));
+          rgb=mix(rgb*(.55+.8*n),vec3(1.),.75*smoothstep(.42,.05,head)+.35*tail*smoothstep(.5,.0,abs(at.y)/w)*x);
+        }else if(look>7.5){
+          // A ball of an element that turns, with light around it.
+          float z=sqrt(max(0.,1.-r*r/.36));
+          vec2 q=at/(.55+.45*z);
+          float turn=info.w*5.+info.z*6.;
+          float n=puffy(q*3.3+vec2(turn*.55,-turn*.3)),n2=puffy(q*4.6-vec2(turn*.4,turn*.6)+9.);
+          float body=smoothstep(.6,.57,r);
+          vec3 inside=mix(rgb*rgb*.42,rgb,smoothstep(.3,.6,n));
+          inside=mix(inside,rgb*.5+.62,smoothstep(.035,.0,abs(n2-.5))*z*.8+.45*pow(1.-z,2.2));
+          inside+=.35*smoothstep(.22,.0,length(at-vec2(-.2,.24)));
+          float halo=pow(clamp((1.-r)/.42,0.,1.),2.2)*(1.-body);
+          rgb=mix(rgb,inside,body);
+          alpha=max(body,.62*halo)*(1.-smoothstep(.9,1.,u))*smoothstep(0.,.08,u);
         }else{
           // A feather or a leaf: a slim body with a pale shaft.
           float w=.3*sqrt(max(0.,1.-at.x*at.x))*(1.-.35*at.x);
@@ -173,7 +245,7 @@ function puffs(capacity: number, clock: { value: number }) {
         tint.setXYZW(next, color.r, color.g, color.b, glow)
         span.setXYZW(next, now + delay, life, from, to)
         kind.setXYZW(next, looks.indexOf(look), drag, lift, rng())
-        more.setXY(next, alpha, +!!flat)
+        more.setXY(next, alpha, flat === 'across' ? 2 : +!!flat)
         for (const a of all) a.addUpdateRange(next * a.itemSize, a.itemSize)
         next = (next + 1) % capacity
       }
@@ -188,7 +260,7 @@ function puffs(capacity: number, clock: { value: number }) {
 }
 
 function beams(capacity: number, clock: { value: number }) {
-  const plane = new T.PlaneGeometry(1, 2, 26, 1).translate(0.5, 0, 0),
+  const plane = new T.PlaneGeometry(1, 2, 60, 1).translate(0.5, 0, 0),
     geometry = new T.InstancedBufferGeometry()
   geometry.setIndex(plane.index)
   geometry.setAttribute('position', plane.attributes.position)
@@ -219,10 +291,13 @@ function beams(capacity: number, clock: { value: number }) {
         vec2 across=vec2(-along.y,along.x);
         if(tint.a>.5){
           // It jumps to a new path a few times while it lasts.
-          float frame=floor(age*26.),x=position.x*13.,k=floor(x),f=fract(x);
-          float n=mix(hash(k+frame*17.+span.w*50.),hash(k+1.+frame*17.+span.w*50.),f)-.5;
-          p.xy+=across*n*.17*length(b0-a0)*(position.x>.99||position.x<.01?0.:1.);
-          p.xy+=across*position.y*span.z;
+          float frame=floor(age*26.)*17.+span.w*50.,n=0.;
+          for(int i=0;i<3;i++){
+            float x=position.x*(i==0?6.:i==1?15.:30.),k=floor(x)+frame+31.*float(i);
+            n+=(mix(hash(k),hash(k+1.),fract(x))-.5)*(i==0?1.:i==1?.5:.22);
+          }
+          p.xy+=across*n*.15*length(b0-a0)*smoothstep(0.,.08,position.x)*smoothstep(1.,.92,position.x);
+          p.xy+=across*position.y*span.z*(.7+.6*hash(floor(position.x*30.)+frame));
         }else p.xy+=across*position.y*span.z*(1.+.12*sin(age*60.+position.x*9.));
         gl_Position=projectionMatrix*p;
       }`,
@@ -234,15 +309,15 @@ function beams(capacity: number, clock: { value: number }) {
         float u=info.x,y=abs(at.y),alpha;
         vec3 rgb=color.rgb;
         if(info.y>.5){
-          float core=exp(-y*y*120.);
-          alpha=core+.5*exp(-y*4.5)*smoothstep(1.,.5,y);
+          float core=exp(-y*y*170.);
+          alpha=core+.55*exp(-y*4.2)*smoothstep(1.,.5,y);
           rgb=mix(rgb,vec3(1.),core);
           alpha*=1.-u*u;
         }else{
           float n=cloud(vec2(at.x*info.w*1.6-u*9.,at.y*2.+info.z*9.));
-          float core=exp(-y*y*26.);
-          alpha=(core+.6*exp(-y*3.2)*(.55+.8*n))*smoothstep(1.,.6,y)*smoothstep(0.,.03,at.x);
-          rgb=mix(rgb,vec3(1.),.85*core);
+          float core=exp(-y*y*(44.+30.*n)),n2=cloud(vec2(at.x*info.w*3.-u*22.,at.y*5.+info.z*5.));
+          alpha=(core*.9+.62*exp(-y*3.)*(.3+1.1*n*n2+.3*n))*smoothstep(1.,.6,y)*smoothstep(0.,.03,at.x);
+          rgb=mix(rgb,vec3(1.),.8*core);
           alpha*=smoothstep(0.,.12,u)*(1.-smoothstep(.65,1.,u));
         }
         gl_FragColor=vec4(rgb,1.);
@@ -326,7 +401,7 @@ function growths(capacity: number, clock: { value: number }) {
           float c=cos(span.w*6.28),s=sin(span.w*6.28);
           p.xz=mat2(c,s,-s,c)*p.xz;
           p.xz+=lean*p.y;
-          color=shade.x<0.?vec3(.12,.42,.16):tint*shade;
+          color=shade.x<0.?vec3(.075,.2,.05)*(.6+.9*position.y):tint*shade;
           vec4 view=modelViewMatrix*vec4(origin+p,1.);
           at=view.xyz;
           gl_Position=projectionMatrix*view;
@@ -411,15 +486,17 @@ export type Blasts = ReturnType<typeof blasts>
 export function blasts(scene: T.Scene) {
   const clock = { value: 0 },
     soft = puffs(1500, clock),
-    rays = beams(48, clock),
+    rays = beams(64, clock),
+    air = weather(clock),
     { crystals, flowers, vines } = growths(150, clock),
     motes = bursts(1500)
-  let seed = 1
+  let seed = 1,
+    beat = false
   let rng = random(seed)
   motes.points.renderOrder = 8
   // One lamp follows whatever is brightest, so fire shines on scales and sand.
   const lamp = new T.PointLight(0xffffff, 0, 14, 1.6)
-  scene.add(soft.mesh, rays.mesh, crystals.mesh, flowers.mesh, vines.mesh, motes.points, lamp)
+  scene.add(...air.meshes, soft.mesh, rays.mesh, crystals.mesh, flowers.mesh, vines.mesh, motes.points, lamp)
   const shine = (at: T.Vector3, tone: T.Color, power: number) => {
     if (power < lamp.intensity * 0.8) return
     lamp.position.copy(at)
@@ -451,14 +528,15 @@ export function blasts(scene: T.Scene) {
     })
 
   // One moment of a stream from the jaws to the foe. Called again and again while it lasts.
+  // It arrives `pace(strong)` seconds after it left, however far that is.
   function stream(element: number, from: T.Vector3, to: T.Vector3, size: number, strong: boolean) {
     const [deep, main, light, pale] = tones[element],
       way = to.clone().sub(from),
       far = way.length()
     shine(from.clone().lerp(to, 0.6), main, 14 + 9 * rng())
     way.normalize()
-    const speed = (strong ? 15 : 9) + 2 * rng(),
-      life = far / speed
+    const life = pace(strong) * (0.94 + 0.12 * rng()),
+      speed = far / life
     const cast = () => way.clone().addScaledVector(ball(), 0.07).multiplyScalar(speed * (0.92 + 0.16 * rng()))
     if (element === 3) {
       // Lightning needs no time to get there.
@@ -506,7 +584,7 @@ export function blasts(scene: T.Scene) {
       rays.add({ a: v(at.x + (rng() - 0.5) * size, 1.6 + 2.2 * size, at.z), b: low, life: 0.2, wide: 0.34 * size, color: pick([main, light]), bolt: true, delay }, rng)
       many(5, () => ({ look: 'spark', at: low.clone(), velocity: ball().multiplyScalar(4 * size).setY(size * 4 * rng()), life: 0.3, from: 0.3 * size, to: 0.1 * size, color: pale, drag: 2, glow: 1, delay }))
     } else if (element === 4) {
-      many(9, () => ({ look: 'drop', at: around(low, 0.2 * size), velocity: v((rng() - 0.5) * 1.3 * size, size * (3 + 2.6 * rng()), (rng() - 0.5) * 1.3 * size), life: 0.62, from: 0.2 * size, to: 0.16 * size, color: pick([main, main, light, pale]), lift: -9, glow: 0.15, delay }))
+      many(14, () => ({ look: 'bead', at: around(low, 0.2 * size), velocity: v((rng() - 0.5) * 1.5 * size, size * (2.4 + 3 * rng()), (rng() - 0.5) * 1.5 * size), life: 0.62, from: (0.1 + 0.1 * rng()) * size, to: 0.07 * size, color: pick([main, main, light, pale]), lift: -9, glow: 0.15, delay }))
     } else {
       for (let i = 0; i < 3; i++) flowers.add(v(at.x + (rng() - 0.5) * 0.8 * size, 0, at.z + (rng() - 0.5) * 0.8 * size), size * (0.5 + 0.55 * rng()), 1.4 + 0.5 * rng(), pick([main, light, pale]), [(rng() - 0.5) * 0.5, (rng() - 0.5) * 0.5], delay + 0.03 * i, rng)
       many(3, () => ({ look: 'feather', at: low.clone(), velocity: ball().multiplyScalar(1.6 * size).setY(size * 2.6), life: 0.9, from: 0.14 * size, to: 0.12 * size, color: leaf, drag: 1.6, lift: -1.4, delay }))
@@ -536,20 +614,27 @@ export function blasts(scene: T.Scene) {
     rays.add({ a: v(at.x, 0, at.z - 0.2), b: v(at.x, 12, at.z - 0.2), life: 0.45, wide: 0.5 * size, color: light, delay: 0.1 }, rng)
     many(18, () => ({ look: 'spark', at: v(at.x + (rng() - 0.5) * size, 0.2, at.z + (rng() - 0.5) * size), velocity: v(0, 6 + 6 * rng(), 0), life: 0.6, from: 0.7 * size, to: 0.2 * size, color: pick([light, pale]), delay: 0.25 * rng(), glow: 1 }))
   }
-  // Something arrives with `force` between 0 and 1.
-  function impact(element: number, at: T.Vector3, size: number, force: number, way: T.Vector3) {
+  // Something arrives with `force` between 0 and 1. All of it bursts away from whoever is hit
+  // and back along the way it came, so that the one who takes it stays in the picture.
+  function impact(element: number, at: T.Vector3, size: number, force: number, way: T.Vector3, mark: 'blunt' | 'claw' = 'blunt') {
     const [deep, main, light, pale] = tones[element],
-      big = size * (0.75 + 0.7 * force)
-    shine(at, light, 40 + 70 * force)
+      big = size * (0.75 + 0.7 * force),
+      out = (much: number, wide = 0.75) => ball().multiplyScalar(wide).addScaledVector(way, -0.55).add(v(0, 0.35, 0)).multiplyScalar(much)
+    shine(at, light, 18 + 30 * force)
     puff(
-      { look: 'smoke', at: at.clone(), life: 0.17, from: 0.4 * big, to: 1.05 * big, color: light, glow: 1, alpha: 0.55 },
-      { look: 'ring', at: at.clone(), life: 0.36, from: 0.25 * big, to: 1.9 * big, color: light, glow: 1, alpha: 0.9 },
-      ...(force > 0.7 ? [{ look: 'star' as const, at: at.clone(), life: 0.3, from: 0.7 * big, to: 1.7 * big, color: pale, glow: 1 }] : []),
+      { look: 'glint', at: at.clone(), life: 0.2, from: 0.9 * big, to: (1.3 + 0.7 * force) * big, color: main, glow: 1 },
+      { look: 'smoke', at: at.clone(), life: 0.16, from: 0.3 * big, to: 0.8 * big, color: main, glow: 1, alpha: 0.4 },
+      { look: 'ring', at: at.clone(), life: 0.42, from: 0.2 * big, to: (1.35 + 0.5 * force) * big, color: light, glow: 1, flat: 'across' },
+      ...(force > 0.7 ? [{ look: 'ring' as const, at: at.clone(), life: 0.55, from: 0.1 * big, to: 2.5 * big, color: main, glow: 1, flat: 'across' as const, delay: 0.07 }] : []),
     )
-    many(Math.round(10 + 16 * force), () => ({ look: 'spark', at: at.clone(), velocity: ball().addScaledVector(way, 0.5).multiplyScalar(big * (4 + 7 * rng())), life: 0.25 + 0.3 * rng(), from: 0.35 * big, to: 0.1 * big, color: pick([light, pale, main]), drag: 3, glow: 1 }))
-    ring(at, 3.2 * big, light, 0.65)
-    dust(at, big, Math.round(5 + 9 * force))
-    sparkle(element, Math.round(34 + 70 * force), at, undefined, 4.6 * big, 0.3 * size, 0.9)
+    if (mark === 'claw') {
+      const lean = v(way.x * 0.6, -0.8, 0).multiplyScalar(0.01)
+      puff({ look: 'claw', at: at.clone().add(v(0, 0, 0.12)), velocity: lean, life: 0.46, from: 1.15 * big, to: 1.3 * big, color: main, glow: 0.45 })
+    }
+    many(Math.round(9 + 13 * force), () => ({ look: 'spark', at: at.clone(), velocity: out(big * (4 + 6 * rng())), life: 0.22 + 0.26 * rng(), from: 0.42 * big, to: 0.1 * big, color: pick([light, pale, main]), drag: 3.4, glow: 1 }))
+    ring(at, 2.7 * big, light, 0.6, 0.03)
+    dust(at, big, Math.round(4 + 6 * force))
+    sparkle(element, Math.round(18 + 34 * force), at, v(-0.5 * way.x, 0.5, 0), 4.2 * big, 0.26 * size, 0.9)
     const spread = (n: number, one: (at: T.Vector3, i: number, a: number) => void) => {
       for (let i = 0; i < n; i++) {
         const a = (6.2832 * (i + 0.7 * rng())) / n,
@@ -558,19 +643,22 @@ export function blasts(scene: T.Scene) {
       }
     }
     if (element === 1) {
-      many(Math.round(9 + 12 * force), () => ({ look: 'fire', at: around(at, 0.4 * big), velocity: ball().multiplyScalar(2.6 * big), life: 0.45 + 0.4 * rng(), from: 0.3 * big, to: 1 * big, color: pick([main, light, deep]), drag: 3, lift: 3, glow: 0.7 }))
+      many(Math.round(9 + 11 * force), () => ({ look: 'fire', at: around(at, 0.3 * big), velocity: out(2.7 * big, 1), life: 0.4 + 0.4 * rng(), from: 0.24 * big, to: (0.55 + 0.35 * rng()) * big, color: pick([main, deep, deep, light]), drag: 3, lift: 3.4, glow: 0.45 }))
+      many(Math.round(5 + 6 * force), () => ({ look: 'comet', at: at.clone(), velocity: out(4.4 * big, 1), life: 0.5 + 0.3 * rng(), from: 0.13 * big, to: 0.05 * big, color: main, drag: 1.2, lift: -5, glow: 0.7 }))
       many(4, () => ({ look: 'smoke', at: around(at, 0.4 * big), velocity: v(0, 1.4, 0), life: 1.3, from: 0.4 * big, to: 1.3 * big, color: new T.Color(0x6b4a48), drag: 1, delay: 0.4, alpha: 0.22 }))
     } else if (element === 2) {
       spread(Math.round(6 + 9 * force), (p, i, a) => crystals.add(p.setZ(p.z - 0.35 * size), big * (0.45 + 0.6 * rng()), 1.7 + 0.5 * rng(), pick([main, light, light]), [0.4 * Math.cos(a), 0.4 * Math.sin(a)], 0.02 * i, rng))
-      many(8, () => ({ look: 'smoke', at: around(at, 0.6 * big), velocity: ball().multiplyScalar(1.4 * big), life: 0.8, from: 0.4 * big, to: 1.1 * big, color: light, drag: 2, glow: 0.1, alpha: 0.4 }))
+      many(6, () => ({ look: 'smoke', at: around(at, 0.4 * big), velocity: out(1.5 * big, 1), life: 0.8, from: 0.3 * big, to: 0.9 * big, color: light, drag: 2, glow: 0.1, alpha: 0.32 }))
+      many(Math.round(6 + 8 * force), () => ({ look: 'bead', at: at.clone(), velocity: out(4.6 * big, 1), life: 0.5 + 0.3 * rng(), from: 0.12 * big, to: 0.08 * big, color: pick([light, pale]), drag: 1, lift: -7, glow: 0.3 }))
     } else if (element === 3) {
       for (let i = 0; i < 2 + 3 * force; i++) rays.add({ a: v(at.x + (rng() - 0.5) * 3, 9, at.z - 1 + rng()), b: around(at, 0.4 * big), life: 0.24, wide: 0.5 * big, color: pick([main, light]), bolt: true, delay: 0.06 * i }, rng)
     } else if (element === 4) {
-      many(Math.round(34 + 30 * force), () => ({ look: 'drop', at: around(v(at.x, 0.2, at.z), 0.5 * big), velocity: ball().multiplyScalar(1.7 * big).setY(big * (3.5 + 4 * rng())), life: 0.8 + 0.3 * rng(), from: (0.08 + 0.1 * rng()) * big, to: 0.07 * big, color: pick([main, main, light, pale]), lift: -11, glow: 0.15 }))
+      many(Math.round(26 + 26 * force), () => ({ look: 'bead', at: around(at, 0.3 * big), velocity: out(big * (2.4 + 3.4 * rng()), 1).add(v(0, 1.6 * big, 0)), life: 0.7 + 0.35 * rng(), from: (0.07 + 0.09 * rng()) * big, to: 0.05 * big, color: pick([main, main, light, pale]), lift: -10, glow: 0.15 }))
+      many(6, () => ({ look: 'smoke', at: around(at, 0.4 * big), velocity: out(1.6 * big, 1), life: 0.55, from: 0.3 * big, to: 0.9 * big, color: pick([light, pale]), drag: 2, glow: 0.2, alpha: 0.34 }))
       ring(at, 2.4 * big, main, 0.9, 0.1)
     } else {
       spread(Math.round(8 + 10 * force), (p, i) => flowers.add(p.setZ(p.z - 0.35 * size), big * (0.4 + 0.42 * rng()), 1.9 + 0.6 * rng(), pick([main, light, pale, main]), [(rng() - 0.5) * 0.4, (rng() - 0.5) * 0.4], 0.02 * i, rng))
-      many(10, () => ({ look: 'feather', at: around(at, 0.4 * big), velocity: ball().multiplyScalar(4 * big), life: 1 + 0.5 * rng(), from: 0.15 * big, to: 0.13 * big, color: leaf, drag: 2.4, lift: -0.8 }))
+      many(9, () => ({ look: 'feather', at: around(at, 0.3 * big), velocity: out(4.4 * big, 1), life: 1 + 0.5 * rng(), from: 0.13 * big, to: 0.11 * big, color: leaf, drag: 2.4, lift: -0.8 }))
     }
   }
   return {
@@ -587,14 +675,15 @@ export function blasts(scene: T.Scene) {
         way = to.clone().sub(from),
         velocity = way.clone().divideScalar(life)
       shine(from, main, 26)
+      // The light of the ball falls on whatever it passes.
       puff(
-        { look: 'smoke', at: from.clone(), velocity, life: life * 1.12, from: 0.62 * size, to: 0.8 * size, color: main, glow: 1, alpha: 0.9 },
-        { look: element === 1 ? 'fire' : element === 4 ? 'drop' : 'star', at: from.clone(), velocity, life: life * 1.25, from: 0.5 * size, to: 0.62 * size, color: element === 1 ? light : pale, glow: 0.8 },
+        { look: 'comet', at: from.clone(), velocity, life: life * 1.02, from: 0.5 * size, to: 0.62 * size, color: element === 1 ? deep : main, glow: 0.8, alpha: 0.85 },
+        { look: 'orb', at: from.clone(), velocity, life: life * 1.02, from: 0.6 * size, to: 0.78 * size, color: main, glow: 0.2 },
       )
-      many(12, (i) => ({ look: element === 1 ? 'fire' : element === 0 && i % 2 ? 'feather' : 'smoke', at: around(from.clone().addScaledVector(way, i / 12), 0.12 * size), velocity: ball().multiplyScalar(0.5 * size), life: 0.34, from: 0.36 * size, to: 0.14 * size, color: element === 0 && i % 2 ? leaf : pick([main, light, deep]), glow: element === 1 ? 0.7 : 0.6, alpha: 0.7, delay: (life * i) / 12 }))
+      many(10, (i) => ({ look: element === 0 && i % 2 ? 'feather' : element === 4 ? 'bead' : element === 1 ? 'fire' : 'glint', at: around(from.clone().addScaledVector(way, i / 10), 0.25 * size), velocity: ball().multiplyScalar(0.7 * size), life: 0.4, from: 0.2 * size, to: 0.08 * size, color: element === 0 && i % 2 ? leaf : pick([main, light]), glow: 0.6, alpha: 0.8, delay: (life * i) / 10 }))
       puff(
-        { look: 'ring', at: to.clone(), life: 0.34, from: 0.3 * size, to: 1.7 * size, color: light, glow: 1, delay: life },
-        { look: 'smoke', at: to.clone(), life: 0.22, from: 0.5 * size, to: 1.4 * size, color: light, glow: 1, alpha: 0.7, delay: life },
+        { look: 'ring', at: to.clone(), life: 0.36, from: 0.2 * size, to: 1.5 * size, color: light, glow: 1, flat: 'across', delay: life },
+        { look: 'glint', at: to.clone(), life: 0.22, from: 0.8 * size, to: 1.6 * size, color: light, glow: 1, delay: life },
       )
       many(10, () => ({ look: 'spark', at: to.clone(), velocity: ball().multiplyScalar(6 * size), life: 0.34, from: 0.36 * size, to: 0.1 * size, color: pick([light, pale]), drag: 3, glow: 1, delay: life }))
     },
@@ -610,16 +699,18 @@ export function blasts(scene: T.Scene) {
             speed = 8 * r
           return { look, at: v(at.x + lean(h) + Math.cos(a) * r, 0.1 + h * high, at.z + Math.sin(a) * r), velocity: v(-Math.sin(a) * speed, 0.8, Math.cos(a) * speed), life: 0.17 + 0.07 * rng(), from, to, color: tone, glow, alpha }
         }
-      many(16, (i) => {
-        const h = (i + rng()) / 16,
-          r = wide(h)
-        const flame = element === 1 && i % 3 === 0
-        return swirl(h, 0.6 * r, flame ? 'fire' : 'smoke', (flame ? 0.4 : 0.62) * r + 0.1 * size, (flame ? 0.6 : 0.85) * r + 0.1 * size, element === 3 ? pick([deep, deep, main]) : element === 1 ? pick([deep, main, main]) : pick([main, light, deep]), element === 1 ? 0.4 : element === 3 ? 0.3 : 0.2, 0.42)
+      air.whirl(tones[element], at, high, 1.05 * size)
+      // Called for every picture, but one in two has enough to add to it.
+      if ((beat = !beat)) return
+      many(4, (i) => {
+        const h = rng(),
+          flame = element === 1 && i % 2 === 0
+        return swirl(h, 0.8 * wide(h), flame ? 'fire' : 'smoke', 0.4 * wide(h) + 0.08 * size, 0.55 * wide(h) + 0.08 * size, pick([main, light, deep]), 0.3, 0.3)
       })
       many(6, () => {
         const h = rng()
-        const solid = element === 0 ? 'feather' : element === 4 ? 'drop' : 'spark'
-        return swirl(h, 1.05 * wide(h), solid, 0.14 * size, 0.16 * size, element === 0 ? pick([leaf, light, main, pale]) : pick([light, pale]), element === 0 || element === 4 ? 0.1 : 1, 0.9)
+        const solid = element === 0 ? 'feather' : element === 4 ? 'bead' : element === 1 ? 'comet' : 'spark'
+        return swirl(h, 1.12 * wide(h), solid, (element === 1 ? 0.07 : 0.12) * size, (element === 1 ? 0.07 : 0.13) * size, element === 0 ? pick([leaf, light, main, pale]) : element === 1 ? main : pick([light, pale]), element === 0 || element === 4 ? 0.1 : 1, 0.9)
       })
       if (element === 3 && rng() < 0.3) rays.add({ a: v(at.x + (rng() - 0.5) * size, high + 2, at.z), b: v(at.x + (rng() - 0.5) * size, 0.1, at.z), life: 0.16, wide: 0.34 * size, color: pick([light, pale]), bolt: true }, rng)
       if (rng() < 0.5) dust(at, 0.8 * size, 2)
@@ -630,9 +721,10 @@ export function blasts(scene: T.Scene) {
         life = 0.44,
         velocity = to.clone().sub(from).divideScalar(life)
       puff(
-        { look: 'ring', at: from.clone(), velocity, life: life * 1.15, from: 0.3 * size, to: 1.5 * size, color: pick([light, pale]), glow: 1, alpha: 0.9 },
-        { look: 'ring', at: from.clone(), velocity: velocity.clone().multiplyScalar(0.92), life, from: 0.2 * size, to: 1.1 * size, color: main, glow: 1, alpha: 0.7 },
+        { look: 'ring', at: from.clone(), velocity, life: life * 1.15, from: 0.25 * size, to: 1.5 * size, color: light, glow: 1, flat: 'across' },
+        { look: 'ring', at: from.clone(), velocity: velocity.clone().multiplyScalar(0.94), life, from: 0.15 * size, to: 1.05 * size, color: main, glow: 1, flat: 'across', delay: 0.04 },
       )
+      many(3, () => ({ look: 'spark', at: around(from, 0.2 * size), velocity: velocity.clone().addScaledVector(ball(), 1.6 * size), life, from: 0.5 * size, to: 0.7 * size, color: pick([light, pale]), glow: 1, alpha: 0.5 }))
     },
     // The strong glow while they gather: light rises from the sand around them.
     aura(element: number, at: T.Vector3, size: number, high: number) {
@@ -647,7 +739,7 @@ export function blasts(scene: T.Scene) {
     comet(element: number, at: T.Vector3, size: number) {
       const [deep, main, light] = tones[element]
       shine(at, main, 14)
-      many(2, (i) => ({ look: element === 1 ? 'fire' : element === 4 && i ? 'drop' : element === 0 && i ? 'feather' : 'smoke', at: around(at, 0.4 * size), velocity: ball().multiplyScalar(0.5 * size), life: 0.42, from: (element === 0 && i ? 0.2 : 0.55) * size, to: 0.14 * size, color: element === 0 && i ? leaf : pick([main, light, deep]), glow: 0.7, alpha: 0.6 }))
+      many(2, (i) => ({ look: element === 1 ? 'fire' : element === 4 && i ? 'bead' : element === 0 && i ? 'feather' : 'smoke', at: around(at, 0.4 * size), velocity: ball().multiplyScalar(0.5 * size), life: 0.42, from: (element === 0 && i ? 0.2 : element === 4 && i ? 0.18 : 0.55) * size, to: 0.14 * size, color: element === 0 && i ? leaf : pick([main, light, deep]), glow: 0.7, alpha: 0.6 }))
     },
     // A wall that stands between the two. Ice and brambles grow once, the others keep burning.
     wall(element: number, at: T.Vector3, high: number, life: number, first: boolean) {
@@ -672,24 +764,33 @@ export function blasts(scene: T.Scene) {
         return
       }
       const fire = element === 1
-      many(fire ? 7 : 11, () => ({ look: fire ? 'fire' : 'drop', at: v(at.x + (rng() - 0.5) * 0.24, 0.1, at.z + (2 * rng() - 1) * wide), velocity: v(0, high * (fire ? 1.6 + rng() : 2.4 + 1.2 * rng()), 0), life: 0.5, from: (fire ? 0.2 : 0.12) * high, to: (fire ? 0.34 : 0.14) * high, color: pick(fire ? [main, light, deep] : [main, main, light, pale]), lift: fire ? 0 : -3.4 * high, glow: fire ? 0.7 : 0.15 }))
+      // Water shoots up in jets, with spray where they fall apart.
+      if (!fire)
+        many(4, () => {
+          const z = (2 * rng() - 1) * wide
+          return { look: 'smoke', at: v(at.x + (rng() - 0.5) * 0.2, 0.1, at.z + z), velocity: v(0, high * (2.1 + 0.5 * rng()), 0), life: 0.48, from: 0.2 * high, to: 0.36 * high, color: pick([main, deep, main, light]), lift: -2.4 * high, glow: 0.15, alpha: 0.75 }
+        })
+      many(fire ? 7 : 8, () => ({ look: fire ? 'fire' : 'bead', at: v(at.x + (rng() - 0.5) * 0.24, 0.1, at.z + (2 * rng() - 1) * wide), velocity: v(0, high * (fire ? 1.6 + rng() : 2.4 + 1.2 * rng()), 0), life: 0.5, from: (fire ? 0.2 : 0.09) * high, to: (fire ? 0.34 : 0.06) * high, color: pick(fire ? [main, light, deep] : [main, main, light, pale]), lift: fire ? 0 : -3.4 * high, glow: fire ? 0.7 : 0.15 }))
     },
     // One slice of a rolling wave: water that rises, with foam where it breaks.
     surge(element: number, at: T.Vector3, way: number, high: number) {
-      const [deep, main, light, pale] = tones[element],
-        wide = 0.8 * high + 0.3
-      shine(v(at.x, 0.5 * high, at.z), main, 14)
+      const [, main, light, pale] = tones[element],
+        wide = 1.15 * high + 0.4
+      shine(v(at.x + way * 0.6 * high, 0.7 * high, at.z), main, 14)
+      air.roll(tones[element], at, way, high, wide)
+      if ((beat = !beat)) return
+      // Spray flies off the crest, and foam runs ahead of its foot.
       many(6, () => {
         const z = (2 * rng() - 1) * wide,
-          k = 1 - 0.4 * (z / wide) ** 2
-        return { look: 'smoke', at: v(at.x - way * 0.3 * high * rng(), high * k * 0.75 * rng(), at.z + z), velocity: v(way * 3, 0.5 * high, 0), life: 0.24, from: 0.36 * high, to: 0.44 * high, color: pick([deep, main, main, light]), glow: 0.1, alpha: 0.75 }
+          k = Math.sqrt(1 - (z / wide) ** 2)
+        return { look: 'bead', at: v(at.x + way * 0.4 * high * k, high * k * (0.85 + 0.15 * rng()), at.z + z), velocity: v(way * (3 + 3 * rng()), (0.6 + 1.6 * rng()) * high, 0), life: 0.5, from: (0.05 + 0.07 * rng()) * high, to: 0.04 * high, color: pick([light, pale, pale]), lift: -5 * high, glow: 0.2 }
       })
-      many(5, () => {
+      many(3, () => {
         const z = (2 * rng() - 1) * wide,
-          k = 1 - 0.4 * (z / wide) ** 2
-        return { look: 'drop', at: v(at.x + way * 0.12 * high, high * k * (0.8 + 0.2 * rng()), at.z + z), velocity: v(way * (4 + 2 * rng()), 1.4 * high, 0), life: 0.5, from: 0.12 * high, to: 0.1 * high, color: pick([light, pale]), lift: -5 * high, glow: 0.2 }
+          k = Math.sqrt(1 - (z / wide) ** 2),
+          top = rng() < 0.6
+        return { look: 'smoke', at: v(at.x + way * (top ? 0.3 : 0.7) * high * k, top ? 0.95 * high * k : 0.08, at.z + z), velocity: v(way * 3.2, 0.3 * high, 0), life: 0.36, from: 0.1 * high, to: 0.3 * high, color: pale, glow: 0.2, alpha: 0.5 }
       })
-      many(2, () => ({ look: 'smoke', at: v(at.x + way * 0.1 * high, high * (0.72 + 0.16 * rng()), at.z + (rng() - 0.5) * 1.5 * wide), velocity: v(way * 3.4, 0, 0), life: 0.3, from: 0.16 * high, to: 0.32 * high, color: pale, glow: 0.3, alpha: 0.7 }))
     },
     // Thorny roots that break through the sand and lean toward the foe.
     root(at: T.Vector3, way: number, size: number) {
@@ -718,59 +819,70 @@ export function blasts(scene: T.Scene) {
         out = ball()
       shine(at, tones[element][1], 9)
       puff(
-        { look: 'smoke', at: at.clone(), life: 0.24, from: 0.5 * size, to: 0.62 * size, color: tones[element][1], glow: 1, alpha: 0.5 },
+        { look: 'orb', at: at.clone(), life: 0.1, from: 0.42 * size, to: 0.46 * size, color: tones[element][1], glow: 0.5, alpha: 0.7 },
         { look: 'spark', at: at.clone().addScaledVector(out, 1.7 * size), velocity: out.clone().multiplyScalar(-3.8 * size), life: 0.42, from: 0.3 * size, to: 0.12 * size, color: tone, glow: 1 },
       )
     },
     // A beam from a spot to the foe.
     beam(element: number, from: T.Vector3, to: T.Vector3, size: number) {
-      const [, main, light] = tones[element]
+      const [, main, light, pale] = tones[element]
       shine(to, main, 30)
-      rays.add({ a: from, b: to, life: 0.1, wide: 0.42 * size, color: rng() < 0.6 ? main : light }, rng)
-      puff({ look: 'smoke', at: from.clone(), life: 0.12, from: 0.5 * size, to: 0.7 * size, color: main, glow: 1, alpha: 0.35 })
+      rays.add({ a: from, b: to, life: 0.1, wide: 0.4 * size, color: main }, rng)
+      puff({ look: 'glint', at: from.clone(), life: 0.12, from: 0.6 * size, to: 0.8 * size, color: main, glow: 1, alpha: 0.6 }, { look: 'smoke', at: to.clone(), life: 0.13, from: 0.3 * size, to: 0.6 * size, color: main, glow: 1, alpha: 0.4 })
+      // Light winds around it on its way.
+      const way = to.clone().sub(from)
+      many(2, () => ({ look: 'spark', at: around(from, 0.25 * size), velocity: way.clone().multiplyScalar(4 + 2 * rng()), life: 0.2, from: 0.5 * size, to: 0.3 * size, color: light, glow: 1 }))
+      many(2, () => ({ look: 'spark', at: around(to, 0.15 * size), velocity: way.clone().normalize().multiplyScalar(-3 * size).addScaledVector(ball(), 4 * size), life: 0.28, from: 0.36 * size, to: 0.1 * size, color: pick([light, pale]), drag: 2, glow: 1 }))
       sparkle(element, 4, around(to, 0.3 * size), undefined, 4, 0.26 * size, 0.5)
     },
     // Balls of light that come down from the sky.
     fall(element: number, to: T.Vector3, size: number, wait: number) {
-      const [, main, light, pale] = tones[element],
+      const [deep, main, light, pale] = tones[element],
         from = v(to.x + (rng() - 0.5) * 5 - 1.5, 10, to.z - 2.5 + 2 * rng()),
         end = around(to, 0.6 * size),
         way = end.clone().sub(from),
         life = 0.42,
         velocity = way.clone().divideScalar(life)
       // Glowing stones for fire, falling stars for everyone else.
-      if (element === 1)
-        puff(
-          { look: 'fire', at: from, velocity, life, from: 1.05 * size, to: 1.15 * size, color: main, glow: 0.8, delay: wait - life },
-          { look: 'smoke', at: from.clone(), velocity: velocity.clone(), life, from: 0.5 * size, to: 0.55 * size, color: light, glow: 1, delay: wait - life },
-        )
-      else puff({ look: 'star', at: from, velocity, life, from: 0.75 * size, to: 0.75 * size, color: pale, glow: 1, delay: wait - life })
-      many(9, (i) => ({ look: 'smoke', at: from.clone().addScaledVector(way, i / 9), life: 0.4, from: 0.36 * size, to: 0.08 * size, color: i % 2 ? main : light, glow: 1, alpha: 0.7, delay: wait - life + (life * i) / 9 }))
       puff(
-        { look: 'ring', at: end.clone(), life: 0.4, from: 0.2 * size, to: 1.5 * size, color: light, glow: 1, delay: wait },
-        { look: 'smoke', at: end.clone(), life: 0.24, from: 0.5 * size, to: 1.3 * size, color: pale, glow: 1, delay: wait },
+        { look: 'comet', at: from, velocity, life, from: 0.85 * size, to: 0.95 * size, color: element === 1 ? deep : main, glow: 0.6, alpha: element === 1 ? 1 : 0.6, delay: wait - life },
+        element === 1
+          ? { look: 'orb', at: from.clone(), velocity: velocity.clone(), life, from: 0.62 * size, to: 0.7 * size, color: main, delay: wait - life }
+          : { look: 'star', at: from.clone(), velocity: velocity.clone(), life, from: 0.42 * size, to: 0.48 * size, color: light, delay: wait - life },
       )
+      many(element === 1 ? 7 : 4, (i) => ({ look: element === 1 ? 'fire' : 'glint', at: around(from.clone().addScaledVector(way, i / 7), 0.2 * size), life: 0.4, from: 0.26 * size, to: 0.1 * size, color: i % 2 ? main : light, glow: 0.8, alpha: 0.7, delay: wait - life + (life * i) / 7 }))
+      puff(
+        { look: 'ring', at: end.clone(), life: 0.4, from: 0.2 * size, to: 1.4 * size, color: light, glow: 1, delay: wait },
+        { look: 'glint', at: end.clone(), life: 0.2, from: 0.6 * size, to: 1.3 * size, color: main, glow: 1, delay: wait },
+      )
+    },
+    // What the tip of a tail draws through the air, told again and again where it is.
+    streak(element: number, at: T.Vector3, size: number) {
+      air.swish(tones[element], at, 0.42 * size)
     },
     // Air that wings push at the foe, with whatever they shed.
     gust(element: number, from: T.Vector3, to: T.Vector3, size: number, feathers: boolean) {
       const [, main, light, pale] = tones[element],
         way = to.clone().sub(from),
         life = 0.42
-      many(6, (i) => ({ look: i % 3 ? 'spark' : 'smoke', at: from.clone().add(v(0, (rng() - 0.4) * 1.7 * size, (rng() - 0.5) * 2 * size)), velocity: way.clone().divideScalar(life).multiplyScalar(0.9 + 0.2 * rng()), life, from: i % 3 ? 0.8 * size : 0.4 * size, to: i % 3 ? 0.9 * size : 1.1 * size, color: i % 3 ? pale : light, glow: 0.5, alpha: 0.42 }))
-      many(4, () => ({ look: feathers ? 'feather' : 'star', at: around(from, 0.7 * size), velocity: way.clone().divideScalar(life * 1.2).addScaledVector(ball(), 1.6), life: 0.75, from: 0.2 * size, to: 0.24 * size, color: pick([main, light]), glow: feathers ? 0 : 0.8 }))
+      if (rng() < 0.45) puff({ look: 'ring', at: from.clone(), velocity: way.clone().divideScalar(life), life: life * 1.1, from: 0.4 * size, to: 1.3 * size, color: main, glow: 0.7, flat: 'across', alpha: 0.6 })
+      const blown = () => way.clone().divideScalar(life).multiplyScalar(0.9 + 0.2 * rng())
+      many(5, () => ({ look: 'spark', at: from.clone().add(v(0, (rng() - 0.4) * 1.9 * size, (rng() - 0.5) * 2 * size)), velocity: blown(), life, from: 0.8 * size, to: 1.1 * size, color: pick([light, main, pale]), glow: 0.5, alpha: 0.4 }))
+      many(2, () => ({ look: 'smoke', at: around(from, 0.6 * size), velocity: blown(), life, from: 0.35 * size, to: 0.95 * size, color: pick([light, main]), glow: 0.1, alpha: 0.2 }))
+      many(feathers ? 4 : 2, () => ({ look: feathers ? 'feather' : 'glint', at: around(from, 0.7 * size), velocity: way.clone().divideScalar(life * 1.2).addScaledVector(ball(), 1.6), life: 0.75, from: 0.2 * size, to: 0.24 * size, color: pick([main, light]), glow: feathers ? 0 : 0.8 }))
     },
-    // A dome that takes the blow.
+    // A dome that a dragon stands in. `at` is where it is struck.
     shield(at: T.Vector3, size: number, element: number, facing: number) {
-      // It never dips into the ground.
-      at.y = Math.max(at.y, 0.7 * size)
-      size = Math.min(size, at.y / 1.12)
-      const [, main, light, pale] = tones[element]
+      const [, main, light, pale] = tones[element],
+        middle = v(at.x - facing * 0.84 * size, 0.72 * size, at.z + 0.3 * size),
+        spot = v(at.x + facing * 0.12 * size, at.y, middle.z)
+      shine(spot, main, 30)
       puff(
-        { look: 'ring', at: at.clone().add(v(facing * 0.3 * size, 0, 0.2)), life: 0.55, from: 0.8 * size, to: 1.15 * size, color: light, glow: 1 },
-        { look: 'ring', at: at.clone().add(v(facing * 0.35 * size, 0, 0.2)), life: 0.4, from: 0.3 * size, to: 0.9 * size, color: pale, glow: 1 },
-        { look: 'smoke', at: at.clone().add(v(facing * 0.2 * size, 0, 0)), life: 0.4, from: 1.1 * size, to: 1.2 * size, color: main, glow: 0.9, alpha: 0.35 },
+        { look: 'dome', at: middle, life: 0.6, from: 1.02 * size, to: 1.05 * size, color: main.clone().lerp(light, 0.35), glow: 0.7, alpha: 0.9 },
+        { look: 'glint', at: spot.clone(), life: 0.2, from: 0.4 * size, to: 0.8 * size, color: main, glow: 1 },
+        { look: 'ring', at: spot.clone(), life: 0.4, from: 0.12 * size, to: 0.75 * size, color: light, glow: 1, flat: 'across' },
       )
-      many(12, () => ({ look: 'spark', at: at.clone().add(v(facing * 0.5 * size, 0, 0)), velocity: ball().add(v(facing * 0.6, 0.3, 0)).multiplyScalar(5 * size), life: 0.3, from: 0.3 * size, to: 0.1 * size, color: pale, drag: 2.5, glow: 1 }))
+      many(12, () => ({ look: 'spark', at: spot.clone(), velocity: ball().add(v(facing * 0.8, 0.3, 0)).multiplyScalar(5 * size), life: 0.3, from: 0.3 * size, to: 0.1 * size, color: pick([light, pale]), drag: 2.5, glow: 1 }))
     },
     hearts(at: T.Vector3, size: number, n: number) {
       many(n, (i) => ({ look: 'heart', at: around(at, 0.5 * size), velocity: ball().multiplyScalar(0.6 * size).setY(0.9 + 0.7 * rng()), life: 1.1 + 0.6 * rng(), from: 0.1 * size, to: (0.2 + 0.16 * rng()) * size, color: pink, drag: 0.8, delay: 0.07 * i }))
@@ -791,7 +903,7 @@ export function blasts(scene: T.Scene) {
     vanish(at: T.Vector3, size: number, element?: number) {
       const [deep, main, light] = element === undefined ? [new T.Color(0x2d2352), new T.Color(0x5b45a0), new T.Color(0x8a74d8)] : tones[element]
       if (element !== undefined) sprout(element, at, 0.9 * size)
-      many(20, () => ({ look: 'smoke', at: around(at, 0.8 * size), velocity: ball().multiplyScalar(1.6 * size), life: 0.5 + 0.4 * rng(), from: 0.35 * size, to: 0.85 * size, color: element === 1 ? pick([new T.Color(0x3a2a26), new T.Color(0x6b5148), main]) : pick([deep, main, light]), drag: 2.5, alpha: 0.6 }))
+      many(element === undefined ? 20 : 8, () => ({ look: 'smoke', at: around(at, 0.7 * size), velocity: ball().multiplyScalar(1.6 * size), life: 0.4 + 0.35 * rng(), from: 0.3 * size, to: (element === undefined ? 0.85 : 0.6) * size, color: element === 1 ? pick([new T.Color(0x3a2a26), new T.Color(0x6b5148), main]) : pick([deep, main, light]), drag: 2.5, alpha: 0.6 }))
       many(element === undefined ? 12 : 6, () => ({ look: 'star', at: around(at, 1.1 * size), velocity: v(0, 0.8 * size, 0), life: 0.6 + 0.4 * rng(), from: 0.03, to: element === undefined ? 0.16 * size : 0.08 * size, color: pick([gold, tones[3][3]]), glow: 0.6 }))
     },
     // A dragon goes, and its card is there.
@@ -831,16 +943,18 @@ export function blasts(scene: T.Scene) {
       clock.value += dt
       lamp.intensity *= Math.exp(-dt / 0.13)
       motes.advance(dt)
+      air.advance(dt)
     },
     clear(next = 1) {
       seed = next
       rng = random(Math.imul(next + 77, 2654435761) >>> 0)
       rng()
+      beat = false
       lamp.intensity = 0
-      for (const x of [soft, rays, crystals, flowers, vines, motes]) x.clear()
+      for (const x of [soft, rays, crystals, flowers, vines, motes, air]) x.clear()
     },
     dispose() {
-      for (const { mesh } of [soft, rays, crystals, flowers, vines]) {
+      for (const mesh of [...air.meshes, ...[soft, rays, crystals, flowers, vines].map((x) => x.mesh)]) {
         mesh.geometry.dispose()
         ;(mesh.material as T.Material).dispose()
         mesh.removeFromParent()

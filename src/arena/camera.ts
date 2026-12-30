@@ -32,15 +32,17 @@ const clear = (eye: T.Vector3, p: T.Vector3) => {
   return true
 }
 
+// Where a dragon stands at some moment that is not now.
+export type Post = { x: number; z: number; air: number }
+
 export function director(aspect: () => number) {
   // A tall phone sees two dragons best from nearly behind one of them.
   const upright = () => T.MathUtils.clamp((1.15 - aspect()) / 0.55, 0, 1)
   // What has to be in view: the body, not the tips of its wings.
-  function bounds(f: Fighter, list: T.Vector3[], tight = 0) {
-    const { x, z } = f.place.position,
-      deep = min(0.9, 0.3 * f.long)
+  function bounds(f: Fighter, list: T.Vector3[], tight = 0, { x, z, air }: Post = { x: f.place.position.x, z: f.place.position.z, air: f.air }) {
+    const deep = min(0.9, 0.3 * f.long)
     for (const dx of [f.way * f.front, -f.way * mix(f.back, 0.35 * f.back, tight)])
-      for (const y of [f.air * 0.9, f.air + f.tall])
+      for (const y of [air * 0.9, air + f.tall])
         for (const dz of [-deep, deep]) list.push(new T.Vector3(x + dx, y, z + dz))
   }
   // The closest camera in some direction that sees all these points. Bars and words cover
@@ -89,10 +91,11 @@ export function director(aspect: () => number) {
   return {
     upright,
     fit,
-    // Both dragons. `azimuth` runs from the front toward the right.
-    pair(list: Fighter[], azimuth: number, height = 7, fov = 32, room = 1, tight = 0) {
+    // Both dragons. `azimuth` runs from the front toward the right. With `posts` it sees all of
+    // these places, whatever the dragons do in the meantime.
+    pair(list: Fighter[], azimuth: number, height = 7, fov = 32, room = 1, tight = 0, posts?: Post[][]) {
       const points: T.Vector3[] = []
-      list.forEach((f) => bounds(f, points, tight))
+      list.forEach((f, i) => (posts ? posts[i].forEach((p) => bounds(f, points, tight, p)) : bounds(f, points, tight)))
       const k = upright(),
         side = Math.sign(azimuth) || 1
       return fit(points, mix(azimuth, side * 42, k), mix(height, height + 9, k), mix(fov, 46, k), room)

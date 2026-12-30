@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { BackSide, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector3 } from 'three'
 import { duel } from '../src/arena/duel.ts'
-import { plan } from '../src/arena/blows.ts'
-import { fighter } from '../src/arena/fighter.ts'
+import { guard, plan } from '../src/arena/blows.ts'
+import { fighter, standing } from '../src/arena/fighter.ts'
 import { arena } from '../src/arena/place.ts'
 import { attacksOf, defensesOf, faraway, flies, matchup, natureOf, stage, styleOf, vigor } from '../src/arena/repertoire.ts'
 import { show } from '../src/arena/show.ts'
@@ -192,24 +192,43 @@ const mat = finishes()
 const make = (d, corner, size) => fighter(d, dragon(d, mat, true, rises(d)), corner, size)
 const styles = ['leap', 'charge', 'spin', 'dive', 'gale', 'cast', 'fall', 'breath', 'flop', 'vanish', 'swipe', 'flip', 'stomp', 'roar', 'orbs', 'storm', 'surge']
 const ways = { dodged: ['hop', 'flip', 'duck', 'fly', 'blink'], blocked: ['brace', 'shield', 'wings', 'wall', 'clash', 'parry', 'curl'] }
+// A few hundred spots of a skin.
+function cloud(f) {
+  const list = []
+  f.place.updateMatrixWorld(true)
+  f.model.root.traverse((o) => {
+    if (!o.isSkinnedMesh) return
+    const n = o.geometry.attributes.position.count,
+      stride = Math.max(1, Math.floor(n / 260))
+    for (let i = 0; i < n; i += stride) list.push(o.getVertexPosition(i, new Vector3()).applyMatrix4(o.matrixWorld))
+  })
+  return list
+}
 // The distance between two skins, looked at in a few hundred spots of each.
 function between(a, b) {
-  const cloud = (f) => {
-    const list = []
-    f.place.updateMatrixWorld(true)
-    f.model.root.traverse((o) => {
-      if (!o.isSkinnedMesh) return
-      const n = o.geometry.attributes.position.count,
-        stride = Math.max(1, Math.floor(n / 260))
-      for (let i = 0; i < n; i += stride) list.push(o.getVertexPosition(i, new Vector3()).applyMatrix4(o.matrixWorld))
-    })
-    return list
-  }
   const [p, q] = [cloud(a), cloud(b)]
   let least = Infinity
   for (const x of p) for (const y of q) least = Math.min(least, x.distanceToSquared(y))
   return Math.sqrt(least)
 }
+test('a blow bursts on the skin of whoever takes it', () => {
+  const spot = new Vector3()
+  for (const base of mine(bases))
+    for (const generation of [0, 7]) {
+      const f = make({ ...base, generation }, 1, 0.8),
+        s = standing()
+      guard(f, 0, s.motion)
+      f.measure(s)
+      f.put(s, 0)
+      for (const high of [0.3, 0.62, 0.9]) {
+        const name = `${traits.body[base.body]} ${generation + 1} at ${high}`
+        f.skin(high * f.stands, spot)
+        assert.ok(Math.abs(spot.y - high * f.stands) < 0.35 * f.tall, `${name} is struck at another height`)
+        assert.ok(cloud(f).some((p) => Math.abs(p.y - spot.y) < 0.4 && Math.abs(p.x - spot.x) < 0.3), `${name} is struck in the air`)
+      }
+    }
+})
+
 test('every attack of every body arrives, and brings nobody apart', () => {
   const foes = [{ ...bases[8], generation: 11 }, { ...bases[4], generation: 0 }].map((d) => make(d, 1, d.generation ? 0.7 : 0.8))
   const turned = new Quaternion(),
