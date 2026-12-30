@@ -216,7 +216,10 @@ function grow(owner: T.Mesh, geometry: T.InstancedBufferGeometry, material: Retu
     const tall = (material.userData.tall.value = renderer.getDrawingBufferSize(film).y)
     if (!reach || geometry.drawRange.start < corners * perGuide) return void (geometry.instanceCount = all)
     const scale = across.setFromMatrixColumn(hairs.matrixWorld, 0).length(),
-      least = (0.9 * 2) / (camera.projectionMatrix.elements[5] * tall * scale)
+      { elements } = camera.projectionMatrix,
+      // The nearest hairs of the mesh decide, about its own size in front of its middle.
+      away = elements[11] ? Math.max(0.5, -middle.setFromMatrixPosition(hairs.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z - 1.5) : 1,
+      least = (0.9 * 2 * away) / (elements[5] * tall * scale)
     // A little more than needed, since the shader rounds in its own way.
     geometry.instanceCount = seen(reach, (0.98 * least) / wider(afar.value))
   }
@@ -224,6 +227,7 @@ function grow(owner: T.Mesh, geometry: T.InstancedBufferGeometry, material: Retu
   thicken(hairs, livePerGuide)
 }
 const film = new T.Vector2(),
+  middle = new T.Vector3(),
   across = new T.Vector3()
 // Where fewer hairs grow, each covers more.
 const wider = (afar: number) => Math.min(1.5, 0.5 + 0.5 * afar)
@@ -302,7 +306,9 @@ export function strandMaterial(still = false) {
           : `// Where fewer hairs grow, each covers more.
       radius*=min(1.5,.5+.5*afar);
       // Nine tenths of a pixel to each side, in the units of the model.
-      float least=.9*2./(projectionMatrix[1][1]*tall*length(modelViewMatrix[0].xyz));
+      // With perspective a pixel covers more the farther away it is.
+      float away=projectionMatrix[2][3]*(modelViewMatrix*vec4(rootPoint,1.)).z+projectionMatrix[3][3];
+      float least=.9*2.*away/(projectionMatrix[1][1]*tall*length(modelViewMatrix[0].xyz));
       float share=min(1.,radius/least);
       radius=max(radius,least)*smoothstep(0.,.12,share-.94*rank);
       // A tip finer than a pixel would come and go as well.

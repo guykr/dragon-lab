@@ -129,7 +129,8 @@ export function rarity(d: DNA) {
 }
 
 // Two moves per card: one breathed, one from a part the dragon really has.
-export type Move = { title: string; about: string; power: number; from: Stat; rare?: boolean }
+export type Part = 'mouth' | 'tail' | 'crown' | 'wings' | 'coat' | 'belly'
+export type Move = { title: string; about: string; power: number; from: Stat; part: Part; rare?: boolean }
 const breaths = [
   ['Pollen Sneeze', 'Flowers pop up wherever it lands.', 'Bramble Breath', 'Vines burst out and hold on tight.'],
   ['Spark Hiccup', 'Warm, wobbly and a little bit smoky.', 'Cinder Breath', 'A roaring stream of living fire.'],
@@ -197,10 +198,13 @@ export function moves(d: DNA, s = statsOf(d)): [Move, Move] {
   const known = [tails[d.tail], heads[d.crown], flights[d.wings]].filter((t) => t !== undefined)
   const wonder = wonders[d.mutation ?? '']
   // Of the parts it has, a dragon fights with the one it is best at.
-  const [title, about, from] =
-    wonder ?? known.sort((a, b) => s[b[2]] - s[a[2]])[0] ?? (['Belly Flop', 'No horns, no wings, no problem.', 'might'] as Trick)
+  const trick = wonder ?? known.sort((a, b) => s[b[2]] - s[a[2]])[0] ?? (['Belly Flop', 'No horns, no wings, no problem.', 'might'] as Trick),
+    [title, about, from] = trick
+  const part = wonder
+    ? ({ 'Twin tails': 'tail', 'Solar halo': 'crown', 'Seraph wings': 'wings' } as Record<string, Part>)[d.mutation!] ?? 'coat'
+    : trick === tails[d.tail] ? 'tail' : trick === heads[d.crown] ? 'crown' : trick === flights[d.wings] ? 'wings' : 'belly'
   return [
-    { title: breath[2 * old], about: breath[2 * old + 1], power: five(0.5 * s.magic + 0.5 * s.might + 10 * old), from: 'magic' },
-    { title, about, power: five(s[from] + (wonder ? 20 : 0)), from, ...(wonder && { rare: true }) },
+    { title: breath[2 * old], about: breath[2 * old + 1], power: five(0.5 * s.magic + 0.5 * s.might + 10 * old), from: 'magic', part: 'mouth' },
+    { title, about, power: five(s[from] + (wonder ? 20 : 0)), from, part, ...(wonder && { rare: true }) },
   ]
 }

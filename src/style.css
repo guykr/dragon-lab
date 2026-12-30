@@ -1977,6 +1977,16 @@ dialog.comparing {
     padding-inline: 4px;
   }
 }
+/* Four tabs fit beside the buttons only when they move closer together. */
+@media (max-width: 345px) {
+  header nav button {
+    padding-inline: 2px;
+    font-size: 11.5px;
+  }
+  header {
+    padding-inline: 10px 4px;
+  }
+}
 
 /* The bloodline, oldest first. */
 #line {

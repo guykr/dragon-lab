@@ -256,6 +256,8 @@ export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes
     pose: PoseName,
     [w, h]: readonly [number, number],
     step: (done: number) => boolean,
+    // Fewer samples for a card that is only seen small. That one does not wait either.
+    fine = samples,
   ): Promise<Sitting | undefined> {
     const motion = hold(pose, d),
       close = closeOf(pose),
@@ -292,7 +294,7 @@ export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes
         renderer.setSize(home.x, home.y)
         if (!step(++done)) return false
         await new Promise((next) => setTimeout(next))
-        if (pause()) {
+        if (fine === samples && pause()) {
           await pause()
           if (!step(done)) return false
         }
@@ -318,7 +320,7 @@ export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes
       lens.position.addScaledVector(direction, away)
       lens.far = 18 + away + 40 * unit
       lens.updateProjectionMatrix()
-      if (!(await expose(close ? 1 : samples, figure))) return
+      if (!(await expose(close ? 1 : fine, figure))) return
       ring = outline(figure)
       veil.outline.value = ring.map
       veil.veilTone.value.set(ring.light > world.pale ? world.dusk : world.glow)
@@ -340,7 +342,7 @@ export function easel(renderer: T.WebGLRenderer, mat: ReturnType<typeof finishes
       }
       scene.add(world.root)
       scene.fog = new T.Fog(world.haze, 18 + away + (close ? 11 : 3) * unit, 18 + away + (close ? 31 : 23) * unit)
-      if (!(await expose(samples, place))) return
+      if (!(await expose(fine, place))) return
     } finally {
       scene.fog = null
       scene.remove(contact.mesh)
@@ -1212,15 +1214,16 @@ export function studio(
   // The dragon on a card holds a pose of its own, whatever the viewer shows.
   // `step` counts samples and answers false once nobody is waiting.
   let paintable: ReturnType<typeof easel> | undefined
-  async function sitting(d: DNA, pose: PoseName, size: readonly [number, number], step: (done: number) => boolean) {
+  // With fewer samples than usual it is for the arena, which rests the studio itself.
+  async function sitting(d: DNA, pose: PoseName, size: readonly [number, number], step: (done: number) => boolean, fine = samples) {
     const up = standsFor(pose, d),
       tape = await assistant.build(d, false, up)
-    await hush
+    if (fine === samples) await hush
     if (!step(0)) return
     const model = replay(tape, () => groomed(dragon(d, mat, false, up), mat))
     try {
       paintable ??= easel(small(), mat, () => hush)
-      return await paintable(model, d, pose, size, step)
+      return await paintable(model, d, pose, size, step, fine)
     } finally {
       dispose(model.root)
     }
@@ -1370,6 +1373,8 @@ export function studio(
     stances,
     sitting,
     rest,
+    // Two dragons for the arena at once, each from a worker of its own.
+    sculpt: (d: DNA, second: boolean, lighten: (lists: Finer[]) => void) => (second ? assistant : sculptor).build(d, false, rises(d), lighten),
     photograph,
     // Enter, adjust or leave photo mode. It previews in high fidelity.
     photo(next?: Shot) {
