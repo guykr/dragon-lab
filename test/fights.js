@@ -1,11 +1,12 @@
 // Moments of a fight side by side, straight from the arena without its menus.
 // Usage: LAB_URL=http://127.0.0.1:5310/ node test/fights.js [--a=0:8] [--b=6:1] [--seed=3]
 //   [--at=stills|blow|every|end|card] [--blow=2] [--step=0.5] [--size=640x360] [--columns=4]
-//   [--moves=storm,orbs:clash,swipe:great] [--times=1,1.1]
+//   [--moves=storm,orbs:clash,swipe:great] [--times=1,1.1] [--around=-0.1,0,0.1]
 //   [--dna='{"wings":8}'] [--dnb='{}'] [--tier=0] [--out=previews/fight.png]
 // A dragon is `body:level`. `blow` shows one exchange in twelve steps, `every` the whole film,
 // `moves` puts these attacks of the left one in a row, each with what comes of it: hit, great,
 // charmed, or a defense from `repertoire.ts`.
+// `around` takes seconds before and after each of them lands.
 // `card` the loser turning into its card. Without the studio every card shows its back.
 import { chromium } from '@playwright/test'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -28,9 +29,10 @@ const spec = {
   blow: Number(args.blow ?? 0),
   moves: args.moves?.split(',').map((m) => m.split(':')),
   step: Number(args.step ?? 0.5),
-  columns: Number(args.columns ?? (args.moves ? 6 : 4)),
+  columns: Number(args.columns ?? args.around?.split(',').length ?? (args.moves ? 6 : 4)),
   tier: Number(args.tier ?? 0),
   times: args.times?.split(',').map(Number),
+  around: args.around?.split(',').map(Number),
   W,
   H,
 }
@@ -80,6 +82,8 @@ try {
     let times = s.times?.map((t) => (s.moves ? starts[0] + t : t)) ?? film.stills
     if (s.at === 'blow') times = Array.from({ length: 12 }, (_, i) => starts[s.blow] + 0.1 + i * 0.27)
     if (s.moves && !s.times) times = s.moves.flatMap((_, i) => [0.27, 0.36, 0.44, 0.53, 0.65, 0.8].map((k) => starts[i] + k * (starts[i + 1] - starts[i])))
+    // Around the moment each of them lands.
+    if (s.moves && s.around) times = s.moves.flatMap((_, i) => s.around.map((k) => film.hits[i] + k))
     if (s.at === 'every') times = Array.from({ length: Math.floor((film.over + 7) / s.step) }, (_, i) => i * s.step)
     // The loser goes down, turns into its card, and the winner has it.
     if (s.at === 'end') times = [film.turns - 0.7, film.turns - 0.1, film.turns + 4, film.over + 4]

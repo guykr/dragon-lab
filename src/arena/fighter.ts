@@ -154,6 +154,22 @@ export function fighter(d: DNA, model: Model, corner: Corner, size = 1) {
     })
     return reach
   }
+  // Where the skin of its trunk faces the foe, height by height, as it stands on guard. Arms
+  // and claws in front of it don't count, or a blow would burst in the air before them.
+  let breast: Outline | undefined,
+    stands = tall
+  function measure(stance: Stance) {
+    breast = outline(stance, 0.1 * tall + 0.08)
+    stands = model.head.getWorldPosition(at).y - air
+  }
+  // The spot on that skin at some height, wherever the dragon is right now.
+  function skin(y: number, to: T.Vector3) {
+    const k = Math.floor(y / slice)
+    for (let i = 0; breast && i < slices; i++)
+      for (const j of [k - i, k + i])
+        if (breast[j] > -Infinity) return to.set(place.position.x + way * breast[j], (j + 0.5) * slice + air, place.position.z)
+    return on(chest ?? some, to)
+  }
   // Measure how a dragon that ends up like this lies on the ground. Sand is soft: wings, horn
   // tips and claws sink in, or the body would hang above it.
   function settle(motion: Motion) {
@@ -185,6 +201,10 @@ export function fighter(d: DNA, model: Model, corner: Corner, size = 1) {
     long,
     front,
     skull,
+    // How high it holds its head on guard, or at least the front of its trunk.
+    get stands() {
+      return stands
+    },
     // How high it is above the ground right now.
     get air() {
       return air
@@ -207,6 +227,8 @@ export function fighter(d: DNA, model: Model, corner: Corner, size = 1) {
     },
     put,
     outline,
+    measure,
+    skin,
     // How much of a step cycle brings it one unit further, so that no foot slides.
     cycle: (run: number) => 1 / (pace(d, run).speed * pace(d, run).period * height * scale),
     snout: (to: T.Vector3) => on(snout ?? some, to),

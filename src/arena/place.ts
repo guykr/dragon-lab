@@ -223,7 +223,8 @@ export function arena(scene: T.Scene, elements: [number, number]) {
       uniforms: { time },
       vertexShader: `varying vec2 at;varying vec3 tone;uniform float time;
         void main(){at=uv;tone=instanceColor;vec3 p=position;float low=1.-uv.y;
-          p.z+=.17*low*sin(time*2.3+p.y*2.4+instanceMatrix[3].x);p.x+=.05*low*sin(time*1.7+instanceMatrix[3].z);
+          // The wind lifts it off the wall and never pushes it into the stone.
+          p.z+=low*(.17+.15*sin(time*2.3+p.y*2.4+instanceMatrix[3].x));p.x+=.05*low*sin(time*1.7+instanceMatrix[3].z);
           gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);}`,
       fragmentShader: `varying vec2 at;varying vec3 tone;
         void main(){

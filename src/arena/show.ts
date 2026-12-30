@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { random } from '../dna.ts'
 import { walk } from '../gait.ts'
-import { add, beaten, ease, guard, hold, plan, type Plan } from './blows.ts'
-import type { Blasts } from './blasts.ts'
-import { director, type View } from './camera.ts'
+import { domed, add, beaten, ease, guard, hold, plan, type Plan } from './blows.ts'
+import { pace, type Blasts } from './blasts.ts'
+import { director, type Post, type View } from './camera.ts'
 import { other, type Corner, type Fight } from './duel.ts'
 import { standing, type Fighter, type Stance } from './fighter.ts'
 import { breadth, type Held } from './keepsake.ts'
@@ -21,7 +21,7 @@ type Cue = { at: number; run?: (fx: Blasts) => void; noise?: Noise; loud?: numbe
 type Shot = { from: number; view: (u: number, t: number) => View }
 export type Words = { from: number; to: number; kind: 'name' | 'move' | 'word' | 'start' | 'win'; corner: Corner; text: string; rare?: boolean; tone?: string; guard?: boolean }
 type Clip = { from: number; to: number; stances: (t: number) => [Stance, Stance] }
-const { min, max, abs, sin, sign } = Math
+const { min, max, abs, sin } = Math
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const words = { hit: 'Hit!', great: 'Super hit!', blocked: 'Blocked!', dodged: 'Dodged!', charmed: 'Charmed!' }
 
@@ -39,6 +39,12 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
   a.home = -(gap / 2 + a.front + lean)
   b.home = gap / 2 + b.front - lean
 
+  for (const f of pair) {
+    const s = standing()
+    guard(f, 0, s.motion)
+    f.measure(s)
+  }
+
   const clips: Clip[] = [],
     shots: Shot[] = [],
     cues: Cue[] = [],
@@ -48,10 +54,14 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
     jolts: [number, number][] = [],
     thrills: [number, number][] = [],
     slow: { from: number; to: number; rate: number }[] = [],
+    // The camera jerks closer for a moment.
+    punches: [number, number][] = [],
     // How dark it gets while someone strong attacks.
     dims: [from: number, to: number, much: number][] = [],
     // What to show where nothing may move.
-    stills: number[] = []
+    stills: number[] = [],
+    // When each blow arrives, for tests and contact sheets.
+    hits: number[] = []
   let now = 0
   const v = () => new T.Vector3()
   const ready = (f: Fighter, t: number): Stance => {
@@ -201,21 +211,32 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
         return spot.set(foe.home - foe.way * (over ? 1.4 + 0.4 * foe.back : -0.2 * foe.front), (over ? 1.12 : 0.42) * foe.tall, 0).clone()
       }
       if (clashes) return meet()
-      return foe.chest(v())
+      return breast()
+    }
+    // On the skin of the chest, where the foe can be seen to take it.
+    const walled = outcome === 'blocked' && defense?.kind === 'wall',
+      wall = () => new T.Vector3(foe.home + foe.way * (0.92 * foe.front + 0.3), 0, 0)
+    const behind = outcome === 'blocked' && !clashes && defense?.kind !== 'wall' && defense?.kind !== 'parry'
+    const breast = () => {
+      const g = foe.skin(0.62 * foe.stands, v())
+      // Nothing gets through a wall.
+      if (walled) return g.setX(wall().x + foe.way * 0.15).setY(min(g.y, 0.34 * foe.tall + 0.2))
+      if (behind) g.x = foe.way * max(foe.way * g.x + domed(foe), foe.way * foe.snout(v()).x + 0.1)
+      return g
     }
     const front = () => {
-      const g = goal(),
-        toward = me.place.position.x - foe.place.position.x
-      g.x += sign(toward) * 0.28 * foe.front
-      g.z += 0.22 * foe.tall
+      const g = outcome === 'dodged' ? goal() : breast()
+      g.x += foe.way * 0.06 * foe.tall
+      g.z += 0.14 * foe.tall
       return g
     }
     // The point where a jump lands on the foe.
     const contact = () => {
-      const g = front(),
-        tip = style === 'spin' ? me.tip(v()) : style === 'flop' ? me.chest(v()) : me.snout(v())
-      g.y = T.MathUtils.clamp(mix(g.y, tip.y, 0.7), 0.15 * foe.tall, foe.tall)
-      g.x = mix(g.x, tip.x, 0.35)
+      const tip = style === 'spin' ? me.tip(v()) : style === 'flop' ? me.chest(v()) : me.snout(v()),
+        chest = 0.62 * foe.stands,
+        g = foe.skin(T.MathUtils.clamp(mix(chest, tip.y, style === 'swipe' ? 0.3 : 0.7), 0.2 * foe.tall, 0.92 * foe.stands), v())
+      g.x = mix(g.x, tip.x, 0.2)
+      g.z += 0.14 * foe.tall
       return g
     }
     if (rally) {
@@ -243,7 +264,7 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
         else if (style === 'fall') for (const k of [0, 0.12, 0.24]) cues.push({ at: at(go + 0.1 + k), run: (fx) => fx.fall(tone, half(), 0.6 * mine + 0.25, 0.3) })
         else if (style === 'stomp') for (const k of [0.15, 0.4, 0.65, 0.9]) cues.push({ at: at(mix(go, hit, k)), noise: k < 0.2 ? 'boom' : undefined, loud: 0.5, run: (fx) => fx.sprout(tone, ground(k), (0.4 + 0.4 * k) * mine + 0.1) })
         else {
-          every(at(go), at(hit - 0.04), 1 / 40, (fx, now) => {
+          every(at(go), at(hit - 0.04), 1 / (style === 'storm' || style === 'surge' ? 60 : 40), (fx, now) => {
             const k = sweep(now)
             if (style === 'storm') fx.twister(tone, ground(k), (0.4 + 0.6 * k) * (0.5 * foe.tall + 0.8 * mine), 0.7 * mine + 0.15)
             else if (style === 'surge') fx.surge(tone, ground(k), me.way, (0.35 + 0.5 * k) * min(0.9 * mine + 0.2, foe.tall))
@@ -271,8 +292,9 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
       thrills.push([at(hit + 0.05), 0.5])
     } else if (style === 'breath') {
       const strong = me.weaned
-      every(at(hit - 0.26), at(hit + pour - 0.2), 1 / 45, (fx) => fx.stream(tone, mouth(me), goal(), 0.85 * mine + 0.12, strong))
-      cues.push({ at: at(hit - 0.26), noise: 'breath', element: tone, loud: me.tall })
+      const lead = pace(strong) + 0.02
+      every(at(hit - lead), at(hit + pour - 0.2), 1 / 45, (fx) => fx.stream(tone, mouth(me), goal(), 0.85 * mine + 0.12, strong))
+      cues.push({ at: at(hit - lead), noise: 'breath', element: tone, loud: me.tall })
     } else if (style === 'gale') {
       const feathers = me.d.wings === 0 || me.d.wings === 2
       every(at(go), at(hit + 0.7), 0.09 - 0.045 * me.vigor, (fx) => fx.gust(tone, source(), goal(), 0.8 * mine + 0.2, feathers))
@@ -292,7 +314,7 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
       // A wave as high as its power rolls through the ring. Whoever it hits still looks out.
       const high = 0.15 + min(0.95 * mine + 0.1 * foe.tall, 0.85 * foe.tall),
         until = hit + pour
-      every(at(go), at(until), 1 / 40, (fx, now) => {
+      every(at(go), at(until), 1 / 60, (fx, now) => {
         const u = (now - at(go)) / (hit - go),
           stops = outcome === 'blocked' ? foe.home + foe.way * (foe.front + 0.3) : foe.home - foe.way * 2.2,
           from = me.home + me.way * (me.front + 0.2),
@@ -337,7 +359,7 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
       }
     } else if (style === 'storm') {
       const high = 0.5 + 0.85 * foe.tall + 0.9 * mine
-      every(at(go - 0.05), at(hit + pour - 0.05), 1 / 38, (fx, now) => {
+      every(at(go - 0.05), at(hit + pour - 0.05), 1 / 60, (fx, now) => {
         const u = min(1, max(0, (now - at(go)) / (hit - go))),
           from = me.place.position.x + me.way * (0.8 * me.front + 0.6),
           missed = outcome === 'dodged' ? foe.home - foe.way * 2 * max(0, now - at(hit)) : outcome === 'blocked' ? foe.place.position.x + foe.way * (0.6 * foe.front + 0.7) : foe.place.position.x
@@ -355,6 +377,10 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
         every(at(go + 0.06), at(hit), 0.05, (fx) => fx.zap(tone, new T.Vector3(me.home + me.way * me.front, 0.5 * me.tall, 0), foe.chest(v()), 0.6 * mine + 0.12))
         cues.push({ at: at(go + 0.06), noise: 'shot', element: tone, loud: 0.8 })
       }
+      // The end of the tail draws an arc through the air, all the way into the foe.
+      if (style === 'spin') {
+        every(at(go + 0.3 * (hit - go)), at(hit + 0.2), 1 / 60, (fx) => fx.streak(tone, me.tip(v()), 0.6 * mine + 0.12))
+      }
       // A trick glows as it flies.
       if (attack.kind === 'trick') every(at(go), at(hit), 0.03, (fx) => fx.gather(tone, style === 'spin' ? me.tip(v()) : style === 'charge' ? me.crest(v()) : me.chest(v()), 0.45 * mine))
       cues.push({ at: at(hit + 0.96), run: (fx) => fx.dust(me.place.position, 0.55 * mine, 6) })
@@ -365,7 +391,7 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
         const second = at(hit + 0.28)
         cues.push({ at: second - 0.2, noise: 'whoosh', loud: 0.6 })
         if (hurts) {
-          cues.push({ at: second, noise: 'thud', loud: 0.6, run: (fx) => fx.impact(tone, front(), 0.6 * (0.35 * size(me) + 0.65 * theirs) * (0.6 + 0.8 * me.vigor), 0.35, new T.Vector3(me.way, 0.2, 0)) })
+          cues.push({ at: second, noise: 'thud', loud: 0.6, run: (fx) => fx.impact(tone, front(), 0.6 * (0.35 * size(me) + 0.65 * theirs) * (0.6 + 0.8 * me.vigor), 0.35, new T.Vector3(me.way, 0.2, 0), 'claw') })
           jolts.push([second, 0.14])
         }
       }
@@ -381,18 +407,17 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
     if (outcome === 'blocked' && defense?.kind === 'wall') {
       // In front of the foe, where the attacker runs into it.
       const high = 0.62 * foe.tall + 0.35,
-        lasts = (far ? pour : 0.4) + 0.4,
-        stand = () => new T.Vector3(foe.home + foe.way * (0.92 * foe.front + 0.3), 0, 0)
-      cues.push({ at: at(hit - 0.36), noise: 'whoosh', loud: 0.6, run: (fx) => fx.wall(element(foe), stand(), high, lasts, true) })
-      every(at(hit - 0.33), at(hit - 0.36 + lasts), 0.045, (fx) => fx.wall(element(foe), stand(), high, lasts, false))
-      cues.push({ at: at(hit), noise: 'block', run: (fx) => fx.impact(element(foe), stand().setY(0.5 * foe.tall), 0.5 * theirs, 0.2, new T.Vector3(foe.way, 0.3, 0)) })
+        lasts = (far ? pour : 0.4) + 0.4
+      cues.push({ at: at(hit - 0.36), noise: 'whoosh', loud: 0.6, run: (fx) => fx.wall(element(foe), wall(), high, lasts, true) })
+      every(at(hit - 0.33), at(hit - 0.36 + lasts), 0.045, (fx) => fx.wall(element(foe), wall(), high, lasts, false))
+      cues.push({ at: at(hit), noise: 'block', run: (fx) => fx.impact(element(foe), wall().setY(0.5 * foe.tall), 0.5 * theirs, 0.2, new T.Vector3(foe.way, 0.3, 0)) })
       jolts.push([at(hit), 0.16])
       thrills.push([at(hit), 0.5])
     } else if (clashes) {
       // It ends with a bang between them.
       const wide = 0.5 * (mine + might(foe)),
         until = hit + pour - 0.1
-      every(at(hit - 0.2), at(until - 0.05), 1 / 45, (fx) => fx.stream(element(foe), mouth(foe), meet(), 0.85 * might(foe) + 0.12, true))
+      every(at(hit - pace(true)), at(until - 0.05), 1 / 45, (fx) => fx.stream(element(foe), mouth(foe), meet(), 0.85 * might(foe) + 0.12, true))
       every(at(hit), at(until), 1 / 40, (fx, now) => fx.clash(tone, element(foe), meet(), wide * (0.6 + 0.5 * ease(now, at(hit), at(until)))))
       cues.push({ at: at(hit - 0.2), noise: 'breath', element: element(foe), loud: foe.tall }, { at: at(hit), noise: 'clash' })
       cues.push({ at: at(until), noise: 'boom', element: tone, run: (fx) => (fx.impact(tone, meet(), wide, 0.6, new T.Vector3(0, 0.4, 0)), fx.impact(element(foe), meet(), 0.8 * wide, 0.4, new T.Vector3(0, 0.4, 0))) })
@@ -417,7 +442,7 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
       jolts.push([at(hit), 0.14])
       thrills.push([at(hit), 0.45])
     } else if (outcome === 'blocked') {
-      const shield = (fx: Blasts) => fx.shield(foe.chest(v()).add(new T.Vector3(foe.way * 0.45 * foe.front, 0, 0.1)), 0.62 * foe.tall + 0.2, element(foe), foe.way)
+      const shield = (fx: Blasts) => fx.shield(breast(), 0.6 * foe.tall + 0.2, element(foe), foe.way)
       cues.push({ at: at(hit), noise: 'block', run: shield })
       if (far) for (const k of [0.3, 0.6]) cues.push({ at: at(hit + k), run: shield })
       jolts.push([at(hit), 0.12])
@@ -425,7 +450,7 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
     } else if (hurts) {
       const way = new T.Vector3(me.way, 0.2, 0),
         wide = (0.35 * size(me) + 0.65 * theirs) * (0.45 + 1.15 * me.vigor)
-      cues.push({ at: at(hit), noise: outcome === 'great' || last || stage > 2 ? 'boom' : 'thud', element: tone, loud: 0.3 + 0.4 * force + 0.4 * me.vigor, run: (fx) => fx.impact(tone, far ? front() : contact(), wide, min(1, force), way) })
+      cues.push({ at: at(hit), noise: outcome === 'great' || last || stage > 2 ? 'boom' : 'thud', element: tone, loud: 0.3 + 0.4 * force + 0.4 * me.vigor, run: (fx) => fx.impact(tone, far ? front() : contact(), wide, min(1, force), way, style === 'swipe' ? 'claw' : 'blunt') })
       // What only the strong can do. A plain hit shows a little less of it than a great one.
       const shown = stage - +(outcome === 'hit' && !last && stage > 2)
       if (shown > 1) cues.push({ at: at(hit + 0.02), run: (fx) => fx.quake(tone, foe.place.position.clone(), 0.5 * wide + 0.35, shown) })
@@ -433,12 +458,15 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
       if (stage > 3) jolts.push([at(hit + 0.2), 0.16])
       if (!far && stage > 2) dims.push([at(hit - 0.2), at(hit + 0.4), 0.3])
       thrills.push([at(hit), 0.35 + 0.6 * force])
+      // It slides through the sand.
+      if (style !== 'storm') every(at(hit + 0.03), at(hit + 0.4), 0.05, (fx) => foe.air < 0.15 * foe.tall && fx.dust(foe.place.position.clone().add(new T.Vector3(foe.way * 0.3 * foe.front, 0, 0.1)), 0.6 * theirs, 2, new T.Vector3(foe.way, 0, 0)))
       if (outcome === 'great') {
         cues.push({ at: at(hit + 0.49), noise: 'thud', loud: 0.4, run: (fx) => fx.dust(foe.place.position, theirs, 9) })
         jolts.push([at(hit + 0.49), 0.05 * foe.tall])
       }
       // Time stands still for a blink, and slows down for the big ones.
-      if (!far) slow.push({ from: at(hit), to: at(hit + 0.012), rate: 0.12 })
+      if (!far) slow.push({ from: at(hit + 0.03), to: at(hit + 0.042 + 0.012 * force), rate: 0.12 })
+      punches.push([at(hit), 0.05 + 0.07 * min(1, force)])
       if (last) slow.push({ from: at(hit - 0.16), to: at(hit + 0.3), rate: 0.26 })
       else if (outcome === 'great') slow.push({ from: at(hit - 0.08), to: at(hit + 0.14), rate: 0.3 })
       if (last) {
@@ -463,6 +491,13 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
       tilt = 0.05 * some()
     const cut = far ? go - 0.12 : go - 0.14
     const early = rally || cut > 0.36
+    // Where both are when it lands, and where the foe is thrown.
+    const posts = (): [Post[], Post[]] => {
+      const post = (f: Fighter, s: Stance): Post => ({ x: f.home + f.way * s.ahead, z: s.aside, air: s.motion.lift * f.scale }),
+        mine = [post(me, p.attacker(hit))],
+        yours = [hit, hit + 0.25, hit + 0.5].map((t) => post(foe, p.target(t)))
+      return blow.by ? [yours, mine] : [mine, yours]
+    }
     if (early)
       shots.push({
         from,
@@ -473,12 +508,23 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
               ? look.over(me, foe, 1, 1.05 - 0.12 * u)
               : look.hero(me, 34 + 8 * u, 1.2 - 0.12 * u),
       })
-    const stay = clashes ? hit + pour + 0.2 : hit + (outcome === 'great' ? 0.62 : far ? 0.36 : 0.5)
+    const stay = clashes ? hit + pour + 0.2 : hit + (outcome === 'great' ? 0.78 : far ? 0.55 : 0.6)
     shots.push({
       from: early ? at(cut) : from,
-      view(u) {
+      view(u, t) {
         // Whoever is charmed and who did it are both needed to understand it.
-        const wide = look.pair(pair, charmed ? 0.6 * swing + 6 * flip * u : swing + 9 * flip * u, style === 'dive' ? 2 : 5 + 3 * u, style === 'dive' ? 40 : 34, 1.06 - 0.1 * u, 0.7)
+        const from = charmed ? 0.6 * swing + 6 * flip * u : swing + 9 * flip * u,
+          high = style === 'dive' ? 2 : 5 + 3 * u,
+          fov = style === 'dive' ? 40 : 34,
+          wide = look.pair(pair, from, high, fov, 1.06 - 0.1 * u, 0.7),
+          now = t + (early ? cut : 0),
+          still = hurts || outcome === 'blocked' ? ease(now, hit - (far ? 0.5 : 0.3), hit) : 0
+        if (still) {
+          // It stops following them just before it lands. Only then can one see the foe fly.
+          const calm = look.pair(pair, from, high, fov, 1.02 - 0.05 * u, 0.7, posts())
+          wide.eye.lerp(calm.eye, still)
+          wide.at.lerp(calm.at, still)
+        }
         wide.roll = tilt
         return wide
       },
@@ -490,6 +536,7 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
     else if (last) shots.push({ from: at(stay), view: (u) => look.upright() > 0.5 ? look.hero(foe, 58 + 8 * u, 1.35 + 0.1 * u, 36) : look.pair(pair, -swing * 0.7 - 8 * flip * u, 3, 34, 1.02 + 0.06 * u, 0.5) })
     else if (outcome !== 'dodged' && roll() < 0.75) shots.push({ from: at(stay), view: (u) => look.hero(foe, 62 + 8 * u, 1.45 - 0.1 * u, 36) })
     else shots.push({ from: at(stay), view: (u) => look.pair(pair, -10 * flip - 8 * flip * u, 8, 32, 1.08) })
+    hits.push(at(hit))
     stills.push(at(charmed ? hit + 0.42 : far ? hit + 0.3 : hit + 0.03))
     now += end
   })
@@ -623,6 +670,7 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
     cues,
     captions,
     stills,
+    hits,
     pose(t: number) {
       const c = clipAt(t)
       c.stances(t - c.from).forEach((s, i) => pair[i].put(s, t))
@@ -639,6 +687,7 @@ export function show(pair: [Fighter, Fighter], fight: Fight, names: [string, str
         v.eye.x += much * far * sin(t * 83)
         v.eye.y += much * far * sin(t * 97 + 1)
         v.at.y += much * far * sin(t * 71 + 2)
+        v.fov *= 1 - min(0.12, sum(punches, t, 0.12))
         v.roll = (v.roll ?? 0) + 0.02 * much * sin(t * 61)
       }
       return { ...v, shot: k }
