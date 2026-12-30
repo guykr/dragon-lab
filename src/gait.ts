@@ -33,9 +33,9 @@ function manner(d: DNA) {
 }
 // Seconds in a cycle, and hip heights covered per second, so the ground can pass
 // exactly as fast as the feet that stand on it.
-export function pace(d: DNA) {
+export function pace(d: DNA, run = 0) {
   const { stride, duty, period } = manner(d)
-  return { period, speed: stride / (duty * period) }
+  return { period, speed: (stride * (1 + 0.7 * run)) / ((duty - 0.16 * run) * period) }
 }
 
 type Foot = { fwd: number; up: number; heel: number; toe: number }

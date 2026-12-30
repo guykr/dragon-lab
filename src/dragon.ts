@@ -75,5 +75,5 @@ export function dragon(d: DNA, materials: Materials, preview = false, up = false
     model.pose(t, gaze, motion)
     sparks.update(t)
   }
-  return { ...model, pose, accents: sparks.all, glows }
+  return { ...model, wings, pose, accents: sparks.all, glows }
 }

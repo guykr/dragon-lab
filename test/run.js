@@ -40,8 +40,8 @@ const types = () => run('types', ['node_modules/typescript/bin/tsc', '--noEmit']
 const build = () => run('build', ['node_modules/vite/bin/vite.js', 'build'])
 // Most of the time goes into building dragons, one body after another. The slowest
 // files are cut into parts that take turns with the bodies (test/parts.js), slowest first.
-const parts = { addons: 4, shape: 6, legs: 5, dragon: 4, markings: 4, adult: 4, tape: 4, 'adult-breeds': 2, bare: 2, tails: 2, eyes: 2, growth: 2, beaks: 2, cub: 2, cardcode: 2 }
-const briefly = { markings: 2, adult: 5, tape: 4, cub: 4, cardcode: 2 }
+const parts = { addons: 4, arena: 4, shape: 6, legs: 5, dragon: 4, markings: 4, adult: 4, tape: 4, 'adult-breeds': 2, bare: 2, tails: 2, eyes: 2, growth: 2, beaks: 2, cub: 2, cardcode: 2 }
+const briefly = { arena: 2, markings: 2, adult: 5, tape: 4, cub: 4, cardcode: 2 }
 async function unit(files, brief = false) {
   const jobs = files.flatMap((f) => {
     const of = (brief ? briefly : parts)[f] ?? 1
@@ -74,7 +74,7 @@ async function browsers(suites, env = {}) {
 }
 
 // Saved DNA, breeding rolls, printed cards and the tape replay are always among them.
-const everyday = ['adult', 'breeding', 'breeds', 'cardcode', 'cub', 'detail', 'ledger', 'line', 'markings', 'poses', 'share', 'stats', 'tape']
+const everyday = ['adult', 'arena', 'breeding', 'breeds', 'cardcode', 'cub', 'detail', 'ledger', 'line', 'markings', 'poses', 'share', 'stats', 'tape']
 
 if (level === 'quick') {
   await types()
@@ -83,14 +83,14 @@ if (level === 'quick') {
   await browsers(names)
 } else if (level === 'check') {
   await Promise.all([types(), build(), unit(everyday, true)])
-  if (!failed) await browsers(['card offline', 'browse offline', 'hatchlings'], { EVERYDAY: '1' })
+  if (!failed) await browsers(['card offline', 'browse offline', 'hatchlings', 'arena offline'], { EVERYDAY: '1' })
 } else if (level === 'all') {
   await Promise.all([types(), build()])
   if (!failed) await unit(readdirSync('test').filter((f) => f.endsWith('.test.js')).map((f) => f.slice(0, -8)))
   if (!failed)
     await browsers([
       'maturity', 'card', 'card --camera', 'evolution', 'photo', 'deck --read', 'controls', 'walk', 'detail', 'fidelity', 'lineage', 'hatchlings', 'expression',
-      'gestures', 'growth-gallery', 'combine', 'collection', 'bloodline', 'hatch', 'browse', 'browse offline', 'card offline', 'life',
+      'gestures', 'growth-gallery', 'combine', 'collection', 'bloodline', 'hatch', 'browse', 'browse offline', 'card offline', 'arena', 'arena offline', 'life',
     ])
 } else throw Error('Use quick, browsers, check or all')
 console.log(failed ? `${failed} failed` : 'All passed', 'after', seconds(began))

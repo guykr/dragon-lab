@@ -84,7 +84,7 @@ export function accents(
         vec3 drift=vec3(.089*sin(clock+phase),life*.48,.057*cos(clock+phase));
         vec4 view=modelViewMatrix*vec4(position+bite*opening+air*drift,1.);
         gl_Position=projectionMatrix*view;
-        gl_PointSize=max(1.,pixels*spark.y*length(modelViewMatrix[0].xyz)*projectionMatrix[1][1]*.5);
+        gl_PointSize=max(1.,pixels*spark.y*length(modelViewMatrix[0].xyz)*projectionMatrix[1][1]*.5/gl_Position.w);
        }`,
       fragmentShader: `
        uniform vec3 hue;
@@ -221,7 +221,7 @@ export function bursts(capacity = 380) {
         vec2 flow=(modelViewMatrix*vec4(v,0.)).xy;
         heading=length(flow)>.001?normalize(flow):vec2(1.,0.);
         float grow=smoothstep(0.,.13,u)*(kind.x==1.||kind.x==3.?1.-.7*u:1.-.4*smoothstep(.7,1.,u));
-        gl_PointSize=span.z*grow*pixels*projectionMatrix[1][1]*.5;
+        gl_PointSize=span.z*grow*pixels*projectionMatrix[1][1]*.5/gl_Position.w;
       }`,
     fragmentShader: `
       varying vec3 color;
@@ -351,6 +351,7 @@ export function bursts(capacity = 380) {
   }
   return {
     points,
+    emit,
     get active() {
       return uniforms.clock.value < ends
     },

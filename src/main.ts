@@ -44,6 +44,9 @@ import {
   ArrowDownAZ,
   Footprints,
   Gauge,
+  Shield,
+  Swords,
+  SkipForward,
   Image as Picture,
   createIcons,
 } from 'lucide'
@@ -330,6 +333,9 @@ function icons() {
       Clock,
       TrendingUp,
       ArrowDownAZ,
+      Shield,
+      Swords,
+      SkipForward,
       Image: Picture,
     },
   })
@@ -1153,7 +1159,7 @@ function welcome() {
 window.addEventListener('hashchange', welcome)
 // Links to a screen work on load and in an open tab.
 function visit() {
-  const to = ['combine', 'atlas', 'growth-gallery', 'photo', 'card'].find((id) => location.hash === '#' + id)
+  const to = ['combine', 'atlas', 'growth-gallery', 'photo', 'card', 'arena-open'].find((id) => location.hash === '#' + id.split('-open')[0])
   if (!to) return
   const enter = () => {
     if (to !== 'combine' || !crossing) el(to).click()
@@ -2222,6 +2228,52 @@ const studyIndex = ['#ember-face', '#tide-face', '#storm-face'].indexOf(location
 if (studyIndex >= 0) {
   original = portraitStudies[studyIndex]
   batch = [...portraitStudies, hatchlings[0], hatchlings[2], starters[1]]
+}
+// The arena is a window of its own. It looks at the dragons and leaves everything as it was.
+let fighting = false
+el('arena-open').onclick = async () => {
+  if (fighting) return
+  fighting = true
+  if (posing) endPhoto()
+  try {
+    const { lobby } = await import('./arena/lobby.ts')
+    const open: Shelf[] = saved.length ? ['saved', 'base', 'line', 'wild'] : ['base', 'saved', 'line', 'wild']
+    lobby({
+      view,
+      first: { ...project(ages.valueAsNumber) },
+      shelves: open.map((name) => ({
+        title: shelves[name].title,
+        empty: name === 'saved' ? 'Save a dragon to see it here.' : shelves[name].empty,
+        list: shelves[name].list,
+      })),
+      open: 0,
+      called,
+      picture,
+      // The card a beaten dragon turns into, with the back that all cards share.
+      async card(v, wanted) {
+        const back = el('card-back') as HTMLCanvasElement,
+          face = document.createElement('canvas')
+        backed ??= paintBack(back)
+        const sitting = await view.sitting(v, cardPose(v), portraitSize, wanted, 5)
+        await backed
+        if (sitting) await paintCard(face, { dragon: v, name: notes[key(v)]?.name ?? called(v) }, sitting)
+        return { face: sitting && face, back }
+      },
+      colors,
+      symbols,
+      icons,
+      detail,
+      notify,
+      closed() {
+        fighting = false
+        el('arena-open').focus({ preventScroll: true })
+      },
+    })
+  } catch (e) {
+    fighting = false
+    notify('The arena could not open.')
+    throw e
+  }
 }
 choose(original)
 gallery('lineup', batch)

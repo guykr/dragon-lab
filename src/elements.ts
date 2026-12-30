@@ -2,7 +2,8 @@ import * as T from 'three'
 import type { V } from './mesh.ts'
 
 // A single point batch shades all the soft light pools and sparks. Point sizes
-// are measured in model units, so the aura follows camera zoom and PNG scale.
+// are measured in model units, so the aura follows camera zoom and PNG scale. The studio
+// looks without perspective, where w is 1. The arena divides by the distance.
 export function lights(centres: V[], radii: number[], colors: number[]) {
   const geo = new T.BufferGeometry()
   const a = new T.Float32BufferAttribute(centres.flat(), 3)
@@ -16,7 +17,7 @@ export function lights(centres: V[], radii: number[], colors: number[]) {
     uniforms: { pixels: { value: 1 } },
     vertexShader: `attribute float size;attribute vec3 tint;uniform float pixels;varying vec3 v;
  void main(){v=tint;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
- gl_PointSize=size*pixels*projectionMatrix[1][1]*.5;}`,
+ gl_PointSize=size*pixels*projectionMatrix[1][1]*.5/gl_Position.w;}`,
     fragmentShader: `varying vec3 v;
  void main(){float d=length(gl_PointCoord-vec2(.5))*2.;
  float halo=pow(max(0.,1.-d),2.9);gl_FragColor=vec4(v,halo);
